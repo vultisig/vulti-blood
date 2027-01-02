@@ -1262,3 +1262,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **119 (mine, 2 January 2027): the sharing that was held back goes into 27.9.** Its bar was 60 clean long member walks; 63 are done. It is joined onto 27.8 and its sets run again before it lands.
 
 **120 (the owner, 2 January 2027):** "Add Device -> Page with two options (icons) / Device | Watch / (Explain the difference)". In place of 115's button of its own. From 27.9; 27.8 keeps "Add watch" as it is.
+
+**121 (the owner, 2 January 2027):** "ok tidy up and get 27.9 out so I can start testing and upgrading all". All of the owner's devices go to 27.9; 27.7 for the iPhone alone (118) is dropped, 27.8 goes onto no real device. Heads close 14:00 UTC; the rest is 27.10's.

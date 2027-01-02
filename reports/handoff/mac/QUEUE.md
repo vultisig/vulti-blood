@@ -1806,6 +1806,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 213. **27.8's packages: no crash text** (security session, 08:25 UTC: yes for Mac and iPhone). `scripts/test-now/tools.sh` leaves it out by itself (`VB_PACKAGED=yes`). Run `release/check.py` on the finished app; it fails where the text is still in it. 211's sitting is the start and the unlock that the package needs before the real one is built.
 
+214. **27.9 IS THE VERSION FOR ALL OF THE OWNER'S DEVICES** (their word, 2 January: "get 27.9 out so I can start testing and upgrading all"). It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. 27.8 goes onto no real device. 211 and 212, the sitting, stay worth doing with 27.8 if the owner is there; what it shows holds for 27.9 but for the count, which is repeated. Nothing else new until the hash: keep the Mac free.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

@@ -199,4 +199,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 38. **27.8's Android package, started once on arm64.** From main `9bb86361d` (program `4c8d38dcc`) `release/build.sh android`, signed with your own test key, in the arm64 emulator, under the test id; `org.vulti.app` and the emulator's other apps are not touched. Compare the UNSIGNED package first: `.apk` `7a10dfafd3f9a8c1e2df1aaadae4df30da525384ca3fe77aa81a02b08dd2f5d2`, 13,813,801 bytes. Another sum: say so, with the sums of `lib/arm64-v8a/*.so`. Then, flight mode on: start, a vault with made-up logins, lock, unlock, kill, start, unlock.
 
+39. **27.9 IS THE VERSION FOR ALL OF THE OWNER'S DEVICES** (their word, 2 January: "get 27.9 out so I can start testing and upgrading all"). It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. It has Wear's two mends (the tap on the notice, the notice after a restart) and, if they are clean in time, your three changes for two phones. 38 still on 27.8, as the rehearsal; then keep the emulators ready for 27.9.
+
 ## Done
