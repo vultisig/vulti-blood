@@ -12,7 +12,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     static var longest = 5.0
     /// Two tries at the notice that watchOS holds back until the watch is touched, each by itself (a pair of simulators says which one helps): the notice comes so many
     /// seconds after it was given, when this app is asleep again, 0: at once; and the system's task is given back before the notice is given, and not after it.
-    static var later = 1.0, handsBackFirst = false
+    static var later = 0.0, handsBackFirst = false
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
     private var pending: NSKeyValueObservation?
