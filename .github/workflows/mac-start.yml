@@ -1,0 +1,45 @@
+# Does the Mac app start as it is packaged, without the crash text (decision 116)? On a Mac of GitHub's: no Touch ID, no certificate, nobody at it.
+# This branch only; it does not land. Decision 68's limits: this repository's files and the public sources release/pins names, no secret, nothing signed for
+# anybody ("-"), nothing published, read-only, actions pinned by commit id. Made-up vaults alone; the pictures are public and go after a day.
+name: mac start
+on:
+  push:
+    branches: [vulti-wip/mac-start-278]
+permissions:
+  contents: read
+concurrency: { group: mac-start, cancel-in-progress: false }
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, path: mine }
+      - id: p
+        run: echo "program=$(cat mine/checks/mac/start/program)" >> "$GITHUB_OUTPUT"; sh mine/checks/mac/start/machine.sh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, path: prog, ref: "${{ steps.p.outputs.program }}" }
+      - id: app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: ~/built.tar, key: "mac-start-app-${{ steps.p.outputs.program }}-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
+      - id: blood
+        if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: ~/blood.tar, key: "mac-start-blood-${{ hashFiles('prog/release/pins') }}" }
+      - name: The compiler of release/pins
+        if: steps.app.outputs.cache-hit != 'true' && steps.blood.outputs.cache-hit != 'true'
+        run: sh mine/checks/mac/start/build.sh compiler
+      - if: steps.app.outputs.cache-hit != 'true' && steps.blood.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: ~/blood.tar, key: "mac-start-blood-${{ hashFiles('prog/release/pins') }}" }
+      - name: The package, as release/build.sh mac makes it, and release/check.py
+        if: steps.app.outputs.cache-hit != 'true'
+        run: sh mine/checks/mac/start/build.sh app
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: ~/built.tar, key: "mac-start-app-${{ steps.p.outputs.program }}-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
+      - name: Start it
+        run: bash mine/checks/mac/start/start.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with: { name: mac-start, path: ~/seen, retention-days: 1, if-no-files-found: warn }
