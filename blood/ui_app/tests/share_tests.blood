@@ -38,7 +38,7 @@ test "Sharing: a kind at once, one by one, Everything and back; what was chosen 
         let x = app.backup_tests.seen(mut t.w)
         assert has(x, "AXHeading Sharing") && has(x, "AXHeading Shared with") && x.contains("Not shared with anyone yet") && has(x, "AXHeading What they get")
         let logins = t.w.s.sharing.given
-        assert logins.is_some() && x.contains("Notes, 0 of 1 shared") && x.contains("Cards, 0 of 2 shared") && x.contains("SSH keys, None yet") && x.contains("One-time codes stay with you.")
+        assert logins.is_some() && x.contains("Notes, 0 of 1 shared") && x.contains("Cards, 0 of 2 shared") && x.contains("SSH keys, None yet") && x.contains("Not shared: CVVs, PINs, private keys, one-time codes, and photos of cards and IDs.")
         assert say(app.layout.everywhere(mut t.w))
         // A kind's list: A to Z, one of them marked.
         t.w.send(.Sharing { msg: .Page { page: .ShareKind { kind: "login", member: "" } } })
@@ -82,7 +82,7 @@ test "a member: its line and page, a choice of its own that changes nothing for 
         assert has(app.backup_tests.seen(mut t.w), "AXButton Eve's phone, Device · Nothing received yet · Never connected")
         assert t.w.press("Eve's phone, Device · Nothing received yet · Never connected") == ""
         let x = app.backup_tests.seen(mut t.w)
-        assert has(x, "AXHeading Eve's phone") && x.contains("Eve's phone gets what Sharing chooses by default") && has(x, "AXHeading What Eve's phone gets")
+        assert has(x, "AXHeading Eve's phone") && x.contains("Same as everyone else") && has(x, "AXHeading What Eve's phone gets")
         assert say(app.layout.everywhere(mut t.w))
         // On the default nothing of it can be turned here.
         assert t.w.press("Notes") == "disabled" && t.w.press("Everything") == "disabled"
@@ -93,7 +93,7 @@ test "a member: its line and page, a choice of its own that changes nothing for 
         t.turn(102)
         t.w.send(.Sharing { msg: .Give { member: "a1", give: .Own { on: true } } })
         t.turn(103)
-        assert app.backup_tests.seen(mut t.w).contains("Off: Eve's phone gets only what you choose here")
+        assert state(t).members[0].own
         assert t.w.press("Notes") == ""
         t.turn(104)
         let s = state(t)
