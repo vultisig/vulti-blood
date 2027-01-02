@@ -18,7 +18,13 @@ alive() { # the same boot of the same device, and root: after a reset of its own
     for _ in $(seq 20); do sh_ "ls $R/no_backup/vulti/homes" | grep -q 0 && break; sleep 2; done; boot=$(booted)
     [ "$(sh_ id -u)" = 0 ] && [ "$(sh_ settings get global airplane_mode_on)" = 1 ] || { echo "no root, or the network is not cut"; exit 1; }
     store files-r; say "after it $(wc -l < "$S/files-r") files lie in the app's folder$([ ! -s "$S/theirs" ] || echo ", of 26.9's $(grep -cxFf "$S/theirs" <(cut -c67- "$S/files-r")) of $(wc -l < "$S/theirs")")"; }
+# Before anything counts: the looks can see. A list with one sum changed, one file gone and one key gone has to give just those.
+looks_see() { : > "$S/theirs"; for f in a b c; do echo "./homes/0/$f" >> "$S/theirs"; done; z=$(printf '0%.0s' $(seq 64)); o=$(printf '1%.0s' $(seq 64))
+    printf '%s  ./homes/0/a\n%s  ./homes/0/b\n%s  ./homes/0/c\n' $z $z $z > "$S/t1"; printf '%s  ./homes/0/a\n%s  ./homes/0/b\n' $z $o > "$S/t2"
+    [ "$(spoiled t1 t2 | tr '\n' ' ')" = './homes/0/b ./homes/0/c ' ] && [ -z "$(spoiled t1 t1)" ] && [ "$(beyond t1 t2 | tr '\n' ' ')" = './homes/0/b ./homes/0/c ' ] || { echo "the looks do not see a changed file"; exit 1; }
+    for f in store prefs keys chosen net gone masked theirs; do declare -F $f > /dev/null || { echo "no $f"; exit 1; }; done; rm -f "$S"/t1 "$S"/t2 "$S/theirs"; echo "the looks see a changed and a missing file"; }
 ready() {
+    looks_see
     a root > /dev/null; sleep 3; a wait-for-device; [ "$(sh_ id -u)" = 0 ] || { echo "no root shell"; exit 1; }
     sh_ 'cmd connectivity airplane-mode enable; svc wifi disable; svc data disable; settings put system screen_off_timeout 2147483000; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0' > /dev/null
     [ "$(sh_ settings get global airplane_mode_on)" = 1 ] || { echo "the network is not cut"; exit 1; }
@@ -44,6 +50,8 @@ net() { sh_ "cd $R/no_backup; stat -c '%n %s %Y' vulti/tailcat.json; for f in ne
 store() { sh_ "cd $R/no_backup/vulti && find . -type f | sort | xargs sha256sum" > "$S/$1"; }          # the released app's files, as they lie there
 prefs() { sh_ "cd $R/shared_prefs && ls | sort | xargs sha256sum" > "$S/$1"; }
 keys() { u=$(sh_ "stat -c %u $R"); sh_ "sqlite3 /data/misc/keystore/persistent.sqlite \"select id, alias from keyentry where namespace = $u and alias is not null order by id\"" | tr '|' ' ' > "$S/$1"; }   # read on the phone: of a copy, the base and its log come one after the other, and a row can be missing in between
+spoiled() { gone "$1" "$2" | cut -c67- | grep -xFf "$S/theirs" | grep -vxE '(\./homes/[01]/|\./)main\.roster' || :; }   # files of 26.9's that are changed or gone ("theirs": those that lay there before ours ever ran). main.roster may: ours adds a field (vault_sum)
+chosen() { for s in autofill_service credential_service credential_service_primary; do echo "$s $(sh_ settings get secure $s)"; done > "$S/$1"; }   # who fills passwords and keeps passkeys, as the person chose it
 gone() { grep -vxFf "$S/$2" "$S/$1" || :; }                                                            # lines of $1 that $2 has not
 put() { T=300 a install -r ${2:-} "$W/$1.apk" | tail -1 | grep -q Success || { wrong "$1 does not install over what is there"; a install -r ${2:-} "$W/$1.apk"; }; }
 preferences() { # as 26.9 writes them itself when a person has set them
@@ -88,6 +96,7 @@ P
     if [ $rc = 0 ] && [ "${3:-}" = login ]; then
         printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'tap Login' 'field Site = after.update.example' 'field Username = zoe' 'field Password = Test-of-ours' "shot $1-form" 'tap Save' 'see update.example* 40' "shot $1-saved" list |
             walk 2>&1 | masked > "$S/login-$1" || wrong "ours does not add a login"; sed 's/^/    /' "$S/login-$1" | head -90; fi
-    owner_goes; [ -n "${keep:-}" ] || sh_ "am force-stop $P"
+    owner_goes
     [ $rc = 0 ] || { alive; [ $fell = $was_fell ] || { ours_opens "$@"; return; }; wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
-    local n; n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }
+    for _ in 1 2 3; do [ "$(grep '|' "$S/open-$1" | grep -cE 'site[0-9]+\.example')" -lt 6 ] || break; printf 'wait 2\nlist\n' | walk 2>&1 | masked >> "$S/open-$1"; done   # a screen that was not quiet reads as an empty one
+    local n; n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); [ -n "${keep:-}" ] || sh_ "am force-stop $P"; say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }

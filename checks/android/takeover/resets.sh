@@ -16,7 +16,7 @@ back_up() { # after a reset: the boot, what lies there while the phone is locked
     for _ in $(seq 60); do x=$(booted); [ -n "$x" ] && [ "$x" != "$boot" ] && break; "$ADB" reconnect offline > /dev/null 2>&1; sleep 2; done
     if [ -z "$(booted)" ]; then say "  the emulator itself fell: started again"; pkill -9 -f qemu-system || :; sleep 3; rm -f "${AVD_LOCKS:-/nowhere}"/*.lock; $AGAIN > "$S/again" 2>&1 || { echo "it does not come back"; exit 3; }; fi
     for _ in $(seq 90); do [ "$(sh_ getprop sys.boot_completed)" = 1 ] && break; sleep 2; done; nr=$((nr + 1)); a root > /dev/null; sleep 3; a wait-for-device; listen; boot=$(booted)
-    w="locked: $(unlocked && echo no || echo yes)"; for _ in $(seq 20); do unlocked && break; sh_ 'input keyevent WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text 1234; input keyevent 66; sleep 3'; done
+    store files-locked; w="locked: $(unlocked && echo no || echo yes), $(wc -l < "$S/files-locked") files to be seen then"; for _ in $(seq 20); do unlocked && break; sh_ 'input keyevent WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text 1234; input keyevent 66; sleep 3'; done
     unlocked || { say "  STILL LOCKED after $w: nothing can be read"; exit 3; }; store files-k; prefs prefs-k; keyrows keys-k; say "  after the reset ($w, then opened): $(wc -l < "$S/files-k") files, empty: $(grep e3b0c44298fc "$S/files-k" | cut -c67- | grep -vcE '\.lock$|/moved$|local-only|had-vault|remind-off'), user: $(sh_ "dumpsys user" | grep -oE "RUNNING_[A-Z]+" | head -1), installed: $(sh_ "dumpsys package $P" | grep -oE "versionCode=[0-9]+" | head -1), key rows: $(wc -l < "$S/keys-k")"; }
 compare() { # WHAT ALLOWED: against files-0, prefs-0, keys-0
     f=$($2 files-0 files-k | tr '\n' ' '); k=$(gone keys-0 keys-k); n=$(gone keys-k keys-0); p=$(gone prefs-0 prefs-k | cut -c67- | tr '\n' ' ')
@@ -26,9 +26,10 @@ under() { # SECONDS: ours is started and the phone reset that long after its pro
     timeout 25 "$ADB" shell "echo 1 > /proc/sys/kernel/sysrq; (am start -n $P/com.vulti.app.MainActivity > /dev/null 2>&1 &); i=0; while ! pidof $P > /dev/null; do i=\$((i+1)); [ \$i -lt 3000 ] || exit; done; sleep $1; echo b > /proc/sysrq-trigger" < /dev/null > /dev/null 2>&1; back_up; }
 place() { python3 - "$1" << 'P'
 import os, re, subprocess, sys
-x = subprocess.run([os.environ["ADB"], "shell", "uiautomator dump /sdcard/w.xml > /dev/null 2>&1; cat /sdcard/w.xml"], capture_output=True, text=True).stdout
-for n in re.findall(r"<node [^>]*>", x):
-    if f'"{sys.argv[1]}"' in n: b = list(map(int, re.findall(r"\d+", re.search(r'bounds="([^"]*)"', n)[1]))); print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
+for _ in range(12):   # a caret that blinks keeps the screen from being quiet: again until one look succeeds
+    x = subprocess.run([os.environ["ADB"], "shell", "rm -f /sdcard/w.xml; uiautomator dump /sdcard/w.xml > /dev/null 2>&1; cat /sdcard/w.xml"], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
+    for n in re.findall(r"<node [^>]*>", x):
+        if f'"{sys.argv[1]}"' in n and 'enabled="true"' in n: b = list(map(int, re.findall(r"\d+", re.search(r'bounds="([^"]*)"', n)[1]))); print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); sys.exit()
 P
 }
 export ADB
@@ -45,7 +46,7 @@ later)
     i=0; kept=; for d in 0 0.3 1 3 12; do i=$((i + 1)); say "a reset $d s after Save"
         keep=1 ours_opens 0 'first test vault'; owner_comes
         printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'wait 1' 'tap Login' "field Site = save$i.example" 'field Username = zoe' 'field Password = Test-of-save' | walk > "$S/form" 2>&1 || { wrong "the form"; tail -12 "$S/form" | masked; }
-        xy=$(place Save); [ -n "$xy" ] || wrong "no Save"; seen=no; [ $d != 12 ] || seen="asked"
+        xy=$(place Save); [ -n "$xy" ] || { wrong "no Save: nothing is saved here"; tail -5 "$S/form"; sh_ "input keyevent HOME"; continue; }; seen=no; [ $d != 12 ] || seen="asked"
         timeout 40 "$ADB" shell "echo 1 > /proc/sys/kernel/sysrq; input tap $xy; sleep $d; echo b > /proc/sysrq-trigger" < /dev/null > /dev/null 2>&1; owner_goes; back_up; compare "under a save" may
         ours_opens 0 'first test vault'; say "  the login saved then: $(grep -c "save$i.example" "$S/open-0" | sed 's/^0$/not there/; s/^[1-9].*/there/')$([ $seen = no ] || echo ' (12 s: it has to be)'), those saved before: $(for j in $kept; do grep -q "save$j.example" "$S/open-0" && printf '%s ' $j || printf '%s-GONE ' $j; done)"
         ! grep -q "save$i.example" "$S/open-0" || kept="$kept $i"; [ $d != 12 ] || grep -q "save$i.example" "$S/open-0" || { red=$((red + 1)); say "  A SAVE OF 12 S AGO IS NOT THERE"; }; done
