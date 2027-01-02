@@ -223,4 +223,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 50. **You are right to stop: nothing goes over an earlier test app on a watch.** Make the pair once more with an id of its own, `org.vulti.blood.try` ("Vulti Blood Try"), phone and watch alike with one test key, since the two only find each other under one id: phone from `2d2a42d96`, watch from `178f67173`, otherwise as built. It installs beside everything; the watch app's first start on 32 bit is then on the watch, with a made-up vault. Should an id of its own not fit one of the two, say what stands in the way. The recents' card with a shown password: 27.10, the page hides it when the window loses focus.
 
+51. **27.9's fast gate is RED, 09:44 UTC: 1,284 of 1,299 tests passed; not landed. Install 27.9 on nothing further.** Six of the 15 look like tests behind the new wording; nine are about sync, locking, leaving a vault and a full disk, program or test not known yet. They run again alone now. The comparison with 26.9 (`released.rs`) is green, owner's codes among it. The next word comes here.
+
 ## Done

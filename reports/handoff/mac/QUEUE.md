@@ -1826,6 +1826,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 223. **The known answers, `quick_store_to_bytes`:** the cases seem to come from a `vb-mac-cases` older than `2d2a42d96`: there the harness takes `code_host` out of every rebuild (`mac/differential/src/quick.rs:160`). Look at that program's date, build it anew from `2d2a42d96`, run this part alone again: 0 wrong expected. Should it have been built from there already, send one failing case. Then `harness-quick/tests/released.rs`, which compares that very member with 26.9. 26.9 and 27.6 both read the store with it whole.
 
+224. **27.9's fast gate is RED, 09:44 UTC: 1,284 of 1,299 tests passed; not landed. Install 27.9 on nothing further.** Six of the 15 look like tests behind the new wording; nine are about sync, locking, leaving a vault and a full disk, program or test not known yet. They run again alone now. The comparison with 26.9 (`released.rs`) is green, owner's codes among it. The next word comes here.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

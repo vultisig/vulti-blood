@@ -803,6 +803,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 134. **In the simulators, before anything else: the way back from 27.9.** Released 26.9, then 27.9 (`2d2a42d96`), a login saved and one with a 2FA code opened, then 26.9 at 5409.1 over it: both vaults opened and counted, the code right, Get while locked, the watch's part whole; then 27.9 again. Red or green here at once.
 
+135. **27.9's fast gate is RED, 09:44 UTC: 1,284 of 1,299 tests passed; not landed. Install 27.9 on nothing further.** Six of the 15 look like tests behind the new wording; nine are about sync, locking, leaving a vault and a full disk, program or test not known yet. They run again alone now. The comparison with 26.9 (`released.rs`) is green, owner's codes among it. The next word comes here.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
