@@ -86,8 +86,9 @@ COPIES = [
     ("a refusal counts", E, 'if m.t() != "cosign_saved" || ', 'if !BROKEN && m.t() != "cosign_saved" || !BROKEN && ', None),
     ("it gets another number", E, "other: 0, id: kept.id, seed, key", "other: 0, id: kept.id + (if BROKEN { 1u8 } else { 0 }), seed, key", None),
     ("the record is there before the answer", E, "p.adding[0].step = .Saved; p.adding[0].until = now + SAVED_WAIT }", "p.adding[0].step = .Saved; p.adding[0].until = now + SAVED_WAIT; if BROKEN && p.adding[0].again { p.news.push(.Added { id: p.adding[0].id, pin: p.adding[0].pin.clone(), key: p.adding[0].key.clone(), name: p.adding[0].name.clone(), epoch: p.adding[0].vault.epoch }) } }", None),
-    ("the old record goes at the press", W, "    a.again = kept.is_some()\n", "    a.again = kept.is_some()\n    if BROKEN && !quiet { for r in s.system.cosign.rows { if r.left_out { let _ = app.cosigners.remove(r.id, s.now) } } }\n", None),
-    ("refused, and no way on", W, "&& !s.system.wrist.adding[0].quiet { add_as_new", "&& !s.system.wrist.adding[0].quiet && !BROKEN { add_as_new", None),
+    ("the old record goes at the press", W, '    s.check_person(s.t("Add your watch")', '    if BROKEN { for r in s.system.cosign.rows { if r.left_out { let _ = app.cosigners.remove(r.id, s.now) } } }\n    s.check_person(s.t("Add your watch")', None),
+    ("a press sets it up under its old number", W, "    begin_watch(mut s, .None, false)?\n", "    begin_watch(mut s, if BROKEN { left_out(s) } else { Option<app.cosigners.Entry>.None }, false)?\n", None),
+    ("away from the front is a no", E, 'm.maybe("reason") == .Some("locked") {', 'm.maybe("reason") == .Some("locked") && !BROKEN {', None),
     ("another page ends the run that nobody sees", W, "let goes_on = quiet_gave(s)", "let goes_on = quiet_gave(s) && !BROKEN", None),
     ("Lock leaves it on", S, "    app.system.quiet_over(mut s)\n", "    if !BROKEN { app.system.quiet_over(mut s) }\n", None),
     ("a press that was cancelled is followed by another run", W, "{ return }\n    s.system.wrist.tried = Given", "{ return }\n    if !BROKEN { s.system.wrist.tried = Given", None, "open: s.open.unlocked, turns: s.system.watch.turns }\n    if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel() }\n    while", "open: s.open.unlocked, turns: s.system.watch.turns } }\n    if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel() }\n    while"),
@@ -116,7 +117,7 @@ put(W, "pub struct Wrist {\n", "pub struct Wrist {\n    broken: u64 = 0\n", "the
 put(E, "pub struct Phone {\n", "pub struct Phone {\n    broken: u64 = 0\n", "the engine's switch")
 put(W, "    s.system.watch.moved = false\n", "    s.system.watch.moved = false\n    if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].broken = s.system.wrist.broken }\n", "the engine's switch")
 # Each test a function of the fault that is on, and a test of it for each fault.
-NEEDS = "key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc"
+NEEDS = "std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc"
 whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", "let t = app.two_tests.two()?\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n").replace("let t = pictured()?\n", "let t = pictured()?\n        t.a.system.wrist.broken = broken\n").replace("let t = fresh()?\n", "let t = fresh()?\n        t.a.system.wrist.broken = broken\n")
 parts = re.findall(r'(?ms)^test "([^"]*)" \{\n    provide \{([^}]*)\} \{ try \{\n(.*?)^    \} catch \{ e => app\.devices_tests\.told\(e\) \} \}\n\}\n', whole)
 if len(parts) != len(re.findall(r'(?m)^test "', whole)): sys.exit("a test is not of the form this reads")

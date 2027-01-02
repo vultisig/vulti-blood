@@ -25,7 +25,7 @@ struct Wrist {
     /// It is held back: what it would answer to `cosign_enroll`.
     slow: bool = false
     /// It knows the vault no more, and refuses; its `cosign_saved` is lost on the way; how often it took a share.
-    strange: bool = false, lost: bool = false, wrong: bool = false, enrolled: u64 = 0
+    strange: bool = false, lost: bool = false, wrong: bool = false, busy: bool = false, enrolled: u64 = 0
     /// The session that was open when it was asked to join: a stream of its own, which stays.
     before: Vec<Line> = []
 }
@@ -137,6 +137,7 @@ fn Wrist.said(mut w: Wrist, m: app.link.In) -> Option<Vec<u8>> needs { key_share
             if w.slow { return .None }
             let id = m.num("id")?
             // As the released watch (Cosigner.kt, `again`): over the session it has, for its own number alone.
+            if w.share != 0 && w.busy { let o = app.link.message("cosign_refused"); o.text("reason", "locked"); return .Some(w.sealed(move o)?) }
             if w.share != 0 && (w.strange || id != w.me) { let o = app.link.message("cosign_refused"); o.text("reason", "unknown device"); return .Some(w.sealed(move o)?) }
             let parts: Vec<Vec<u8>> = []
             for t in m.list("parts") {
@@ -2428,9 +2429,9 @@ test "after new keys the watch that was there is set up again by itself, under i
     } catch { e => app.devices_tests.told(e) } }
 }
 
-test "a watch that is not set up again by itself: one that refuses, whose answer is lost, that only came to a call, that is away, that was removed, that missed two changes, or that names another epoch" {
+test "a watch that is not set up again by itself: one that refuses, whose answer is lost, that only came to a call, that is away, that was removed, that missed two changes, that names another epoch, or that is away from its front" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for way in 0..7u64 {
+        for way in 0..8u64 {
             let t = app.two_tests.two()?
             errdefer app.two_tests.Two.end(move t)
             let w = Wrist.new()?
@@ -2442,6 +2443,7 @@ test "a watch that is not set up again by itself: one that refuses, whose answer
                 0 => w.strange = true
                 1 => w.lost = true
                 6 => w.wrong = true
+                7 => w.busy = true
                 2 => t.a.system.watch.by_call = true
                 3 | 5 => state(mut t, PAIRED | APP_)
                 _ => { provide { app.device.Memory(t.da) } { assert app.cosigners.remove(6, T0 + 60) }; t.a.system.watch.again(); go(mut t, mut w, 1)? }
@@ -2456,30 +2458,35 @@ test "a watch that is not set up again by itself: one that refuses, whose answer
             if way == 4 { assert kept(t).is_empty() && w.enrolled == 1 && asked == 1; t.end(); continue }
             assert epochs(t) == "6:$was " && t.a.system.cosign.rows[0].left_out && t.a.system.wrist.adding.is_empty()
             // Asked at most once in a session, and never where it is not its turn.
-            assert asked == (if way <= 1 || way == 6 { 2u64 } else { 1 }) && w.enrolled == (if way == 1 || way == 6 { 2u64 } else { 1 })
+            assert asked == (if way <= 1 || way >= 6 { 2u64 } else { 1 }) && w.enrolled == (if way == 1 || way == 6 { 2u64 } else { 1 })
             let page = devices(mut t)
-            if way <= 1 || way == 6 {
-                if way == 1 {
-                    // Of a lost answer nobody knows that it has the share already: the press tells.
-                    assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up")
-                    w.lost = false
-                    t.a.screen = .Unlocked
-                    watch(mut t, .Add)
-                    go(mut t, mut w, 10)?
-                    // Refused under its number, the same press goes on with a new one, and the old record goes with that.
-                    assert w.asked("cosign_enroll") == 4 && t.a.system.cosign.rows.len() == 1
-                    assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 1} " && w.me == 7
-                } else { assert has(page, "AXStaticText Couldn't be set up again") && has(page, "AXButton Add again") }
+            if way <= 1 || way == 6 || way == 7 { assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up") && t.a.system.cosign.refused.contains(6) == (way == 0 || way == 6) }
+            if way == 1 {
+                // A press adds it as any other: the watch asks, it has a new number, and the old record goes with that.
+                w.lost = false
+                t.a.screen = .Unlocked
+                watch(mut t, .Add)
+                go(mut t, mut w, 10)?
+                assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 1} " && w.me == 7 && t.a.system.cosign.rows.len() == 1
+            }
+            if way == 7 {
+                // In the next session it takes it.
+                w.busy = false
+                state(mut t, PAIRED | APP_)
+                go(mut t, mut w, 2)?
+                state(mut t, REACH | PAIRED | APP_)
+                go(mut t, mut w, 12)?
+                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
             }
             if way == 2 { assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up") }
             if way == 3 { assert has(page, "AXStaticText Needs setting up again: open Vulti on it") && has(page, "AXButton Set up") }
             if way == 5 {
-                // Older than the last change: one press, and it keeps its number.
+                // Older than the last change: one press.
                 assert has(page, "AXStaticText Needs setting up again") && !page.contains("open Vulti on it")
                 t.a.screen = .Unlocked
                 watch(mut t, .Add)
                 go(mut t, mut w, 10)?
-                assert t.a.screen is .Finished { .. } && epochs(t) == "6:${was + 2} " && w.me == 6
+                assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 2} " && w.me == 7
             }
             if way == 3 {
                 // It comes later, opened by hand.
@@ -2667,5 +2674,56 @@ test "once the parts are with the watch another page does not end the run that n
             assert epochs(t) == (if way == 0 { "6:${was + 1} " } else { "6:$was " })
             t.end()
         }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// "Set up" on a row that waits for it, in the vault that `name` opens, from the press to the end: each round's page, and what the watch was sent by then.
+fn pressed(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.two_tests.two()?
+    errdefer app.two_tests.Two.end(move t)
+    let w = Wrist.new()?
+    defer w.end()
+    t.a.words.os = .Ios
+    helped(mut t, mut w)?
+    locked(mut t, mut w)?
+    do(mut t, .AskUnlock)
+    t.a.typed[app.NAME].set(name)
+    do(mut t, .Submit)
+    go(mut t, mut w, 5, 400)?
+    assert t.a.open.there() && t.a.open.stored.decoy == (name != NAME)
+    // As after a change of the vault's keys without it.
+    provide { app.device.Memory(t.da) } { app.beside.change() { mut k => let all = app.cosigners.read(k); all[0].epoch = 9; k.set("cosigners", app.cosigners.list(all)); true } }
+    t.a.system.cosign.of = 0
+    go(mut t, mut w, 1)?
+    let all = devices(mut t)
+    watch(mut t, .Add)
+    for i in 0..16u64 {
+        go(mut t, mut w, 1)?
+        if i == 1 {
+            assert t.a.screen is .System { screen: .CodeOpen { .. } }
+            do(mut t, .Scan)
+            app.two_tests.scan(mut t.a, t.code)
+            go(mut t, mut w, 1)?
+            t.a.typed[app.PHRASE].set("test phrase nine lamps")
+            t.a.typed[app.NAME].set(name)
+            do(mut t, .Submit)
+        }
+        let sent = ""
+        // The code's pieces go by themselves after any opening, of the first vault alone: no page and no press of this one's.
+        for m in w.got { if m.t() != "cosign_pieces" { sent.push("${m.t()} ") } }
+        all = "$all\n$i $sent ${w.offers} ${t.a.screen.kind()} ${if t.a.screen == .Unlocked { "" } else { seen(mut t.a) }}"
+    }
+    assert t.a.screen is .Finished { .. } && t.a.open.stored.decoy == (name != NAME) && epochs(t).starts_with("7:") && w.me == 7
+    do(mut t, .Done)
+    go(mut t, mut w, 3)?
+    all = "$all\n${devices(mut t)}"
+    t.end()
+    // What was typed is the one thing that differs.
+    std.text.join(all.split(name), "NAME")
+}
+test "a press on Set up goes the same way whichever name opened the vault: the pages, and what the watch is sent, from the press to the end" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (one, other) = (pressed(NAME)?, pressed("some other name")?)
+        assert one == other && one.contains("cosign_enroll")
     } catch { e => app.devices_tests.told(e) } }
 }

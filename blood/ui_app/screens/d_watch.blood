@@ -50,8 +50,6 @@ struct AddWatch {
     until: u64 = 0
     /// After a change of the keys, by itself (`renew_round`): no page shows it, and nobody is asked.
     quiet: bool = false
-    /// One that the vault has, under its own number.
-    again: bool = false
 }
 fn AddWatch.end(mut a: AddWatch) {
     a.stored.end()
@@ -280,7 +278,7 @@ fn challenge_of(blob: [u8]) -> Vec<u8> {
 /// The person has said yes. No key changes and nothing locks.
 fn add_watch_go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !can_add_watch(s) || (s.open.stored.one_device() && s.key_share == 0) { return }
-    begin_watch(mut s, left_out(s), false)?
+    begin_watch(mut s, .None, false)?
 }
 /// The record of the watch that is connected, where a change of the keys left it out: it is set up again under its own number. Never in the second vault.
 fn left_out(s: app.App) -> Option<app.cosigners.Entry> needs { app.device.Disk } {
@@ -340,7 +338,6 @@ fn begin_watch(mut s: app.App, move kept: Option<app.cosigners.Entry>, quiet: bo
     let .Some((id, seed)) = move made else { fail say_no("too many co-signers") }
     a.id = id
     a.seed = seed
-    a.again = kept.is_some()
     // An open link asks for no scan; a decoy is on none.
     if a.key == 0 && !decoy {
         if s.is_own_device() { a.links.push(s.flow.peer) }
@@ -438,11 +435,10 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
         let o = a.asking[0].done(e)
         if a.asking[0].run.is_empty() { try { a.side.ch.send(move o)? } catch { app.call.Fault { .. } => () } } else { say_link(mut s, a.other, move o) }
     }
-    let (quiet, again) = (a.quiet, a.again)
+    let quiet = a.quiet
     a.end()
     keep_cosigner(mut s, e)
-    if again { s.system.cosign.renewed.push(e.id) }
-    if quiet { return }
+    if quiet { s.system.cosign.renewed.push(e.id); return }
     s.stop()
     if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
     s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: added_hint(s) }
@@ -468,21 +464,11 @@ fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk
     s.system.watch.again()
 }
 
-/// The watch itself would not: it was wiped, or has the share already, where its answer was lost. Under this number it takes none of these keys any more.
-fn watch_refused(mut s: app.App) { let id = s.system.wrist.adding[0].id; if !s.system.cosign.refused.contains(id) { s.system.cosign.refused.push(id) } }
-fn add_as_new(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
-    watch_refused(mut s)
-    while move app.wrist.taken(mut s.system.wrist.adding) is .Some(a) { s.system.wrist.left.push(move a) }
-    // The other device hears of the end before it is asked anew.
-    end_left(mut s)
-    let went: Result<(), app.call.Fault> = try begin_watch(mut s, .None, false)
-    if went is .Err(e) { watch_failed(mut s, e) }
-}
-
 fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
-    if !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].again && e.why == "Refused" { watch_refused(mut s) }
     // Nobody waits for it: it stays left out, and the next session is another try.
     if !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].quiet {
+        // A no is one for these keys: it has the share already, where its answer was lost, or it knows the vault no more. By a press it is added as any other.
+        if e.why == "Refused" { s.system.cosign.refused.push(s.system.wrist.adding[0].id) }
         s.system.wrist.tried = Given { open: s.open.unlocked, turns: s.system.watch.turns }
         if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel() }
         if move app.wrist.taken(mut s.system.wrist.adding) is .Some(a) { s.system.wrist.left.push(move a) }
@@ -964,8 +950,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             if went is .Err(e) { watch_failed(mut s, e) }
         }
         .Added { id, pin, key, name, epoch } => if adding { watch_added(mut s, app.cosigners.Entry { id, pin: move pin, key: move key, name: move name, at: s.now, epoch }) }
-        // By a press it goes on as any adding does: a new number, and the watch asks its wearer. The old record goes when that is through (`app.wrist.added`).
-        .NotAdded { why } => if adding { if why == "Refused" && s.system.wrist.adding[0].again && !s.system.wrist.adding[0].quiet { add_as_new(mut s) } else { watch_failed(mut s, say_no(why)) } }
+        .NotAdded { why } => if adding { watch_failed(mut s, say_no(why)) }
         // Cancel on the watch, once the question is there.
         .Declined => if adding { if s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part { watch_failed(mut s, say_no("Denied")) } }
         other => app.wrist.wipe_news(move other)

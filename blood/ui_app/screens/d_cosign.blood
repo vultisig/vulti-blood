@@ -14,7 +14,7 @@ pub struct Cosign {
     decoy_reset: Vec<(u8, u32)> = []
     /// Off the list while the vault's keys stayed: a line says what that means until they change.
     parted: Vec<app.cosigners.Row> = []
-    /// Set up again since the vault was opened, and those that refused it: for what their rows say.
+    /// Set up again since the vault was opened, and those that said no to it: not asked again as long as that is open.
     renewed: Vec<u8> = [], refused: Vec<u8> = []
     /// The one that was added just now, on its last page; 0: none.
     added: u8 = 0
@@ -136,7 +136,6 @@ fn cosigner_line(s: app.App, r: app.cosigners.Row) -> str {
 /// What one that a key change left out waits for.
 fn needs_line(s: app.App, id: u8) -> str {
     if !s.words.os.phone() { return s.t("Needs setting up again on its phone") }
-    if s.system.cosign.refused.contains(id) { return s.t("Couldn't be set up again") }
     if wants_code(s) { return s.t(if s.open.stored.no_code() { "Needs setting up again, with your picture key" } else { "Needs setting up again, with your code" }) }
     if !wrist_has(s, id) { return s.t("Needs setting up again: open Vulti on it") }
     if !second_share(s) { return s.t("Needs setting up again, with your other device") }
@@ -178,7 +177,7 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         // What it waits for, whole, over as many lines as it takes, and its press beside that.
         if r.left_out { v.row("needs${r.id}", ui.Box { min_h: 36.0, gap: 10.0, align: .Center, pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 6.0 } }) { mut v =>
             v.col("line", ui.Box { w: .Fill }) { mut v => app.look.wrap(mut v, "why", line, app.look.CALLOUT, c.review) }
-            if can_set_up(s, r.id) { app.say_button(s, mut v, "again", if s.system.cosign.refused.contains(r.id) { "Add again" } else { "Set up" }, .Link, true, c, .System { msg: .Watch { msg: .Add } }) }
+            if can_set_up(s, r.id) { app.say_button(s, mut v, "again", "Set up", .Link, true, c, .System { msg: .Watch { msg: .Add } }) }
         } }
         if !r.left_out { v.row("reset${r.id}", ui.Box { min_h: 36.0, align: .Center, pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => app.say_button(s, mut v, "reset", "I reset this watch", .Link, true, c, .System { msg: .AskReset { id: r.id } }) } }
     }

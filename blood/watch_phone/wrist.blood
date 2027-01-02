@@ -934,7 +934,11 @@ pub fn Phone.talks_to(p: Phone, e: app.cosigners.Entry) -> bool { if p.helping.i
 fn Phone.renewed(mut p: Phone, m: app.link.In, now: u64) {
     if p.adding.is_empty() || !p.adding[0].again || p.adding[0].step != .Saved || p.helping.is_empty() || !std.bytes.eq(p.adding[0].stream, p.helping[0].stream) { return }
     let epoch = try { m.num("epoch")? } catch { app.call.Fault { .. } => 0 }
-    if m.t() != "cosign_saved" || epoch != p.adding[0].vault.epoch.to_u64() { p.not_added("Refused", now); return }
+    if m.t() != "cosign_saved" || epoch != p.adding[0].vault.epoch.to_u64() {
+        // Away from the front it takes nothing, and that is no word on the keys: the next session is another try.
+        p.not_added(if m.t() == "cosign_refused" && m.maybe("reason") == .Some("locked") { "Locked" } else { "Refused" }, now)
+        return
+    }
     let .Some(it) = move taken(mut p.adding) else { return }
     let a = move it
     // Its pieces are of the new share's time.
