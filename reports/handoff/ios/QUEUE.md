@@ -981,6 +981,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 221. **The watch's row: your states are right for UNLOCKED** (green "Connected", gold "Connecting…", grey "Not connected" [Connect], red for the three). **LOCKED, secure's words in wear 136 stand:** on the iPhone only Bluetooth, `isPaired` and `isWatchAppInstalled`; installed is simply "Paired", grey, no [Connect], no "Connecting…", and never `isReachable`, which is our own app's. Bluetooth listened for only where allowed before, [Settings] as its button: yes to both. For the day's one build, 27.21, tomorrow.
 
+222. **THE NEW SCREENS GO INTO 27.21 (decision 139, the owner's word, typed to the coordinating session).** That covers the new unlock page, the screens for adding a watch and the watch's row in the Inbox, finished parts only, and nothing else. Yours: the iPhone's three calls that the page needs (1dc6c77de), the watch states (5f14822ec) and the row by 221. Push it to a new `vulti-wip/screens-ios`, built on `vulti-wip/watch-27-19` c683882b9 (it has the page already), by 22:00 UTC today, 2 January, and write the hash here. What isn't finished by then goes in the next day's build. Never to main, no force-push; commits as vulti-admin; no word about a real device or vault in a commit, file or branch name. secure reads the hash, landing joins it. Build nothing for a device: 27.21 is the one build.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
