@@ -37,7 +37,8 @@ const LONG: u64 = 40000
 
 /// The records that `delta` (JSON) retires and this log has, of which neither the log nor the delta has a version of the same entry that is as new and stays, nor its deletion;
 /// and, of a long part, the saves whose entry is not here. As u8 0 and two lists of ids: the entries', and the saves'. Left out of what is applied, they come again with
-/// the next exchange. While there is one of the second list, no reading.
+/// the next exchange. While there is one of the second list, no reading; once the change is whole, those are applied first: a save may have gone into another entry, or nowhere.
+/// Not looked at: a record that does not open here, and a save in a short part that more parts follow.
 pub fn too_early(h: u64, log: u64, delta: [u8], mut out: [u8]) -> i32 {
     let d = sync.Delta.parse(delta)
     let .Some(x) = move d else { return no_json_of(log, mut out) }
