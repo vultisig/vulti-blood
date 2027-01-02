@@ -1246,3 +1246,7 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **111 (the coordinating session, 2 January 2027): 27.6 follows 27.5 in spite of 109,** for two mends of the sync, nothing else in it.
 
 **112 (the owner's word by way of a local agent, 2 January 2027): the Sort menu shows totals,** next to each line, from the build after 27.6. What is counted is the coordinating session's: logins in the list for Name, Newest and Recently changed; different labels; different usernames; retired logins.
+
+**113 (the owner, in the coordinating session, 2 January 2027): "no need to rehearse, let's get this built for both watch types".** The rehearsal on a real iPhone (queue 80) is no condition any more. Apple Watch (arm64_32 and arm64) and Wear OS (armeabi-v7a and arm64-v8a) are both built with 27.6. What stays (the coordinating session): green, the simulators' runs, a checked build, and a yes before each device.
+
+**114 (the owner, in the coordinating session, 2 January 2027): both kinds of watch show the phone's ask by themselves,** with the watch's app closed: "make sure both watches get the auto-approve notication from their paired phones, i don't want to manually open the app". The tap on the notice is the yes (105); nothing is answered without it. Wear OS: with our own watch app, 27.7. Apple Watch: the road is being looked for.
