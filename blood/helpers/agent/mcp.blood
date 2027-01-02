@@ -116,6 +116,9 @@ pub fn Agent.answered(mut a: Agent, w: Waiting, mut out: std.bytes.Bytes) -> boo
     done
 }
 
+/// The client takes the request `w` back: no reply, and its ask stays open with the owner.
+pub fn Agent.gives_up(mut a: Agent, w: Waiting) { a.taken_back(w.wait) }
+
 /// Whether `line` takes back the request `w`: then it gets no reply. The ask
 /// itself stays open with the owner.
 fn takes_back(line: sjson.Doc, w: Waiting) -> bool {
@@ -179,7 +182,7 @@ fn Agent.line_ended(mut a: Agent, mut s: Server, output: std.os.Fd) needs { Core
     } else if !is_ascii_blank(s.line) {
         if sjson.Doc.parse(s.line, sjson.Limits { depth: 32 }) is .Some(doc) {
             let still: Vec<Waiting> = []
-            for w in move std.mem.take(mut s.waits) { if !takes_back(doc, w) { still.push(move w) } }
+            for w in move std.mem.take(mut s.waits) { if takes_back(doc, w) { a.taken_back(w.wait) } else { still.push(move w) } }
             s.waits = move still
         }
         if move a.handle(s.line, mut s.out) is .Some(w) {

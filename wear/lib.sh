@@ -3,7 +3,7 @@
 #   VULTI: a checkout of the app at 3f6bfc16, read only. With APP=<checkout of a later release, v26.9> the library is for that app's Kotlin;
 #   it takes CALLS, and stops when one of them or a type of theirs is not the same in both.
 #   CORE: a folder of mac/blood-ffi/build.sh for the same target.
-#   ABI: arm64-v8a, armeabi-v7a, or host (Linux x86-64, for the engine's own tests).  CALLS: wear/calls.txt; without it, every call.
+#   ABI: arm64-v8a, armeabi-v7a, x86_64 (an emulator), or host (Linux x86-64, for the engine's own tests).  CALLS: wear/calls.txt; without it, every call.
 # The layer in C is android/bindings, unchanged; this adds the 32-bit target. With CALLS it leaves out what the watch does not reach (stubs.py)
 # and remembers answers that never change (same.c).
 # EXPERIMENT. Nothing ships; no cryptographer has read any of it.
@@ -20,6 +20,7 @@ python3 "$bind/generate.py" "$kt" "$w/gen.c" "$core/mac.toml"
 case $abi in
     arm64-v8a) cc=aarch64-linux-android33-clang page=16384 ;;
     armeabi-v7a) cc=armv7a-linux-androideabi33-clang page=4096 ;;
+    x86_64) cc=x86_64-linux-android33-clang page=16384 ;;       # an emulator's own (release.sh: WEAR_FOR_EMULATOR)
     host) cc= ;;
     *) echo "lib: what is $abi?" >&2; exit 2 ;;
 esac

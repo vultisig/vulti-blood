@@ -12,19 +12,49 @@ pub fn main() -> u8 {
     let held = std.sync.Shared.new_mutex<Held>(no_keys())
     defer std.sync.Shared.release_mutex<Held>(move held)
     provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.System, key_shares.Os, key_shares.System, Own(held) } {
+        provide { Streams } { own_words() }
         let quiet = try { std.sys.ignore_sigpipe_scoped()? } catch { std.os.Errno { .. } => return 1 }
         let code = try { run()?
             0u8
         } catch {
             Oops { kind, why } => {
                 let shown = Oops { kind: kind.clone(), why: why.clone() }
-                std.os.write_stderr("${shown.told()}\n")
+                tell("${shown.told()}\n")
                 if kind == "help" { 0u8 } else { 1u8 }
             }
         }
         std.sys.SigpipeGuard.restore(move quiet)
         code
     }
+}
+
+@target(os: "linux", os: "macos")
+shareable extern service Streams {
+    priv fn isatty(fd: i32) -> i32 = "isatty"
+    priv fn dup2(from_: i32, to: i32) -> i32 = "dup2"
+}
+
+/// Where the program's own words go when standard error is no terminal.
+const WORDS: i32 = 99
+
+/// A program that fails says why on standard error, with the values at hand, and who starts this one may keep that in a log: in a terminal a person sees it, anywhere
+/// else it goes nowhere (as the app's helpers have it, linux/ui_shell/helpers.sh). Its own words still come.
+fn own_words() needs { Streams, std.os.Libc } {
+    if Streams.isatty(2) == 1 || Streams.dup2(2, WORDS) != WORDS { return }
+    let none = try { std.os.open("/dev/null", std.os.O_WRONLY, 0)? } catch { std.os.Errno { .. } => return }
+    let fd = std.os.into_raw(move none)
+    let _ = Streams.dup2(fd, 2)
+    std.os.close_quiet(std.os.from_raw(fd))
+}
+
+/// The program's own words for who started it.
+fn tell(s: str) needs { std.os.Libc } {
+    let out = std.os.from_raw(WORDS)
+    let there = try { std.os.write_all(out, s)?
+        true
+    } catch { std.os.Errno { .. } => false }
+    let _ = std.os.into_raw(move out)
+    if !there { std.os.write_stderr(s) }
 }
 
 fn say(s: str) needs { std.os.Libc } {
@@ -66,7 +96,7 @@ fn run() needs { Vulti, std.os.Libc, std.sys.Net, std.sys.Poll, std.sys.Clock, s
             ensure_dir(dir)?
             ensure_dir("$dir/secrets")?
             if given.is_some() || kept.is_none() { write_name("$dir/name.txt", shown)? }
-            std.os.write_stderr("Waiting for the owner to answer \"Share with $shown?\"…\n")
+            tell("Waiting for the owner to answer \"Share with $shown?\"…\n")
             let (way, hears) = open_road(dir, shown)?
             let went: Result<Outcome, Oops> = provide { Road(way, hears, dir) } { try {
                 let h = Hub.open(dir, shown.clone())?
@@ -149,7 +179,7 @@ fn Hub.join_with_retry(mut h: Hub, code: str) -> Outcome needs { Vulti, Ways, st
         // A device it refused is the answer, not a network problem.
         if !(o is .Failed { .. }) || why == "unknown device" || n == JOIN_TRIES { return o }
         n = n + 1
-        std.os.write_stderr("Could not finish ($why); trying again ($n of $JOIN_TRIES)…\n")
+        tell("Could not finish ($why); trying again ($n of $JOIN_TRIES)…\n")
         h.pause(3000)
     }
 }
@@ -243,7 +273,7 @@ fn take_line(mut a: agent.Agent, line: [u8], long: bool, mut waits: Vec<Wait>, m
         if id.is_empty() && (str_of(o.get("method")) ?? "") == "notifications/cancelled" {
             if o.get("params") is .Some(p) { if p.get("requestId") is .Some(r) {
                 let still: Vec<Wait> = []
-                for x in move std.mem.take(mut waits) { if !same_id(x.id, r) { still.push(move x) } }
+                for x in move std.mem.take(mut waits) { if same_id(x.id, r) { a.gives_up(x.w) } else { still.push(move x) } }
                 waits = move still
             } }
         }

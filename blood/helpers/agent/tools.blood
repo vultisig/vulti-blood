@@ -13,9 +13,9 @@ const LIST_LENGTH: u64 = 32000
 /// What a call gives: its result, or a wait for the owner's answer.
 pub enum Given { Result(Text), Waits(Wait) }
 
-/// A call that waits. `ask`: the ask's id with the core.
+/// A call that waits for the answer to `asked`.
 pub struct Wait {
-    code: bool, ask: str, until: i64,
+    code: bool, asked: Untold, until: i64,
     /// For a code, the site as asked for; else the purpose, and how many logins.
     about: str, logins: u64,
 }
@@ -317,7 +317,10 @@ fn Agent.ask_for_logins(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Giv
     let reason = a.arg(g, "reason", mut room)?
     let ms = a.wait_ms(g, mut room)?
     let .Some(ask) = a.need_logins(which, purpose, reason)? else { return .Result(a.lit("Nothing shared yet: run `vulti-agent join '<share code>'`.")) }
-    .Waits(Wait { code: false, ask: a.owned(ask), until: a.now() + ms, about: a.owned(purpose), logins: all.len() })
+    match move ask {
+        .Told(f) => .Result(a.logins_answer(a.owned(purpose), all.len(), f)),
+        .Waits(asked) => .Waits(Wait { code: false, asked: move asked, until: a.now() + ms, about: a.owned(purpose), logins: all.len() }),
+    }
 }
 
 fn Agent.ask_for_code(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Given needs { Core, Files } fails { Failed } {
@@ -325,7 +328,10 @@ fn Agent.ask_for_code(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Given
     let username = a.opt(g, "username", mut room)
     let ms = a.wait_ms(g, mut room)?
     let .Some(ask) = a.need_code(site, username)? else { return .Result(a.no_code(site)) }
-    .Waits(Wait { code: true, ask: a.owned(ask), until: a.now() + ms, about: a.owned(site), logins: 0 })
+    match move ask {
+        .Told(f) => .Result(a.code_answer(a.owned(site), f)),
+        .Waits(asked) => .Waits(Wait { code: true, asked: move asked, until: a.now() + ms, about: a.owned(site), logins: 0 }),
+    }
 }
 
 fn Agent.no_code(mut a: Agent, site: Text) -> Text {
@@ -333,23 +339,37 @@ fn Agent.no_code(mut a: Agent, site: Text) -> Text {
 }
 
 fn Agent.in_chat(mut a: Agent, site: Text) -> Text {
-    a.held.say("Ask the owner in your chat: \"% is asking for a 2FA code. Please open Vulti and send me the code.\" Then wait for their reply and type the code they send.", [site])
+    a.held.say("Ask the owner in your chat: \"% is asking for a 2FA code. Please open Vulti and send me the code.\" Keep the site's code field open while you wait for their reply, then type the code they send at once.", [site])
 }
 
 /// Looks at a wait again: its result, or `.None` when it goes on.
 fn Agent.look(mut a: Agent, w: Wait) -> Option<Text> needs { Core, Files } fails { Failed } {
-    let f = a.ask(if w.code { "code_ask" } else { "login_ask" }, [a.lit(w.ask)])?
+    let f = a.ask(if w.code { "code_ask" } else { "login_ask" }, [a.lit(w.asked.ask)])?
     if f.is_empty() {
         return .Some(if w.code { a.no_code(a.lit(w.about)) } else { a.lit("Nothing shared yet: run `vulti-agent join '<share code>'`.") })
     }
     let asking = a.held.is(f[if w.code { 3 } else { 2 }], "asking")
     if asking && a.now() < w.until { return .None }
-    .Some(if w.code { a.code_answer(w, f) } else { a.logins_answer(w, f) })
+    if asking { a.taken_back(w) }
+    .Some(if w.code { a.code_answer(w.about, f) } else { a.logins_answer(w.about, w.logins, f) })
+}
+
+/// The client waits for `w` no longer: its answer is told by the next call for the same.
+pub fn Agent.taken_back(mut a: Agent, w: Wait) { a.not_told(w.code, Untold { ask: w.asked.ask.clone(), what: w.asked.what.clone(), at: w.asked.at }) }
+
+/// Vulti is open and unlocked now on a device of the owner's, where an ask for logins shows.
+fn Agent.owner_unlocked(mut a: Agent) -> bool needs { Core, Files } { let f = a.try_ask("owner_unlocked", []); !f.is_empty() && a.held.is(f[0], "1") }
+
+/// An ask for logins shows only while Vulti is open: what to say to the owner. The same words whether no device answered, one is locked, or one could not show it, so
+/// they tell nothing about what is on a device.
+fn open_first(change: bool, n: u64) -> str {
+    let what = if change { if n == 1 { "change 1 password" } else { "change $n passwords" } } else { if n == 1 { "use 1 login" } else { "use $n logins" } }
+    "It shows only while Vulti is open. Tell them in your chat now: \"Please open Vulti and keep it on screen: I asked to $what. If my request doesn't show, unlock Vulti.\""
 }
 
 /// `f`: id, purpose, state, until, how many logins, those, and the allowed ones.
-fn Agent.logins_answer(mut a: Agent, w: Wait, f: Vec<Text>) -> Text {
-    let change = w.about == "change"
+fn Agent.logins_answer(mut a: Agent, purpose: str, n_asked: u64, f: Vec<Text>) -> Text needs { Core, Files } {
+    let change = purpose == "change"
     if a.held.is(f[2], "allowed") {
         let n = a.held.int(f[4]).to_u64()
         let allowed: [Text] = f[5 + n..]
@@ -360,24 +380,24 @@ fn Agent.logins_answer(mut a: Agent, w: Wait, f: Vec<Text>) -> Text {
             if !has { left.push(t) }
         }
         let b = block(512)
-        a.held.fill(mut b, "Allowed until %: % of % (%). vulti_get gives their passwords and notes until then",
-            [a.held.time(a.held.int(f[3]) * 1000), a.held.number(allowed.len().to_i64()), f[4], a.joined(allowed)])
-        if change { add(mut b, "; vulti_need_code gets their 2FA codes without a prompt for the first 8 hours") }
-        add(mut b, ".")
-        if !left.is_empty() { a.held.fill(mut b, " Not allowed: %.", [a.joined(left)]) }
+        a.held.fill(mut b, "Allowed until %: % of % (%). vulti_get gives their passwords and notes until then. Sign in now: for the next % vulti_need_code may give their 2FA codes with no second ask. If not, and later, the owner is asked for each.",
+            [a.held.time(a.held.int(f[3]) * 1000), a.held.number(allowed.len().to_i64()), f[4], a.joined(allowed), a.lit(if change { "8 hours" } else { "5 minutes" })])
+        if !left.is_empty() { a.held.fill(mut b, " Not given: %. The owner chose not to, or has to unlock Vulti for that: say in your chat what you still need, and ask again only if they agree.", [a.joined(left)]) }
         return a.held.hold(move b)
     }
     if a.held.is(f[2], "declined") { return a.lit("The owner declined. Do not ask again unless they tell you to.") }
     if a.held.is(f[2], "asking") {
-        return a.held.say("Still waiting for the owner (ask %). The ask stays open: call vulti_need_logins again with the same logins, purpose and reason, or vulti_status. Do not start a different ask unless the job changed.", [f[0]])
+        let b = block(512)
+        if a.owner_unlocked() { a.held.fill(mut b, "Still waiting for the owner (ask %): the ask is on their device. ", [f[0]]) } else { a.held.fill(mut b, "The owner has not seen this yet (ask %). % ", [f[0], a.lit(open_first(change, n_asked))]) }
+        add(mut b, "The ask stays open 10 minutes: call vulti_need_logins again with the same logins, purpose and reason, or vulti_status. Do not start a different ask unless the job changed.")
+        return a.held.hold(move b)
     }
-    a.held.say("No answer from the owner. Ask them in your chat: \"Open and unlock Vulti on one of your devices: I asked to %.\" Then call vulti_need_logins again.",
-        [a.lit(if change { "change ${w.logins} passwords" } else { "use ${w.logins} logins" })])
+    a.held.say("No answer from the owner. % Then call vulti_need_logins again.", [a.lit(open_first(change, n_asked))])
 }
 
 /// `f`: id, host, username, state, code, until when it is good, the next one, each one's seconds.
-fn Agent.code_answer(mut a: Agent, w: Wait, f: Vec<Text>) -> Text needs { Core, Files } {
-    let site = a.lit(w.about)
+fn Agent.code_answer(mut a: Agent, about: str, f: Vec<Text>) -> Text needs { Core, Files } {
+    let site = a.lit(about)
     if a.held.is(f[3], "declined") { return a.held.say("The owner declined to send the code for %. Do not ask again unless they tell you to.", [site]) }
     if a.held.is(f[3], "asking") {
         return a.held.say("Still waiting for the owner to send the 2FA code for %. The ask stays open: call vulti_need_code again (same site) or vulti_status. Do not start a different ask.", [site])
@@ -536,9 +556,9 @@ fn Agent.status(mut a: Agent) -> Text needs { Core, Files } fails { Failed } {
     a.held.fill(mut b, "\nSaves not yet delivered to the owner: %.", [n])
     if !a.held.is(n, "0") { add(mut b, " They go when one of the owner's devices is unlocked with Vulti open.") }
     if a.last_update > 0 {
-        a.held.fill(mut b, "\nLast reached the owner: %.", [a.held.time(a.last_update)])
+        a.held.fill(mut b, "\nLast reached the owner's Vulti open and unlocked: %.", [a.held.time(a.last_update)])
     } else {
-        add(mut b, "\nNot in touch with the owner since this started.")
+        add(mut b, "\nThe owner's Vulti has not been reached open and unlocked since this started. It may only be locked or closed: that does not mean the connection is broken.")
     }
     let (saves, states, earlier) = a.save_states()?
     if !states.is_empty() { add(mut b, "\nSaves (newest first; cancel a waiting one with vulti_cancel and its save id):") }
@@ -558,7 +578,12 @@ fn Agent.status(mut a: Agent) -> Text needs { Core, Files } fails { Failed } {
     a.add_grants(mut b)?
     let f = a.try_ask("pending_login_ask", [])
     if !f.is_empty() {
-        a.held.fill(mut b, "\nWaiting for the owner to allow % login(s) to % (ask %): call vulti_need_logins again with the same arguments.", [f[4], f[1], f[0]])
+        a.held.fill(mut b, "\nWaiting for the owner to allow % login(s) to % (ask %): ", [f[4], f[1], f[0]])
+        if !a.owner_unlocked() { a.held.fill(mut b, "% Then ", [a.lit(open_first(a.held.is(f[1], "change"), a.held.int(f[4]).to_u64()))]) }
+        add(mut b, "call vulti_need_logins again with the same arguments.")
+    }
+    if a.untold_answer()? is .Some(d) {
+        if a.held.is(d[2], "declined") { a.held.fill(mut b, "\nThe owner declined your ask for % login(s) to % (ask %). Do not ask again unless they tell you to.", [d[4], d[1], d[0]]) }
     }
     let c = a.try_ask("pending_code_ask", [])
     if !c.is_empty() {

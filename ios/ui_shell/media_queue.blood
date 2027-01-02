@@ -5,7 +5,7 @@ namespace app.phone_media
 const FIRST: u64 = 1u64 << 63
 struct Request { ticket: u64, export_root: str = "", job: ui_shell.jobs.Job }
 struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
-@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify, Permit, Network }
+@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify, Permit, Network, Join }
 @derive(Copy) struct Presented { ticket: u64, handle: u64, kind: SheetKind }
 @derive(Copy) struct Download { ticket: u64, handle: u64 }
 /// `rights`: to the lists of passwords that were saved or read, by the path that the app was told. In memory alone, and gone with `let_go`.

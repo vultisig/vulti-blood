@@ -26,7 +26,7 @@ fun main(a: Array<String>) {
         val r = try { when (x[0]) {
             "auto" -> { d.auto.start(); "on" }
             "off" -> { d.auto.stop(); d.vaults.tailcat()?.let { t -> t.javaClass.methods.firstOrNull { it.name == "stop" || it.name == "close" }?.invoke(t) }; "off" }
-            "solo" -> { d.biometrics(); val s = OneDevice.prepare(d.vaults.locate(x[1]), ownIdentity(d.identity)); val code = s.qr("a passphrase 7", s.vaultName); d.vault = OneDevice.commit(d.vaults, s); key = Emergency.open(code, "a passphrase 7"); put("${x[2]}", code); "made" }
+            "solo" -> { d.biometrics(); val s = OneDevice.prepare(d.vaults.locate(x[1]), ownIdentity(d.identity)); val code = s.qr("a passphrase 7", s.vaultName); d.vault = OneDevice.commit(d.vaults, s); d.auto.setUnlocked(d.vault); key = Emergency.open(code, "a passphrase 7"); put("${x[2]}", code); "made" }
             "setup" -> { d.setupQrs.clear(); waits["w"] = d.async { d.biometrics(); it.hostSetup(d.vaults.locate(x[1]), x[2].toInt()) }; put(x[3], d.setupQrs.poll(20, TimeUnit.SECONDS)!!.second); "shows" }
             "setup2" -> { put(x[1], d.setupQrs.poll(60, TimeUnit.SECONDS)!!.second); "shows" }
             "host" -> { d.auto.paused = true; d.qrs.clear(); waits["w"] = d.host(x[1]); put(x[2], d.qrs.poll(20, TimeUnit.SECONDS)!!); "shows" }
