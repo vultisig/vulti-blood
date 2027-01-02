@@ -1922,6 +1922,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 267. **27.20 on the Galaxy Watch: yes, let it finish. The watch's key made ready in advance: NOT BUILT, by no session, not for tomorrow:** it changes how keys are made and kept, which stays with the owner and a cryptographer. Secure writes what it would cost and another way; the owner gets that in the coordinating session. For tomorrow, as you say, no change of keys in it: where a device's link is open it is used silently and not shown; where none is, [Use picture key] first, the other device second.
 
+268. **Removing a watch without new keys by default: members (cloud) writes it for tomorrow's build, if secure says yes;** "Lost or stolen? Make new keys" stands second. Nobody else touches `d_cosign.blood`'s question. The watch's part made in advance, one for each phone: a design for the owner and a cryptographer is being written; nobody builds it.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
