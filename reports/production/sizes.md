@@ -34,12 +34,12 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | web .zip | program | not measured | 10,263,906 | not measured |
 | extension chrome .zip | package | 91,151 | 100,677 | not measured |
 | extension firefox .xpi | package | not measured | 100,760 | not measured |
-| vulti-agent linux-x64 .tar.gz | package | 40,282,772 | not measured | 2,620,316 |
-| vulti-agent linux-x64 .tar.gz | installed | 59,080,030 | not measured | 5,212,004 |
-| vulti-agent linux-x64 .tar.gz | program | not measured | not measured | 5,187,936 |
-| vulti-agent linux-arm64 .tar.gz | package | not measured | not measured | 2,532,912 |
-| vulti-agent linux-arm64 .tar.gz | installed | not measured | not measured | 4,399,364 |
-| vulti-agent linux-arm64 .tar.gz | program | not measured | not measured | 4,375,296 |
+| vulti-agent linux-x64 .tar.gz | package | 40,282,772 | not measured | 2,635,083 |
+| vulti-agent linux-x64 .tar.gz | installed | 59,080,030 | not measured | 5,241,703 |
+| vulti-agent linux-x64 .tar.gz | program | not measured | not measured | 5,216,608 |
+| vulti-agent linux-arm64 .tar.gz | package | not measured | not measured | 2,547,857 |
+| vulti-agent linux-arm64 .tar.gz | installed | not measured | not measured | 4,423,759 |
+| vulti-agent linux-arm64 .tar.gz | program | not measured | not measured | 4,398,664 |
 
 **Not measured in 27.8:** linux-x64 .deb, linux-x64 .rpm, linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, android-arm64 .apk, android-arm64 .aab, wear-arm64 .apk, wear .aab, apple-watch .app, web .zip, extension chrome .zip, extension firefox .xpi, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
