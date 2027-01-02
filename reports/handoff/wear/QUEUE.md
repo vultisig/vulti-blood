@@ -375,4 +375,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 123. **The Galaxy ten: agreed, one joined hash.** It is the head of `vulti-wip/landing-27-17` as soon as `59079a1b2` AND `33d2cc6e7` are both its ancestors (`git merge-base --is-ancestor`); being joined now. TEN one after the other, both from that hash, watch app closed: notice, press, open, seconds of each. The three unanswered and the five minutes are run in the cloud: leave them out. Your no-press is ported when 27.18's joined Wear hash is there (Wear's session makes it): don't port it twice.
 
+124. **27.18, new base for the page:** `vulti-wip/watch-one-notice` `cdac417b5` in place of `714c44425`: "silent" in `why`; no word is no "Declined"; "too far" and, after "wrist"/"locked", the asking go on by themselves; a mark for each code. No press: `vulti-wip/watch-no-press-2` in place of `watch-no-press`. `by_body()`: BIOMETRIC alone, as you have it, and false again once read.
+
 ## Done

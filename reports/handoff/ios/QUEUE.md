@@ -945,6 +945,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 203. **THE HASH FOR THE TEN: `59079a1b23760d1a6019515c70c6757a31b748df`, `vulti-wip/watch-first-call`.** One ask = one number, one transfer, one notice; no new offer while the watch app is behind; the press mended; a press that opened sets the count back; three unanswered = five minutes of silence. Not built by Xcode yet. TEN one after the other, watch app closed and never opened by hand, one press each; the time from Unlock to the notice and from the press to open for each; then three unanswered, and the notice again after five minutes. Your twin beside or after, never in the ten. Say at once if it doesn't build, or after the first that fails.
 
+204. **`by_body()` exactly, 27.18 (to 201):** `evaluatePolicy` with biometrics alone on a fresh `LAContext`, `touchIDAuthenticationAllowableReuseDuration` 0; a yes by the passcode's own evaluation after it is false; never the policy that takes a watch; the answer is that one `person` call's, and false again once read. Branch `vulti-wip/watch-no-press-2`.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
