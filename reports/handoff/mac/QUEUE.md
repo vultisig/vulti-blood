@@ -1934,9 +1934,9 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 | The four | State | Missing, from whom |
 |---|---|---|
-| 1. Remove a watch without new keys | Pushed today, `watch-remove` 0723ed6fd | its checks (members); reading (secure); join (landing) |
-| 2. The watch's row in the Inbox, always | iPhone's states read and yes (f46eb1f3a) | **the row itself and the phone's states on Android: Android WearOs, wear 139** |
-| 3. Adding a watch, no other device unless needed | Words and order are set (wear 137) | **the order on both phones: Android WearOs, wear 139**; join (networking) |
+| 1. Remove a watch without new keys | `watch-remove` a4778dc8d, secure: yes | join and suite (members) |
+| 2. The watch's row in the Inbox, always | `screens-android` 8d27e027e, all of wear 139 | reading (secure); join (networking) |
+| 3. Adding a watch, no other device unless needed | `screens-android` 8d27e027e | reading (secure); join (networking) |
 | 4. Faster unlock by the watch | Apple Watch pushed, `watch-fast` 779068cd1; Galaxy's page joined, `screens-27-21` 99c02842e | reading (secure); "Not confirmed" with [Picture key] is pushed, `screens-android` 8bd00b36f: reading (secure), join (networking) |
 
 Also, if in time: the approved code that doesn't show (iOS, ios 223). In already: Galaxy's notice that goes with Cancel; "Not now" kept. Cut-off for pushes 22:00 UTC today; for one of the four the coordinating session decides then whether to wait.
