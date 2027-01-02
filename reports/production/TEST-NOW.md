@@ -4,17 +4,17 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-**27.8 and 27.9 were not handed out from here.** 27.10, 27.11 and 27.12 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
+**27.8 and 27.9 were not handed out from here.** 27.10, 27.11, 27.12 and 27.14 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
 
-## 27.12, `6fc5f56c926abaa65115a6c3459fb3ccd8930dea`, for the owner's own devices
+## 27.14, `15e70a4920d684834f45e959cfd831b170bb3212`, for the owner's own devices
 
 Made-up vaults only. In the release session's chat, with a page of steps:
 
 | | SHA-256 | Not tried |
 |---|---|---|
-| Android (arm64), unsigned | `1eb25f28b00699d6e1ecb1237bb747646a50ab49b604f8dded1e88dc2d6f0974` | this package has never been started on an arm64 device; 27.6 to 27.12 |
-| Linux x64 `.deb`, `.rpm` | `e7492af14251656fd234437f6e39701d048670de41c18a250bceb49eac8dce5b`, `0b6ab791edc6ecf815be5aa00ca8119eb475245a626375a1b21cdbe36eda7c8b` | 27.12's own walk |
-| vulti-agent, linux-x64, linux-arm64 | `05f8e2c19148f0005b91bf9f79d68a69f9fde74523b548293cbf67b26ef7583b`, `1c3be70f97e3fd78e4b9801e73272c409a2dc5e3af64d010f93ed5875fe294f2` | a real arm64 machine; 27.10's packages, the same program but for the number, were run with an owner |
+| Android (arm64), unsigned | `3746db3f5b237e90f408072936b55c7599f6730bb70fc035eb3bce0777faf12b` | this package has never been started on an arm64 device; 27.6 to 27.14 |
+| Linux x64 `.deb`, `.rpm` | `9ffbee80247a1fd100164e51e150bc301176185b250669bd1101d5a62874afae`, `f151ab5e7705deaef0b12275780f5526ea1eb9c596c31458856a94b47a6c6e0b` | 27.14's own walk; the last that is through is 27.10's |
+| vulti-agent, linux-x64, linux-arm64 | `3d4e1d796ff8dbb6c458b43fc4ee1fd4ec6ab6ce87569b3c52117b0ab84f780d`, `2b1363da6fd2c6aa003bd272c4e12fa3e82ec53bdf56d08add604ad97c8f530e` | a real arm64 machine; 27.10's packages, the same program but for the number, were run with an owner |
 | Windows | none: 27.10's run is red on arm64, its cause is being looked for | |
 
 The extension is laid in Downloads by the app. Linux arm64 is held back: only started and unlocked under qemu. The web page stays at 27.6.

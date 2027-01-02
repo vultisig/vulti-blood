@@ -108,3 +108,18 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.12	web .zip	program	10389247
 27.12	extension chrome .zip	package	108507
 27.12	extension firefox .xpi	package	108589
+27.14	linux-x64 .deb	package	8177628
+27.14	linux-x64 .deb	installed	25338981
+27.14	linux-x64 .deb	program	16602968
+27.14	linux-x64 .rpm	package	8623413
+27.14	linux-x64 .rpm	installed	25338981
+27.14	linux-x64 .rpm	program	16602968
+27.14	android-arm64 .apk	package	13964737
+27.14	android-arm64 .apk	program	13442208
+27.14	android-arm64 .aab	package	8330167
+27.14	android-arm64 .aab	program	13442208
+27.14	web .zip	package	4861149
+27.14	web .zip	installed	11550711
+27.14	web .zip	program	10395980
+27.14	extension chrome .zip	package	108507
+27.14	extension firefox .xpi	package	108589
