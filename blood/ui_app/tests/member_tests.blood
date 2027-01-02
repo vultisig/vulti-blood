@@ -298,7 +298,7 @@ test "a member at a locked device: its saves are carried, marked as its own, and
     } catch { e => why(e) } }
 }
 
-test "a member with another key is told it is none; a bot's ask reaches the person, and its session's end takes it back" {
+test "a member with another key hears that there is nothing for it, and not that it is none; a bot's ask reaches the person, and its session's end takes it back" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
@@ -314,7 +314,7 @@ test "a member with another key is told it is none; a bot's ask reaches the pers
         assert come(mut t, mut e, "Mac A", "a1a1", mine) && e.send(app.share_host_tests.hello("Eve", other, "a1a1", mine, "", 0, [seal(t.a, "new.example", "eve")]), t.wire)
         t.pass(2)
         let (names, _p) = hears(mut e, t.wire)
-        assert names == "share_removed " && !app.auto_tests.there(t.a, "new.example") && app.auto_tests.steps(t.a) == ""
+        assert names == "sync_none " && !app.auto_tests.there(t.a, "new.example") && app.auto_tests.steps(t.a) == ""
         // Another vault's member hears that there is nothing here.
         assert come(mut t, mut e, "Mac A", "a1a1", "0011223344556677")
         let (none, _n) = hears(mut e, t.wire)
@@ -740,6 +740,110 @@ test "more changes than are looked at at once wait for a login that comes later:
         assert brings(mut t.b, own(t.a, "new.example"))
         t.pass(12)
         assert password(t.b, "new.example") == "Test-1!from eve" && waits_for(t.b, "new.example") == most && !lies_there(t.b) && t.b.w.s.sharing.aside.records.is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// Eve is a member no more: by this device, while she is away.
+pub fn remove_all(mut o: app.setup_screens_tests.One) needs { std.tasks.Tasks, key_shares.Vc } { let s = state(o); s.members = []; by_the_app(mut o, s) }
+
+/// As the pages do it, by the app's own save.
+fn by_the_app(mut o: app.setup_screens_tests.One, s: mac.sharing.State) { assert try { o.w.s.change_one(app.shares.record(s, o.now)?, .Nothing); true } catch { app.call.Fault { .. } => false } }
+
+/// She comes, and says at once who she is, as her app does. What she hears.
+fn hears_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if !come(mut t, mut e, host, member, mark) { return "refused" }
+    let _ = e.send(app.share_host_tests.hello("Eve's phone", e.public, member, mark, "", 0, [seal(t.a, "hers.example", "eve")]), t.wire)
+    t.pass(3)
+    hears(mut e, t.wire).0
+}
+
+@timeout(ms: 120000)
+test "one that was removed and shared with anew is not called ended by a device that has heard of neither, nor by one that has heard of the removal alone; as soon as it knows, it serves it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        let mine = mark(t.a)
+        assert state(t.b).members.len() == 1
+        // The two do not hear of each other now.
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(3)
+        assert !t.a.w.s.linked_to(2) && app.auto_tests.steps(t.a) == ""
+        remove_all(mut t.a)
+        t.pass(2)
+        let s = state(t.a); s.members = [mac.sharing.Member { id: "c3c3", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0 + 20, agent: false, ask: false }]
+        by_the_app(mut t.a, s)
+        t.pass(2)
+        assert state(t.b).members[0].id == "a1a1"
+        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine) == "sync_none "
+        assert hears_as(mut t, mut e, "Mac A", "c3c3", mine).contains("share_package ")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert state(t.b).members.len() == 1 && state(t.b).members[0].id == "c3c3"
+        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine).contains("share_package ")
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// What A has and B has not, in parts of that many bytes, as the core makes them of a long one.
+fn in_parts(a: app.setup_screens_tests.One, b: app.setup_screens_tests.One, most: u64) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    try {
+        let has = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_summary(b.w.s.open.stored.log, mut out))?
+        let all = app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(a.w.s.open.stored.log, has, most, mut out))?
+        let i = mac.wire.In.new(all.view_of()[1..])
+        for _ in 0..i.count(4) ?? 0 { out.push(i.bytes() ?? []) }
+    } catch { app.call.Fault { .. } => () }
+    out
+}
+
+@timeout(ms: 120000)
+test "a change of the sharing that comes in parts, of which the first ends the record of before and a later one has the new: a member with a session hears nothing of an end between them, and is served when all of it is here" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        let mine = mark(t.a)
+        assert hears_as(mut t, mut e, "Phone B", "a1a1", mine).contains("share_package ") && app.auto_tests.steps(t.b) == "kept "
+        // Both have the same record of it.
+        t.pass(4)
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(3)
+        assert app.auto_tests.steps(t.b) == "kept " && state(t.a).base == state(t.b).base
+        // It is shared with Eve now, on A; and A has more that is new.
+        let s = state(t.a); s.ids = [id_of(t.a, "elm.example")]
+        by_the_app(mut t.a, s)
+        t.a.turn(t.wire)
+        for n in ["ash", "fir", "yew", "oak"] { app.auto_tests.change(mut t.a, "$n.example", t.a.now) }
+        t.a.w.s.change([], .Nothing)
+        for _ in 0..4 { t.a.now += 1; t.a.turn(t.wire) }
+        let parts = in_parts(t.a, t.b, 4000)
+        assert parts.len() > 2
+        let without: u64 = 0
+        for p in parts {
+            assert provide { app.device.Memory(t.b.f) } { try { app.auto.took_records(mut t.b.w.s, p)?; true } catch { app.call.Fault { .. } => false } }
+            for _ in 0..3 { t.b.turn(t.wire) }
+            if state(t.b).members.is_empty() { without += 1 }
+            assert app.auto_tests.steps(t.b) == "kept "
+        }
+        // So it was: a moment in which the vault had no record of the sharing at all.
+        assert without > 0 && state(t.b).members.len() == 1
+        t.pass(3)
+        assert !hears(mut e, t.wire).0.contains("share_removed")
+        assert hears_as(mut t, mut e, "Phone B", "a1a1", mine).contains("share_package ")
+        e.end()
         t.end()
     } catch { e => why(e) } }
 }
