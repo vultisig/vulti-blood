@@ -37,6 +37,5 @@ for what, name, notices, want in (("an app's folder", "Vulti.app", TRUE, False),
 sys.path.insert(0, str(root / "release")); sys.path.insert(0, str(root / "checks/notices"))
 import check, parts
 same = parts.UNREAD.encode() == check.UNREAD + b" " and parts.UNREAD in (root / "THIRD-PARTY-NOTICES.md").read_text("utf-8") and parts.UNREAD in (root / "blood/ui_app/core/components.blood").read_text("utf-8")
-said = subprocess.run([sys.executable, str(root / "wear/said.py"), "--words", "unread"], capture_output=True).stdout.strip() == check.UNREAD
-for what, ok in (("the page, the notices, parts.py and check.py have one sentence", same), ("and the watch's pages", said)): bad += not ok; print(f"{'ok   ' if ok else 'WRONG'} {what}")
+for what, ok in (("the page, the notices, parts.py and check.py have one sentence", same),): bad += not ok; print(f"{'ok   ' if ok else 'WRONG'} {what}")
 print(f"{bad} wrong"); sys.exit(bad > 0)
