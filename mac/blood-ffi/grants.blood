@@ -1407,8 +1407,8 @@ fn allowed(save: vault.entry.Entry, all: [vault.entry.Entry], s: mac.sharing.Sta
         }
         return false
     }
-    // Nothing else that is not a login.
-    if save.file.is_some() || save.item.is_some() { return false }
+    // Nothing else that is not a login: a member never adds an item, a file or a passkey.
+    if save.file.is_some() || save.item.is_some() || save.passkey.is_some() { return false }
     if s.all { return true }
     let key = sync.proposal_key(save)
     let .Some((host, username)) = move key else { return true }

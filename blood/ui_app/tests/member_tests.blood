@@ -579,6 +579,9 @@ test "a member at a locked device: its saves are carried, marked as its own, and
         t.pass(12)
         // The open one took them by its checks: one is there and shared, the other changes nothing and waits. Then they are gone here.
         assert app.auto_tests.there(t.a, "new.example") && state(t.a).ids == [id_of(t.a, "new.example")] && t.a.w.s.open.contents.pending.len() == 1 && app.auto_tests.waiting(t.b) == 0
+        // By the one that brought them to the locked device, as if she had come here herself.
+        assert t.a.w.s.open.contents.activity.any({ x => x.kind == "saves_taken" && x.name == "Eve's phone" && x.count == 1 })
+        assert app.shares.from(t.a.w.s.open).any({ x => x.record == t.a.w.s.open.contents.pending[0].record && x.member == "a1a1" })
 
         // Another key, another id, or none: nothing is said, and nothing kept.
         for x in [("a1a1", true), ("b2b2", false), ("", false)] {

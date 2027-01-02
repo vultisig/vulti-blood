@@ -65,6 +65,7 @@ open_share_package_finish|mac/grants.blood|s/mac.wire.put_flag(mut b, code \& 2 
 accepted_entry_id|mac/grants.blood|s/out_text(sync.accepted_entry_id(sealed), mut out) }/out_text(sync.accepted_entry_id(sealed)[1..].clone(), mut out) }/
 accepted_save_id|mac/grants.blood|s/    out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)$/    out_text(sync.accepted_entry_id(sealed), mut out)/
 unlocked_vault_accepted_id_of|mac/grants.blood|s/            out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)/            out_text(sync.accepted_entry_id(sealed), mut out)/
-unlocked_vault_member_save_allowed|mac/grants.blood|s/if save.file.is_some() || save.item.is_some() { return false }/if save.file.is_some() { return false }/
+unlocked_vault_member_save_allowed|mac/grants.blood|s/ || save.item.is_some() || save.passkey.is_some() { return false }/ || save.passkey.is_some() { return false }/
+unlocked_vault_member_save_allowed|mac/grants.blood|s/ || save.passkey.is_some() { return false }/ { return false }/
 unlocked_vault_member_save_allowed|mac/grants.blood|s/if h == site \&\& !has(s.ids, all\[i\].id) { return false }/ /
 unlocked_vault_member_save_allowed|mac/grants.blood|s/ \&\& !has(s.kinds, "note") { return false }/ { return false }/

@@ -293,8 +293,7 @@ fn show_bot(mut s: app.App) {
 }
 
 fn close_bots(mut s: app.App) {
-    let now = s.now
-    s.system.bots.model.locked(now)
+    s.system.bots.model.locked()
     put_away(mut s)
     s.system.bots.page = ""
     s.system.bots.gets = []

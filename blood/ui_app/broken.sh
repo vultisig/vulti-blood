@@ -322,7 +322,11 @@ bots: what was not ticked is given~app/core/bots.blood~s/^        if !ids.contai
 bots: what changed meanwhile is given~app/screens/d_bots.blood~s/for l in who.logins { if a.ids.contains(l.id) { still.push/for l in s.system.bots.model.pending[i].logins { if a.ids.contains(l.id) { still.push/~a bot asks: declined
 bots: a grant without an end~app/core/bots.blood~s/^    let until = now + time \* 60$/    let until = now + LONGEST/~a bot asks: the person
 bots: a sheet that is closed comes again~app/screens/d_bots.blood~s/s.system.bots.aside.push(s.system.bots.shown.clone())//~a bot asks: declined
-bots: an ask outlives the lock~app/screens/d_bots.blood~s/s.system.bots.model.locked(now)/let _ = now/~a bot asks: declined
+bots: an ask outlives the lock~app/screens/d_bots.blood~s/^    s.system.bots.model.locked()$//~a bot asks: declined
+bots: an ask is over by the lock~app/core/bots.blood~s/^    m.pending = \[\]$/    for p in m.pending { m.finished.push((p.id.clone(), p.at)) }; m.pending = []/~an ask that waits at the lock
+bots: an ask of before the lock begins anew~app/core/bots.blood~s/at: before ?? now })/at: now })/~an ask that waits at the lock
+bots: an ask of before the lock counts twice~app/core/bots.blood~s/^        if before.is_none() {$/        if true {/~an ask that waits at the lock
+bots: an ask of before the lock has no end~app/core/bots.blood~s/{ now < at + LIFETIME }/{ now >= at }/~an ask that waits at the lock
 bots: End access is not told to the bot~app/core/bots.blood~s/^    m.to_member(member, plain("login_end", id))$//~two devices of the vault: an answer
 bots: a grant that was ended comes back~app/core/bots.blood~s/ || m.is_ended(id) { return true }$/ { return true }/~two devices of the vault: an answer
 bots: the vault does not keep the grant~app/screens/d_bots.blood~s/if g is .Some(x) { save_grant(mut s, x)? }/let _ = g/~a bot asks: the person
