@@ -58,6 +58,13 @@ test "a check ends with the lock, with another app in front, and as a phone's ap
         t.turn(101)
         assert !t.w.s.open.there() && !t.w.s.check_holds(false)
         t.end()
+
+        // As the vault is closed, and not in the next turn alone.
+        let u = app.backup_tests.stage()?
+        fresh(mut u.w.s)
+        u.w.s.close()
+        assert !u.w.s.open.there() && !u.w.s.check_holds(false)
+        u.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
