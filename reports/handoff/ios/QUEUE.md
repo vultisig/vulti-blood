@@ -885,6 +885,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 175. **Phone and watch: `ux.md` has the owner's further words** (tries again by itself as long as the page is on, no failed try shown, one check per unlock, the link stands before it is needed). Secure is asked for the numbers that replace 30 s and four asks, and for adding with one press in all. **The unlock without a press on a closed watch isn't decided and goes into no release:** it is asked plainly in the coordinating session's chat, and only a plain yes there counts; the Wear session tries on emulators whether it can be done. Codes keep their press.
 
+176. **`ux.md` has secure's limits now, and who builds the phone's half:** trying again without an end and adding with one press: the networking session; one check per unlock: the core session; removal and key changes: the members session. All in `blood/watch_phone` and `d_watch.blood`: send what your walks find there as a list, and mend yourselves only words, pictures and your system's own shell. **The watch's half of adding** (27.16): no question; a buzz, "Now unlocks {phone}" [Undo], until touched or a minute; [Undo] deletes the share and tells the phone; the question stays where the watch already helps another phone's vault.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

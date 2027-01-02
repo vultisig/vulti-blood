@@ -7,9 +7,9 @@ Rules for every row: one thing to do on a page, one sentence, one button. Never 
 | # | Step | What the person sees and does | Taps: phone, watch | Who | Version |
 |---|---|---|---|---|---|
 | 1 | Install | iPhone: the watch app comes with it. Android: one press opens the watch's own store page (once there is one) | 0 or 1, 0 | local agents | 27.16 |
-| 2 | Add | After an unlock the phone offers the watch it sees: "Unlock with your {watch}?" [Turn on]. The watch: "Unlock {phone} with this watch?" [Yes]. The system's permissions are asked for there, once | 1, 1 | local agents (pages), Wear session | 27.16 |
+| 2 | Add | After an unlock the phone offers the watch it sees: "Unlock with your {watch}?" [Turn on]. The watch buzzes: "Now unlocks {phone}" [Undo]. The system's permissions are asked for there, once | 1, 0 | networking session (phone); Wear session, local iOS agent (watch) | 27.16 |
 | 3 | Unlock | Opening Vulti starts it, without a button; the phone's own check; the watch says "{phone} is asking to unlock" [Unlock]; open | 0, 1 (0 with Vulti open on the watch) | Wear session; local iOS agent | 27.15: one press; 27.16: starts by itself |
-| 4 | It can't help now | One line that says what to do ("Put your watch on", "Unlock your watch", "Bring your watch closer", "Turn on Bluetooth"). It goes on by itself once that is done | 0, 0 | local agents | 27.16 |
+| 4 | It can't help now | One line that says what to do ("Put your watch on", "Unlock your watch", "Bring your watch closer", "Turn on Bluetooth"). It goes on by itself once that is done | 0, 0 | networking session | 27.16 |
 | 5 | A code, on the phone | The same: "{phone} is asking for a code" [Send code] | 0, 1 | as 3 | 27.15 |
 | 6 | A computer asks | Phone and watch both ask; the first answer counts, the other notice goes | 1 in all | Wear session; Apple Watch session | 27.16 |
 | 7 | Lock | From the watch too | 0, 1 | Wear session; Apple Watch session | 27.17 |
@@ -21,7 +21,9 @@ Rules for every row: one thing to do on a page, one sentence, one button. Never 
 | 13 | Update, restart | Nothing | 0, 0 | upgrade session; Apple Watch session (tests) | tests now |
 | 14 | The watch app | One page: "Ready to unlock {phone}". Above it "Allow notifications" and "Add as complication" until they are done | 0 | Wear session; local iOS agent | 27.15, 27.16 |
 
-**For every row:** the phone tries again by itself as long as the page is on, by all ways side by side, and never shows a try that failed, only what the person can do. Never a grey button, never "didn't answer". One check of the face or finger for an unlock, none after it where secure allows it. The link stands before it is needed. Adding with the phone's press alone (row 2, "1, 0") if secure says yes.
+**For every row:** the phone tries again by itself as long as the page is on, by all ways side by side, and never shows a try that failed, only what the person can do. Never a grey button, never "didn't answer". One check of the face or finger for an unlock, none after it where secure allows it. The link stands before it is needed. Adding needs the phone's press alone; the watch buzzes "Now unlocks {phone}" [Undo] (secure: yes; the question stays only where the watch already helps another phone).
+
+**Limits, secure's:** finding and linking without an end while the page is on; all asking ends 2 minutes after the person's check on the phone, then "Try again"; one notice for a press; one check of face or finger counts for 2 minutes, but an emergency key, an export, a backup, adding or removing a device always have their own.
 
 **What a system forbids:** a fresh Wear OS app must be opened once by hand before Android lets it hear anything; without Google's Wear services the phone sees a paired watch, not whether Vulti is on it; an app that was deleted can't say so, only a new one from the same watch tells.
 
