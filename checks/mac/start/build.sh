@@ -1,9 +1,13 @@
 #!/bin/sh
+# build.sh driver FOLDER TAR     the same app of the checkout in FOLDER as a test build with the tests' driver, packaged as the other (no crash text, where its app.sh knows of it)
 # build.sh compiler|app     what scripts/test-now/mac-release.sh does in its dry run ("Vulti Upgrade Test", org.vulti.blood.upgrade), up to the signature: that wants a
 # certificate and two profiles of Apple's, and a runner has none.
 set -eu
-export W=$HOME/w; mkdir -p "$W"; cd prog
-if [ "$1" = app ] && [ ! -f "$W/blood/of" ]; then tar xf "$HOME/blood.tar" -C "$W"; fi
+export W=$HOME/w; mkdir -p "$W"; [ "$1" = driver ] && cd "$2" || cd prog
+if [ "$1" != compiler ] && [ ! -f "$W/blood/of" ]; then tar xf "$HOME/blood.tar" -C "$W"; fi
+if [ "$1" = driver ]; then exec /bin/sh -c 'set -eu; TOOLS_ONLY=yes; . scripts/test-now/tools.sh; export VB_KIND=test VB_PACKAGED=yes; t=$W/d-$2
+sh mac/ui-shell/app.sh --driver "$t" > "$t.log" 2>&1 || echo "app.sh ended with $?"; grep -v "^blood" "$t.log" | tail -12 | cut -c1-300; [ -x "$t/vulti-ui-driver" ] || { tail -40 "$t.log"; exit 1; }
+tar cf "$HOME/$2.tar" -C "$t" vulti-ui-driver' scripts/test-now/mac-start.sh "$1" "$3"; fi
 export VB_TRIAL=upgrade VB_DRY_RUN=yes VULTI_TEAM=243DQ8379V
 # tools.sh finds the checkout by $0.
 exec /bin/sh -c 'set -eu; TOOLS_ONLY=yes; . scripts/test-now/tools.sh
