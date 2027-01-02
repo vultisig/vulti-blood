@@ -607,7 +607,7 @@ test "an Android phone: its own words, why no watch can be reached ends the addi
         let asked = w.asked("cosign_unlock")
         unlock(mut t)
         go(mut t, mut w, 2, 1000)?
-        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" }) && w.asked("cosign_unlock") == asked
+        assert t.a.screen == (app.Screen.Working { title: "Asking your watch" }) && w.asked("cosign_unlock") == asked
         state(mut t, REACH | PAIRED | APP_)
         go(mut t, mut w, 6, 100)?
         assert w.asked("cosign_unlock") == asked + 1
@@ -619,7 +619,7 @@ test "an Android phone: its own words, why no watch can be reached ends the addi
         unlock(mut t)
         go(mut t, mut w, 1)?
         go(mut t, mut w, 2, 1200)?
-        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" })
+        assert t.a.screen == (app.Screen.Working { title: "Asking your watch" })
         go(mut t, mut w, 2, 100)?
         assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && w.asked("cosign_unlock") == asked + 1 && t.a.system.wrist.linking == 0
         // Cancelled while it is waited for: a link that comes later asks nothing.
@@ -708,7 +708,7 @@ test "an iPhone whose watch may come in a moment waits for it with an unlock, an
         state(mut t, PAIRED | APP_ | SEEKS)
         unlock(mut t)
         go(mut t, mut w, 2, 1000)?
-        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" }) && w.asked("cosign_unlock") == asked
+        assert t.a.screen == (app.Screen.Working { title: "Asking your watch" }) && w.asked("cosign_unlock") == asked
         state(mut t, REACH | PAIRED | APP_)
         go(mut t, mut w, 12, 200)?
         assert w.asked("cosign_unlock") == asked + 1 && t.a.open.there()
@@ -786,7 +786,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         defer w.end()
         t.a.words.os = .Android
         let code = app.Screen.System { screen: .CodeOpen { hint: "", code: true } }
-        let asks = app.Screen.Working { title: "Asking Ada's Watch" }
+        let asks = app.Screen.Working { title: "Asking your watch" }
         // Held for a tap: the code stands beside it.
         let beside = "AXHeading Answer on your watch"
         helped(mut t, mut w)?
@@ -1012,6 +1012,9 @@ test "a vault of two devices: this one's code shows while the watch is called, a
         // At once in reach and held: the code stands beside it from then on. A no is said there, and the code stays.
         w.mute = true
         unlock(mut t)
+        go(mut t, mut w, 1)?
+        // The session went with the ask that was let go of: no name until the next one is there.
+        assert t.a.screen == (app.Screen.Working { title: "Asking your watch" })
         go(mut t, mut w, 1)?
         assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" })
         kind(mut t, 7)
@@ -1534,6 +1537,65 @@ test "a watch that leaves while the vault is locked: the locked page says so at 
         // With its watch gone the vault's code comes first.
         do(mut t, .AskUnlock)
         assert t.a.screen == .KeyOpen && t.a.main_coded && has(seen(mut t.a), "AXButton Scan code")
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "of two watches the one that is connected is named, and none before one is; the same when it comes beside the code" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        helped(mut t, mut w)?
+        // Another watch of the same vault stands before it in the list, and is not here.
+        let other = app.device.Soft.of([51u8; 32], [52u8; 32], [53u8; 32])?.identity.clone()
+        provide { app.device.Memory(t.da) } { app.beside.change() { mut k =>
+            let all = app.cosigners.read(k)
+            let e = all[0].clone()
+            e.id = 15; e.name = "Bea's Watch"; e.pin = other.clone()
+            k.set("cosigners", app.cosigners.list([e, all[0].clone()])); true
+        } }
+        t.a.system.watch.looked = 0
+        go(mut t, mut w, 4, 700)?
+        locked(mut t, mut w)?
+        {
+            let p = t.a.system.watch.phone[0]
+            assert p.known.len() == 2 && p.known[0].name == "Bea's Watch" && p.known[0].epoch == p.known[1].epoch && p.connected() == .Some(6)
+        }
+        let (none, named) = (app.Screen.Working { title: "Asking your watch" }, app.Screen.Working { title: "Asking Ada's Watch" })
+        // Connected: its name, at once.
+        w.mute = true
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == named && has(seen(mut t.a), "AXHeading Asking Ada's Watch")
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        // The link is being made: no name, then the name of the one that came.
+        state(mut t, PAIRED | APP_ | SEEKS)
+        unlock(mut t)
+        go(mut t, mut w, 2, 500)?
+        assert t.a.screen == none && has(seen(mut t.a), "AXHeading Asking your watch")
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 4)?
+        assert t.a.system.watch.phone[0].connected() == .Some(6) && t.a.screen == named
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        // It comes once the code is there.
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 3, 1500)?
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && t.a.system.wrist.later
+        state(mut t, REACH | PAIRED | APP_)
+        let bare = false
+        for _ in 0..6 { go(mut t, mut w, 1)?; if t.a.screen == none { bare = true }; assert !seen(mut t.a).contains("Bea's Watch") }
+        assert bare && t.a.screen == named
+        // One that a key change left out is connected: it is not the one that can help.
+        let epoch = t.a.system.watch.phone[0].known[0].epoch
+        t.a.system.watch.phone[0].known[1].epoch = epoch + 1
+        assert t.a.system.watch.phone[0].can_unlock(epoch) && t.a.system.watch.phone[0].asks(epoch).is_none() && t.a.system.watch.phone[0].asks(epoch + 1) == .Some("Ada's Watch")
+        t.a.system.watch.phone[0].known[1].epoch = epoch
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

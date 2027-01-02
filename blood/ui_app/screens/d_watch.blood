@@ -436,15 +436,24 @@ fn watch_asked(mut s: app.App) -> bool needs { app.device.Keys, app.link.Link, k
     let away = s.words.os == .Ios && !s.system.watch.here && !s.system.watch.connecting && s.system.watch.installed
     if s.system.watch.phone.is_empty() || (!s.system.watch.here && !s.system.watch.connecting && !s.system.watch.called() && !away) { return false }
     let (epoch, now, mark) = (s.flow.stored.epoch()?, watch_now(s), s.system.watch.mark.clone())
-    let .Some(who) = s.system.watch.phone[0].can_unlock(epoch) else { return false }
+    if !s.system.watch.phone[0].can_unlock(epoch) { return false }
     s.system.wrist.seek = now + SEEK
     // Nobody waits before the code is there: the watch is looked for beside it.
     if away { s.system.wrist.asked_before = true; beside_code(mut s)?; return true }
     // In front a moment ago, the link may still be opening (`awaitWatch`).
     if s.system.watch.here { ask_link(mut s, epoch, mark, now) } else { s.system.wrist.linking = now + LINKING; s.system.watch.at(now + LINKING) }
     s.system.wrist.asking = true
-    s.screen = .Working { title: s.words.with("Asking {0}", [who]) }
+    s.screen = .Working { title: asking_title(s, epoch) }
     true
+}
+/// Who is asked: the watch that is connected, by its name. Until one is, no name is said: of two watches it may be either.
+fn asking_title(s: app.App, epoch: u32) -> str { if s.system.watch.phone[0].asks(epoch) is .Some(who) { s.words.with("Asking {0}", [who]) } else { s.t("Asking your watch") } }
+/// The watch that is asked has connected: from now on it is named.
+fn name_asked(mut s: app.App) {
+    if !s.system.wrist.asking || s.system.watch.phone.is_empty() || !(s.screen is .Working { .. }) { return }
+    let .Ok(epoch) = (try s.flow.stored.epoch()) else { return }
+    let now: app.Screen = .Working { title: asking_title(s, epoch) }
+    if s.screen != now { s.screen = move now; s.version += 1 }
 }
 fn ask_link(mut s: app.App, epoch: u32, mark: str, now: u64) needs { app.device.Keys, key_shares.Vc } {
     let (share, open) = (s.flow.stored.share, s.flow.stored.vault)
@@ -526,8 +535,8 @@ fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     if s.system.watch.here && page && !s.system.wrist.declined && now >= s.system.wrist.next_ask {
         s.system.wrist.later = false
         let .Ok(epoch) = (try s.flow.stored.epoch()) else { return }
-        let .Some(who) = s.system.watch.phone[0].can_unlock(epoch) else { return }
-        if code && !s.system.wrist.asked_before { s.system.wrist.asking = true; s.screen = .Working { title: s.words.with("Asking {0}", [who]) } } else { s.system.wrist.both = true }
+        if !s.system.watch.phone[0].can_unlock(epoch) { return }
+        if code && !s.system.wrist.asked_before { s.system.wrist.asking = true; s.screen = .Working { title: asking_title(s, epoch) } } else { s.system.wrist.both = true }
         let mark = s.system.watch.mark.clone()
         s.version += 1
         ask_link(mut s, epoch, mark, now)
@@ -749,6 +758,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     help_round(mut s)
     start_round(mut s)
     while move app.wrist.taken(mut s.system.watch.news) is .Some(n) { watch_says(mut s, move n); s.version += 1 }
+    name_asked(mut s)
     if !s.system.wrist.adding.is_empty() {
         let went: Result<(), app.call.Fault> = try { add_round(mut s)? }
         if went is .Err(e) { watch_failed(mut s, e); s.version += 1 }
