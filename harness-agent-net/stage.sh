@@ -26,6 +26,8 @@ find "$to/blood" -name '*.was' -exec rm {} +
 rm "$to"/blood/helpers/agent/seam.blood "$to"/blood/helpers/agent/desk_seam.blood
 # No core dump of its memory, which has passwords in it: as of the app's helpers (linux/ui_shell/helpers.sh).
 cp "$top/linux/ui_shell/no_dumps_linux.c" "$at/"
+# A release build does not hear the runtime's switches either, as no program of ours does (release/switches.py).
+if [ "${VB_KIND:-test}" = release ]; then cat "$top/blood/ui_app/in_release/no_switches.c" >> "$at/no_dumps_linux.c"; fi
 if [ -n "${VB_AGENT_VERSION:-}" ]; then
     case $VB_AGENT_VERSION in *[!0-9.]*) echo "stage: the version is $VB_AGENT_VERSION" >&2; exit 1 ;; esac
     sed -i.was "s/^const VERSION: str = \"9\.8\.7\"\$/const VERSION: str = \"$VB_AGENT_VERSION\"/" "$at/main.blood"; rm -f "$at/main.blood.was"

@@ -30,7 +30,8 @@ if any(not re.match(r"lib(c|m|dl|pthread)\.so|ld-linux", l) for l in libs) or ne
 P
 run=; [ "$arch" = "$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/')" ] || run="qemu-aarch64 -L /usr/aarch64-linux-gnu"
 [ "$($run "$p" --version)" = "vulti-agent $VB_VERSION" ] || vb_die "it says '$($run "$p" --version)', not vulti-agent $VB_VERSION"
-[ "$arch" != x64 ] || python3 "$here/switches.py" --ends 2 "$p" no-such-word || vb_die "it hears a switch of the runtime"
+# The arm64 program is asked the same by way of qemu, which hands the environment and the open file on.
+if [ -z "$run" ]; then python3 "$here/switches.py" --ends 0 "$p" --version; else printf '#!/bin/sh\nexec %s "%s" "$@"\n' "$run" "$p" > "$w/by-qemu"; chmod +x "$w/by-qemu"; python3 "$here/switches.py" --ends 0 "$w/by-qemu" --version; fi || vb_die "it hears a switch of the runtime"
 install -m 0755 "$p" "$w/pack/vulti-agent/bin/vulti-agent"
 python3 "$vb_root/checks/notices/parts.py" put agent "$w/pack/vulti-agent"
 python3 -I - "$w/pack" "$out/vulti-agent-linux-$arch.tar.gz" "$(vb_epoch)" <<'P'
