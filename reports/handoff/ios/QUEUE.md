@@ -1453,3 +1453,24 @@ simulator, iPhone-like build, test vault; once each.
 - **(e)** Moved into another folder: found there and deleted, "The CSV is gone." Deleted by hand in Files, so in Recently Deleted: taken out of there too, "The CSV is gone." Gone altogether (removed from outside): "... is still there. Delete it in Files yourself, also under Recently Deleted." That is not true then, though it errs on the safe side.
 - **(f)** The file made immutable from outside: the sentence with its name, word for word, and the file is there.
 - **(g)** New key, both copies saved and checked, the app ended on the backup page, opened with the new key: "keep both pictures" is there; after the backup "New key checked" with its advice.
+
+**105 to 108 (a): 27.7 (5407) over 26.9, back, and again, in the simulators (Blood iOS, 2 January, 10:43 local).** Program c50c17b37 with scratch names `org.vulti.blood.upgrade`, a pair of iPhone (iOS 27.2) and watch, made-up data, two vaults, 26.9's watch app carried inside with our number. Two changes of the scratch build alone: simulated Face ID and real pickers, and `bbffd59f7` (the simulator's fourteen seconds). Every start by the icon, every leaving by Home.
+
+| Step | Seen |
+|---|---|
+| 26.9 (11) → 27.7 | installed: 48 of 48 files same. Page drawn with both vaults, though iOS keeps 26.9's session (`SwiftUI.AppSceneDelegate`) |
+| first start | new: `had-vault`, `help.seen.howItWorks`, and in `homes/1` `roster.lock`, `vault.copy`, `vault.lock`; changed: `homes/1/roster.json`, `device-name` |
+| teal vault, by the watch | "Opened with your watch". CSV: 20 of 20 logins same |
+| gold vault, by the picture key | CSV: 21 of 21 same, one of them with its one-time code; the save made while locked joined (22); the card is listed; the 700 KB file exported, same SHA-256 |
+| switcher's picture, vault open | the plain cover |
+| away and back; device locked and back | the page comes out from under the cover, both times |
+| 27.7 → 26.9 (5407.1) | 87 of 87 files same by the install. Drawn. Teal by the watch: 20 of 20, and the login made in 27.7 |
+| 26.9 (5407.1) → 27.7 again | 87 of 87 same. Drawn. Teal by the watch: 20 of 20, the login made in 27.7 and the one made in 26.9 |
+| 26.9 (9) → 27.7 | 87 of 87 same. Drawn. Not unlocked in this step |
+
+- On 6af9c8605, whose `main.m` is the same: notice, adopt, connect once, after 3 s one page in one window, over 26.9 (11), on a clean install and on a second start. 27.6 without the mend: black over 26.9 (11).
+- **Delete CSV fails in 27.7 ("Failed", the file stays)**, as known: its mend is not in it. No CSV is exported on the phone until the build that has it.
+- The watch: 27.6 without a watch app took 26.9's off the watch. Its key piece stayed in the watch's keychain: with the app back it opened the teal vault.
+- The simulator's own ways, the same with 26.9: the watch gets no newer app by itself (put on by `simctl`), and after an install on the phone iOS says for a while that the watch has no app. The phone then does not ask the watch, and says "Your watch didn't answer". Seen 3 times with 27.7, each gone once the watch app was put on again.
+- **Not run on 27.7:** AutoFill and share, the gold vault after the way back, swipe-away before the update, a restart of the simulator, a file opened from Files, an otpauth link that starts the app. While the app runs, such a link went to Apple's Passwords, which is the system's choice there. The simulator has no Secure Enclave, no check of a lower number, no arm64_32.
+- 99 and 110, the phone's build: 27.6 was built and signed from 74d067a48 and stopped at the last check (arm64_32's core), a false alarm mended since; it is not for installing. 27.7 waits for the owner's word. Nothing was installed on a phone.
