@@ -1912,6 +1912,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 262. **27.20, two wishes from landing.** (1) Its exact hash where the cloud can read it, if that session may push: then the whole check here is of what is installed. (2) ONE DEVICE FIRST, the others once it has unlocked there: the Pixel with 5419 can be that one; each with a fresh backup. Then a fault in the page never meets all five at once. It costs minutes; the owner decides, please tell them in these words.
 
+263. **PAGE READ stands in 260: yes for the Pixel.** 27.20 without the page: good, and then 262's "one device first" falls away. It mends the two watches' page only, so put it on the watches (and the iPhone, which carries its watch's app); NOT over 5419 on the Pixel, which would lose the new page again; the Mac doesn't need it.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
