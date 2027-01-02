@@ -70,7 +70,7 @@ fn add_card(s: app.App, mut v: ui.View<app.Msg>, x: AddChoice, wide: f32, high: 
         if !on { v.describe(ui.DISABLED, "") }
         v.col("face", ui.Box { min_h: high, gap: 6.0, align: .Center, pad: ui.Insets.xy(SIDE, SIDE) }) { mut v =>
             v.decorative()
-            v.row("sign", ui.Box { w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 42.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", x.sign, 32.0, if on { c.primary } else { c.quiet }) }
+            v.row("sign", ui.Box { w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 42.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", x.sign, 32.0, if on { c.primary } else { c.soft }) }
             app.look.middle(mut v, "name", x.name, 17.0, ui.FACE_SEMIBOLD, if on { c.text } else { c.soft })
             for i in 0..x.lines.len() { app.look.middle(mut v, "l$i", x.lines[i], app.look.CALLOUT, ui.FACE_REGULAR, if on { c.word } else { c.soft }) }
             if !on { app.look.middle(mut v, "quiet", x.quiet, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft) }
