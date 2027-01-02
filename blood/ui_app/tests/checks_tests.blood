@@ -65,7 +65,7 @@ test "the user check of Add device, Rename, Unlock and a scan: the window goes o
         for no in [true, false] {
             says(a, !no)
             a.w.s.path = []
-            a.w.send(.AddDevice)
+            app.adding_tests.add_one(mut a.w)
             held(mut a, wire, if no { .None } else { .Some("Cancel") }, "Cancel")
             assert a.kind() == "locked" && !a.w.s.open.there() && !a.w.s.sharing.adding.on() && a.w.s.error == ""
             // Unlock shows no code.

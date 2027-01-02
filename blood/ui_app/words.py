@@ -1,20 +1,31 @@
 #!/usr/bin/env python3
 """Every text the screens show is one the Swift app has, a key of i18n/words, or one of ours in every language (blood/i18n/own).
 
-  words.py <clone of vultisig/vulti at 3f6bfc16>
+  words.py <clone of vultisig/vulti that holds the commit of VULTI_SRC in release/pins>
+
+  words.py --tables <folder of i18n/words>     the same of the tables that a package is made with: each build that takes words asks it first, and stops
+
+The tables are that commit's, whatever is checked out: the releases take theirs from it. (Against older ones it once said that nothing was missing, while
+33 texts had no translation in what was released.)
 
 The texts are found as they stand in the code: t("..."), with("..."), count(n, "...")
 and the words given to say_button, notice and section. Prints what no table has, and what of ours nothing asks for.
 """
-import json, re, sys
+import json, re, subprocess, sys
 from pathlib import Path
 
-i18n = Path(sys.argv[1]) / "i18n"
-known = set()
-for f in ["words/de.json", "words/en.json", "core.json"]: known |= set(json.loads((i18n / f).read_text()))
 here = Path(__file__).resolve().parent
+pin = re.search(r"(?m)^VULTI_SRC=([0-9a-f]{40})$", (here.parents[1] / "release/pins").read_text())[1]
+folder = Path(sys.argv[2]) if sys.argv[1:2] == ["--tables"] else None
+def table(name):
+    if folder: return set(json.loads((folder / f"{name}.json").read_text()))
+    r = subprocess.run(["git", "-C", sys.argv[1], "show", f"{pin}:i18n/words/{name}.json"], capture_output=True, text=True)
+    if r.returncode: sys.exit(f"words.py: {sys.argv[1]} does not hold vultisig/vulti {pin}: {r.stderr.strip()}")
+    return set(json.loads(r.stdout))
+LANGUAGES = ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt-BR", "zh-Hans"]
+known = set.intersection(*map(table, LANGUAGES))
 own = {f.stem: json.loads(f.read_text()) for f in sorted((here.parent / "i18n/own").glob("*.json")) if f.stem != "en"}   # English: its singulars alone
-theirs = set(known); known |= set.intersection(*map(set, own.values())) | {"Touch ID", "Face ID"}   # Apple's names, the same in every language
+theirs = set(known); known |= set.intersection(*map(set, own.values())) | {"Touch ID", "Face ID", "UWB", "Bluetooth"}   # Names, the same in every language
 STR = r'"((?:[^"\\$]|\\.)*)"'
 used = {}
 for f in [*here.glob("*.blood"), *here.glob("core/*.blood"), *here.glob("screens/*.blood"), *here.glob("groups/*.blood"), *here.glob("on_mac/*.blood")]:
@@ -61,11 +72,11 @@ def inside(text, at):
     return text[at:i - 1]
 for f, text in src.items():
     if f.name in ("walk.blood", "main.blood") or f.parent.name not in (here.name, "core", "screens", "groups", "on_mac"): continue
-    for m in re.finditer(r"\.t\(|(?<!fn )say_button\(|(?<!fn )asks_banner\(", text):
+    for m in re.finditer(r"\.(?:t|with)\(|(?<!fn )say_button\(|(?<!fn )asks_banner\(", text):
         got = inside(text, m.end())
         found = re.findall(rf"\{{ {STR} \}}", got) if m[0] != "asks_banner(" else re.findall(rf"\({STR}, ", got)
         # Those with a name too: t(if gone { LOST_ALL } else { SHUT }).
-        found += [x for n in re.findall(r"\{ ([A-Z][A-Z0-9_]{2,}) \}", got) for x in named.get(n, {}).values()] if m[0] == ".t(" else []
+        found += [x for n in re.findall(r"\{ ([A-Z][A-Z0-9_]{2,}) \}", got) for x in named.get(n, {}).values()] if m[0] in (".t(", ".with(") else []
         for x in found:
             if x: used.setdefault(x, f"{f.relative_to(here)}:{text.count(chr(10), 0, m.start()) + 1}")
 # What a question's box says on its button and over its field.
@@ -85,5 +96,7 @@ bad += unnamed
 bad += [f"{l}: other places than in the English: {t}" for l, d in own.items() for t, v in d.items() for x in (v.values() if isinstance(v, dict) else [v]) if sorted(re.findall(r"\{\d\}", t)) != sorted(re.findall(r"\{\d\}", x))]
 bad += [f"{l}: the released app has it by now: {t}" for l, d in own.items() for t in d if t in theirs]
 bad += [f"{l}: no screen asks for it: {t}" for l, d in own.items() for t in d if t not in used and not any(f'"{t}"' in x for x in [*src.values(), *phones])]
+# What of ours is not needed is the tree's own matter, and stops no package.
+if folder: bad = [x for x in bad if "the released app has it by now" not in x and "no screen asks for it" not in x]
 print("\n".join(bad + [f"{len(used)} texts, {len(missing)} in no table, {len(own)} languages of ours"]))
 sys.exit(1 if missing or bad or len(own) != 10 else 0)

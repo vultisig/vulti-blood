@@ -204,7 +204,12 @@ fn held_map(v: sync.vault.shares.sjson.Val) -> Option<std.BTreeMap<str, Held>> {
     if !v.is_map() { return .None }
     let out: std.BTreeMap<str, Held> = std.BTreeMap.new()
     let it = v.members()
-    while it.next(v) is .Some(m) { out.insert(m.name.own()?, Held.read(m.value.own()?)) }
+    while it.next(v) is .Some(m) {
+        // From where it lies between its quotes: a text with an escape is no hex as it is written, and is read as any other.
+        let raw = m.value.raw()
+        let held: Option<Held> = if m.value.is_str() { Held.of_digits(raw[1..raw.len() - 1]) } else { .None }
+        out.insert(m.name.own()?, held ?? Held.read(m.value.own()?))
+    }
     .Some(out)
 }
 

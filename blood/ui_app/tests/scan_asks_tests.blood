@@ -200,7 +200,7 @@ test "Export and Add device say it before they lock: the open vault of the other
             assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
             t.pass(10)
             assert t.a.w.s.flow.on() && t.b.w.s.flow.on() && t.b.w.s.screen == .Unlocked
-            if what == "export" { app.d_export_tests.begin(mut t.a, true, t.wire) } else { t.a.w.send(.Settings); assert t.a.w.press("Devices and activity") == "" && t.a.w.press("Add device") == "" }
+            if what == "export" { app.d_export_tests.begin(mut t.a, true, t.wire) } else { t.a.w.send(.Settings); assert t.a.w.press("Devices and activity") == "" && t.a.w.press("Add device") == "" && t.a.w.press("Device. ") == "" }
             t.a.turn(t.wire)
             assert !t.a.w.s.open.there() && says(t.a.w.s.items.scans, t.a.now).contains("\"for\":\"$what\"")
             // No new way between them: what comes has come by the link that closed.

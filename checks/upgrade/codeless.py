@@ -51,7 +51,7 @@ text = blood("b2", ["wait\tlocked\t8", "press\tScan", "drop\tnewpicture.png", "w
 check(text.count("as typed") == len(FIRST), f"in the app, with the picture alone: {text.count('as typed')} of {len(FIRST)} logins as typed")
 
 # ---- a released device added to the vault
-p = blood("b1", OPEN + ["nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device", "wait\tshowqr\t20", "savekey\tpair.png", "wait\temergencyformtrue,emergencypicture,failed\t90", "state", "press\tSaved on my other device", "wait\tunlocked\t10"] + LOCK, "adds", wait=False)
+p = blood("b1", OPEN + ["nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t20", "savekey\tpair.png", "wait\temergencyformtrue,emergencypicture,failed\t90", "state", "press\tSaved on my other device", "wait\tunlocked\t10"] + LOCK, "adds", wait=False)
 ask("scan", "C", "pair.png")
 check(ask("end", "C").startswith("Added"), "Add device: the released device joins")
 done(p, "adds")

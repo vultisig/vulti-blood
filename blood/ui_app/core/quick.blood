@@ -66,6 +66,23 @@ fn read(mut i: mac.wire.In) -> Option<Found> {
     .Some(f)
 }
 
+/// This device's half of the code of `username` on `host`, or one kept on it alone, for a member that asks (`codeFor`). One use of the key. None: there is
+/// none, or it cannot be told from another login's of that site. SECRET.
+pub fn code_for(host: str, username: str) -> Option<vault.entry.Totp> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let .Some(b) = app.device.Disk.read(STORE) else { return .None }
+    let s = app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))?
+    defer app.call.end(s)
+    let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_get_begin(host, mut out))?
+    let a = answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let r = app.call.checked(4096, |mut out| mac.quick.vb_mac_quick_store_code_finish(s, host, username, a, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let any = i.flag() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "code" } }
+    if !any { return .None }
+    .Some(i.totp() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "code" } })
+}
+
 /// The key's answers to `points` (a list), as `KeyAnswers`.
 fn answers(points: [u8]) -> std.bytes.Bytes needs { app.device.Keys } fails { app.call.Fault } {
     let i = mac.wire.In.new(points)

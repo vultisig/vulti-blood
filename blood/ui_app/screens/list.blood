@@ -597,7 +597,7 @@ fn App.decoy_retired(s: App) -> bool { if s.open.contents.decoy is .Some(d) { d.
 fn settings_decoy(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let on = s.decoy_retired()
     app.look.section(mut v, "decoy", "", c) { mut v =>
-        switch_row(s, mut v, "retired", s.t("Use retired logins as decoy"), s.t("The decoy vault also shows every retired login."), on, true, c, .DecoyRetired { on: !on }, true)
+        switch_row(s, mut v, "retired", s.t("Use retired logins as decoy"), "", on, true, c, .DecoyRetired { on: !on }, true)
     }
 }
 

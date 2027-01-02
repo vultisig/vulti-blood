@@ -69,7 +69,7 @@ pub const ROWS: [(str, [str; 4]); 38] = [
     ("Safari did not open Vulti's settings. In Safari, choose Settings, then Extensions. If Vulti is not listed, restart Safari.", [NONE, NONE, NONE, NONE])
     ("Chrome, Edge, Brave, Arc and Firefox", [NONE, NONE, "Chrome, Edge, Brave and Firefox", "Chrome, Edge, Brave and Firefox"])
     ("In Passwords, choose Export to app, then {0}.", [SAME, NONE, NONE, NONE])
-    ("To add someone, click Show share code. They scan it with their device. Or share with another account here in Settings.", [TAP_SHARE, TAP_SHARE, SAME, SAME])
+    ("To add someone, click Show share code. They scan it with their device.", [TAP_SHARE, TAP_SHARE, SAME, SAME])
     // The camera.
     ("Vulti is not allowed to use the camera. Allow it in System Settings, then open this again.", [NO_CAMERA, NO_CAMERA, NO_CAMERA, NO_CAMERA])
     ("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.", ["That's a passkey sign-in code. Scan it with the Camera app, then choose Vulti.", "That's a passkey sign-in code: scan it here, in the camera app.", SCAN_BY_PHONE, SCAN_BY_PHONE])
@@ -77,7 +77,7 @@ pub const ROWS: [(str, [str; 4]); 38] = [
     ("Not in your vault on this Mac yet.", ["Not in your vault on this phone yet.", "Not in your vault on this phone yet.", "Not in your vault on this computer yet.", "Not in your vault on this computer yet."])
     ("{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.", [UNSYNCED, UNSYNCED, UNSYNCED_PC, UNSYNCED_PC])
     ("Other accounts on this computer", [NONE, NONE, SAME, SAME])
-    ("For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it.", [NONE, NONE, "", ""])
+    ("For an agent on this Mac. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them.", [NONE, NONE, "", ""])
     // A file that is thrown away: a phone has no trash.
     ("Move CSV to Trash", ["Delete CSV", "Delete CSV", SAME, SAME])
     ("Moved to the Trash", ["Deleted", "Deleted", SAME, SAME])

@@ -22,6 +22,7 @@ fn turn(mut s: app.App, disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>,
     }
 }
 
+pub fn add_one(mut s: app.App) { do(mut s, .AddDevice); if s.screen == (app.Screen.System { screen: .AddChoice }) { do(mut s, .AddDevice) } }
 fn do(mut s: app.App, move m: app.Msg) {
     let c = ui.Cmds.new<app.Msg>()
     app.on(mut s, move m, mut c)
@@ -77,7 +78,7 @@ fn scan(mut s: app.App, code: str) { do(mut s, .Image { bytes: app.device.code_p
 
 /// B is added to A's vault; both end open, at the new key.
 fn Two.add(mut t: Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
-    do(mut t.a, .AddDevice)
+    add_one(mut t.a)
     turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
     assert t.a.screen.kind() == "showqr" && !t.a.shown_code().is_empty()
     scan(mut t.b, t.a.shown_code())
@@ -204,14 +205,14 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         // Cancel on the device that shows the code: nothing changed, and it may be asked again.
         let t = two()?
-        do(mut t.a, .AddDevice)
+        add_one(mut t.a)
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
         do(mut t.a, .Done)
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
         assert t.a.screen == .Unlocked && !t.a.sharing.adding.on() && t.a.sharing.finishing.is_empty() && t.a.key_share != 0 && t.a.open.stored.roster.len() == 1
 
         // A frame changed on the way: both stop before either has saved.
-        do(mut t.a, .AddDevice)
+        add_one(mut t.a)
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
         let sid = t.a.sharing.adding.sides[0].ch.sid.clone()
         scan(mut t.b, t.a.shown_code())
@@ -304,7 +305,7 @@ test "backup first: a keyed owner scans the importing device and the backup surv
         t.b.screen = .VaultName { create: true }
         do(mut t.b, .Setup { devices: 2 })
         do(mut t.b, .BackupAction { action: .Owner })
-        do(mut t.a, .AddDevice)
+        add_one(mut t.a)
         t.both(2)
         assert t.b.screen.kind() == "showqr" && t.a.sharing.adding.keyed
         do(mut t.a, .BackupAction { action: .ScanInvite })

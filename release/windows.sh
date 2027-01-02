@@ -51,7 +51,8 @@ done; fi
 # The words: the released app's, at the pinned commit. (A test build's browser extension is blood/ext/browser.)
 src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
 git -C "$src" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/src"
-py=$(vb_python); "$py" -B "$vb_root/windows/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/symbols.otf"
+py=$(vb_python); "$py" -X utf8 -B "$vb_root/blood/ui_app/words.py" --tables "$w/src/i18n/words" > "$w/words.log" || { cat "$w/words.log" >&2; exit 1; }   # a text with no translation stops the build
+"$py" -B "$vb_root/windows/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/symbols.otf"
 file=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-')-$VB_VERSION-windows-$arch-setup.exe
 PATH=$(dirname "$py"):$PATH MSI=$out/${file%-setup.exe}.msi STAGE=$w/stage HELPERS=$w/app/helpers LICENSE=$vb_root/LICENSE WORDS=$w/src/i18n/words \
     bash "$vb_root/windows/pkg/installer.sh" "$w/app/vulti.exe" "$w/symbols.otf" "$out/$file" > "$w/pkg.log" 2>&1 || { tail -20 "$w/pkg.log" >&2; exit 1; }

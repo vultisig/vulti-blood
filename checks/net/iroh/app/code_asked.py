@@ -40,7 +40,7 @@ wait\tunlocked\t10
 """
 try:
     end("first login", start("a", A1 + "nav\tadd\nsleep\t0.8\ntype\t#0\twww.amber.example\ntype\t#1\tada@mail.example\ntype\t#2\tTest-1!amber\npress\tSave\nwaitentries\t1\t8\nsleep\t1\npress\tLock\nwait\tlocked\t5\nend"))
-    a = start("a", A1 + "waitquick\t10\nsleep\t0.6\npress\tAdd device\nwait\tshowqr\t10\nsavekey\t/x/add.png\nwait\temergencyformtrue\t40\nsleep\t1\nstate\nend")
+    a = start("a", A1 + "waitquick\t10\nsleep\t0.6\npress\tAdd device\npress\tDevice. \nwait\tshowqr\t10\nsavekey\t/x/add.png\nwait\temergencyformtrue\t40\nsleep\t1\nstate\nend")
     b = start("b", "wait\tlocked\t8\nwaitfile\t/x/add.png\t30\ndrop\t/x/add.png\nwait\temergencyformtrue,unlocked,finished,failed\t60\nsleep\t1\nstate\nend")
     if not end("second device by the relay", a, b): print("code_asked: FAILED, no second device"); sys.exit(1)
     (x / "code.json").write_text(json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))

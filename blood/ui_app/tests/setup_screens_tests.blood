@@ -82,7 +82,9 @@ test "three devices by their screens: the codes, the steps, every size; each end
         c.w.send(.Settings)
         assert c.w.press("Devices and activity") == ""
         let z = c.seen()
-        assert z.contains("AXStaticText Mac A, Not synced yet") && z.contains("AXStaticText Phone B, Not synced yet") && z.contains("AXStaticText Phone C, This device") && z.contains("Replaces a lost device.")
+        assert z.contains("AXStaticText Mac A, Not synced yet") && z.contains("AXStaticText Phone B, Not synced yet") && z.contains("AXStaticText Phone C, This device")
+        assert c.w.press("Add device") == "" && c.seen().contains("Replaces a lost device. The lost device can no longer unlock the vault.")
+        c.w.send(.Done)
         a.end()
         b.end()
         c.end()

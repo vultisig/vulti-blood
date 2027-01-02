@@ -6,7 +6,7 @@
 param([string]$exe, [string]$folder, [string]$kind = '')
 $ErrorActionPreference = 'Stop'; $script:good = 0
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int how); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); delegate bool Each(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each f, IntPtr l);
     static string Kind(IntPtr h) { var s = new System.Text.StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
@@ -133,7 +133,7 @@ try {
     Tap '^Numbers$'; Tap '^Special character$'; $less = There '^Takes .* to guess'; if ($less -eq $now) { Bad "without numbers and special characters it still says '$less'" }; Ok 'numbers and special characters can be turned off, and the time to guess is another'
     Tap '^Label'; Tap '^Work'; if (-not (There 'Work')) { Bad 'the label is not chosen' }; Press 'Save'; if (-not (There 'reed')) { Bad 'the second login is not in the list' }; Ok 'a login with a made password and a label is in the list'
     $row2 = { @(All | Where-Object { $_.name -match 'reed\.example' }).Count }
-    Tap '^Sort$'; Tap '^Label$'; if (-not (There '^Work, 1$')) { Bad 'sorted by label there is no heading for Work' }; Tap '^Sort$'; Tap '^Name$'; if (There '^Work, 1$' 1) { Bad 'sorted by name the headings stay' }; Ok 'the list by label and by name'
+    Tap '^Sort$'; Tap '^Label, \d+$'; if (-not (There '^Work, 1$')) { Bad 'sorted by label there is no heading for Work' }; Tap '^Sort$'; Tap '^Name, \d+$'; if (There '^Work, 1$' 1) { Bad 'sorted by name the headings stay' }; Ok 'the list by label and by name'
     # The choice of a kind is there once the vault holds more than logins.
     Tap '^Add$'; Tap '^Wi-Fi$'; Field 'Network name' 'rig net'; Press 'Save'; if (-not (Find 'Join' 'Button' 10)) { Bad 'the page of the network has no Join' }; Press 'Back'; $net = { @(All | Where-Object { $_.name -match 'rig net' }).Count }; if (-not (There 'rig net')) { Bad 'the network is not in the list' }; Ok 'a Wi-Fi network is in the list'
     Tap '^Show$'; Tap '^Wi-Fi \(1\)$'; Start-Sleep -Milliseconds 700; if (-not (& $net) -or (& $row2) -or (& $row)) { Bad 'with Wi-Fi alone the list is not the network alone' }
@@ -152,5 +152,13 @@ try {
         & $type '^f'; & $type 'lamp'; $e = Find 'Search' 'Edit' 5; if (-not $e -or $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'lamp') { Bad 'Ctrl+F does not go to the search' }
         & $type '^l'; if (-not (Find 'Unlock' 'Button' 10)) { Bad 'Ctrl+L does not lock' }; Ok 'Ctrl+N, Ctrl+comma, Ctrl+F and Ctrl+L'; Into }
     Choice; if ($script:choice -ne $chosen) { Bad "after a new start the choice is $script:choice, not $chosen" }; Ok 'the choice is kept after a new start'
+    # A browser's Save leaves the window where it is; a 2FA code from a browser brings it, out of the task bar, as in the released app.
+    $ask = { param($m) $i = New-Object System.Diagnostics.ProcessStartInfo "$(Split-Path $exe)\vulti-native-host.exe"; $i.UseShellExecute = $false; $i.RedirectStandardInput = $i.RedirectStandardOutput = $true; $q = [System.Diagnostics.Process]::Start($i)
+        $b = [System.Text.Encoding]::UTF8.GetBytes($m); $s = $q.StandardInput.BaseStream; $s.Write([BitConverter]::GetBytes([int]$b.Length), 0, 4); $s.Write($b, 0, $b.Length); $s.Flush(); $r = $q.StandardOutput.ReadToEndAsync(); $s.Close()
+        if (-not $q.WaitForExit(30000)) { $q.Kill(); Bad 'the browser''s helper does not answer' }; Start-Sleep -Seconds 2; $r.Result }
+    $h = $script:p.MainWindowHandle; [void][U]::ShowWindow($h, 6); Start-Sleep -Seconds 1; if (-not [U]::IsIconic($h)) { Bad 'the window cannot be minimised' }
+    $r = & $ask '{"type":"save","host":"oak.example","username":"eve","password":"Test-2 oak"}'; if ($r -notmatch '"ok":true') { Bad "a browser's Save: $r" }; if (-not [U]::IsIconic($h)) { Bad 'a browser''s Save brings the window' }; Ok 'a browser''s Save leaves the window in the task bar'
+    $r = & $ask '{"type":"add-code","host":"lamp.example","text":"GEZDGNBVGY3TQOJQ"}'; if ($r -notmatch '"ok":true') { Bad "a browser's 2FA code: $r" }; if ([U]::IsIconic($h)) { Bad 'a 2FA code from a browser leaves the window in the task bar' }
+    Ok "a 2FA code from a browser brings the window$(if ([U]::GetForegroundWindow() -eq $h) { ', with the keyboard' })"
     $script:p.Kill(); "$script:good good, 0 bad"
 } catch { Bad "$_ $($_.InvocationInfo.PositionMessage)" }

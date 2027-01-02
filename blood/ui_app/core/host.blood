@@ -52,6 +52,9 @@ pub enum Now {
     /// Yes: nobody can see the main window, for it is minimised, covered whole, or behind a lock or a dark screen. No: it can be seen, or the
     /// system does not say. Asked once in each turn of a computer's window: a few microseconds.
     Hidden
+    /// The main window in front of other programs' and out of the task bar, for a question that waits minutes (`app.system.come_forward`). No: the system has no such
+    /// thing, or does not let a program do it.
+    ToFront
     /// Yes: no graphics card draws the window, the processor does, as the toolkit says of its renderer now. It can change while the app runs.
     ByProcessor
     /// This computer's name, and the person's.
@@ -183,6 +186,7 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
         if ask is .CameraView { camera, .. } { let on = camera.is_some(); std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push(if on { "camera view" } else { "camera view out" })) }
         if ask is .CameraSees { on, .. } { return in_view(table, on) }
         if ask is .Phone { on } { std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.phones.push(on)) }
+        if ask is .ToFront { std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push("to front")) }
         if ask is .PhonePhoto || ask is .CameraShot { .. } { return from_phone(table) }
         if ask is .Pasted { window } {
             std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push("paste $window"))
@@ -275,7 +279,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
-            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .AppSettings | .Remind { .. } | .CameraView { .. } => .Yes
+            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .AppSettings | .Remind { .. } | .CameraView { .. } | .ToFront => .Yes
             .CameraSees { on, .. } => in_view(table, on)
             .Phone { .. } => .No
             .PhonePhoto => from_phone(table)

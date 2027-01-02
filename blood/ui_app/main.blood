@@ -296,6 +296,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         else if s.looks() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
         if s.goes_on() && at_once < AT_ONCE { at_once += 1; r.wake_now() } else { at_once = 0 }
+        app.system.come_forward(mut s)
         let display = s.window && s.pairing_display()
         if display != held_display {
             app.host.Host.pairing_display(display)
