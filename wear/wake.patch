@@ -1063,7 +1063,7 @@ index 4070be1..f77e91b 100644
              }
          }
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..80df44f 100644
+index fccefbf..2b5f9c7 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1182,7 +1182,7 @@ index fccefbf..80df44f 100644
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +163,138 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +163,160 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -1199,6 +1199,9 @@ index fccefbf..80df44f 100644
 +        var hold: CosignHold? = null
 +        var phones = emptyList<CosignKnown.Phone>()
 +        @Volatile var met = false
++        /** Its notice is up since the phone is there, before the ask itself: in front, the app then answers as if opened by hand. */
++        var early = false
++        var gone = 0
 +        var id: String? = null
 +        var at = 0L
 +        @Volatile var said = false
@@ -1226,10 +1229,10 @@ index fccefbf..80df44f 100644
 +            if (may) makeIdentity()
 +            if (!may || identity == null || owners.isEmpty() || !mayNearby()) { main.post { end(h, "not on the wrist, locked or not known") }; return@execute }
 +            val c = CosignHold(owners, object : CosignHold.Hooks {
-+                override fun met() { h.met = true; turn.asked(MET_MS); Wake.pace(app).met() }
++                override fun met() { h.met = true; turn.asked(MET_MS); Wake.pace(app).met(); main.post { early(h) } }
 +                override fun asked(id: String, unlock: Boolean, phone: ByteArray) { main.post { asked(h, id, unlock, phone) } }
 +                // Before an ask it may have been another phone's that is only open, or a link that broke: the one that called comes again.
-+                override fun ended() { main.post { if (h.id != null) end(h, "the phone ended it") else Log.i(TAG, "wake: a session ended before an ask") } }
++                override fun ended() { main.post { if (h.id != null) end(h, "the phone ended it") else { Log.i(TAG, "wake: a session ended before an ask"); left(h) } } }
 +            })
 +            main.post {
 +                if (holding !== h) return@post
@@ -1252,6 +1255,24 @@ index fccefbf..80df44f 100644
 +    /** Said first on the link that came up. */
 +    private fun sayHeld() { holding?.let { h -> if (link.reachable && !h.said) { h.said = true; link.link.held() } } }
 +
++    /** The own phone is there and called: somebody pressed Unlock on it, and types the name and the PIN. Once for a hold; an ask that comes at once says more. */
++    private fun early(h: Hold) {
++        h.gone++
++        main.postDelayed({
++            if (holding !== h || h.id != null || h.early || !engine.connected && !link.reachable) return@postDelayed
++            h.early = true
++            val name = CosignHold.shownName(h.phones.singleOrNull()?.names?.singleOrNull()?.let(::shownDevice))
++            Wake.show(app, EARLY, name?.let { tr("{0} is asking to unlock Vulti", it) } ?: tr("Your phone is asking to unlock Vulti"), LINK_MS)
++            Log.i(TAG, "wake: early")
++        }, AT_ONCE_MS)
++    }
++
++    /** Unlock was left on the phone again: its notice goes, and comes no second time. */
++    private fun left(h: Hold) {
++        val n = h.gone
++        main.postDelayed({ if (holding === h && h.id == null && h.early && h.gone == n) end(h, "Unlock was left") }, LEFT_MS)
++    }
++
 +    private fun asked(h: Hold, id: String, unlock: Boolean, phone: ByteArray) {
 +        if (holding !== h) return
 +        h.id = id
@@ -1267,7 +1288,7 @@ index fccefbf..80df44f 100644
 +    }
 +
 +    /** The notice was wiped away; or its button was pressed, for Wear OS takes it away then too, now and then before the app is in front: a no only if that does not come. */
-+    fun wiped(id: String?) { holding?.let { h -> if (id != null && h.id == id) main.postDelayed({ if (h.id == id) end(h, "wiped away", no = true) }, PRESSED_MS) } }
++    fun wiped(id: String?) { holding?.let { h -> if (id != null && (h.id ?: EARLY) == id) main.postDelayed({ if ((h.id ?: EARLY) == id) end(h, "wiped away", no = true) }, PRESSED_MS) } }
 +    fun dropHold() { holding?.let { end(it, "stopped by the system") } }
 +
 +    /** Nothing was answered. [no]: its wearer's, or the watch's: the phone is told. */
@@ -1279,7 +1300,7 @@ index fccefbf..80df44f 100644
 +        Wake.clear(app)
 +        h.hold?.end()
 +        if (h.hold != null && !h.met) Wake.pace(app).missed(System.currentTimeMillis())
-+        if (no && h.id != null) Wake.pace(app).refused(System.currentTimeMillis())
++        if (no && (h.id != null || h.early)) Wake.pace(app).refused(System.currentTimeMillis())
 +        if (no) link.link.declined()
 +        io.execute {
 +            // It goes out first.
@@ -1293,7 +1314,8 @@ index fccefbf..80df44f 100644
 +    private fun opened(asked: String?) {
 +        val h = holding
 +        only = when {
-+            asked == null -> null
++            // The early notice names no ask: as opened by hand, for its own phone alone as ever, and with every check.
++            asked == null || asked == EARLY -> null
 +            h != null && h.id == asked && SystemClock.elapsedRealtime() - h.at < ASK_MS -> asked
 +            else -> ""
 +        }
@@ -1322,7 +1344,7 @@ index fccefbf..80df44f 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -219,15 +375,29 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +397,33 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
@@ -1336,7 +1358,11 @@ index fccefbf..80df44f 100644
 +        /** From the notice's button to the app in front. */
 +        private const val PRESSED_MS = 2_000L
 +        /** For the phone to link and ask. */
-+        private const val LINK_MS = 20_000L
++        private const val LINK_MS = 40_000L
++        /** The id of a notice before the ask. An ask that comes within [AT_ONCE_MS] has its own alone. */
++        private const val EARLY = "early"
++        private const val AT_ONCE_MS = 600L
++        private const val LEFT_MS = 2_000L
 +        /** An ask is good for this long. */
 +        private const val ASK_MS = 30_000L
 +        /** Held: from the session to the ask, while its wearer types the PIN. */
