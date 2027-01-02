@@ -388,3 +388,9 @@ the vault opens afterwards, 9 of 9. `slowly.py`: the arm64 package under qemu on
 x64 only; arm64 is held back until an arm64 machine has run it. 27.10 (`99dccc3f2`): sums as the release session's, upgrades from 27.6, 27.9, 27.4, 27.3, 26.46-4463 and 26.46-4448 by `apt` and by `rpm`, 8 of 8 each;
 handed out on 2 January. 27.12 (`6fc5f56c9`): sums as theirs, upgrades from 27.6 and 27.10, 8 of 8 each. On both the whole walk, every part as before, none red at the first run. Not run: a real computer, a graphics
 card, a camera, a window on Fedora.
+
+## Build 27.15
+
+`c7461c6aa`, x64: sums as the release session's; upgrades from 27.6, 27.10 and 27.12 by `apt` and by `rpm`, 8 of 8 each; the whole walk, every part as before, none red at the first run. Not run: as at 27.12.
+
+`times.py`, new: after an unlock, a save, a lock and an end, the files have one time, the same whichever name was open. `trapped.py` has a failure beside the window too, in the work that saves a login: 13 of 13.
