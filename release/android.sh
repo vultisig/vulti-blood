@@ -1,5 +1,6 @@
 #!/bin/sh
-# release/android.sh OUT      the Android app for arm64-v8a as Play takes it (.aab) and as a phone installs it (.apk), both UNSIGNED. Called by release/build.sh.
+# release/android.sh OUT      the Android app as Play takes it (.aab: arm64-v8a, and x86_64 as the released app has it, for Chromebooks) and as a phone installs it (.apk: arm64-v8a alone),
+# both UNSIGNED. Called by release/build.sh.
 # Needs: the pinned blood on the path with BLOOD_SRC and BLOOD_STD_STORE (release/README.md), a JDK of release/pins' version, python3, unzip.
 # The SDK platform, build tools, NDK and bundletool are release/pins', fetched and checked by release/tools.sh: the environment's ANDROID_HOME is not used.
 # From the environment, with no default: VULTI_ANDROID_ID, the application id, and VULTI_APP_NAME. The app's names inside the program (release/names.py)
@@ -33,12 +34,16 @@ unset UI_TREE EMULATOR TEST_KEYS TEST_BROWSER APP_ID ABI     # UI_REV is build.s
 sh "$vb_root/android/ui_shell/workspace.sh" "$w/ws" > "$w/workspace.log" 2>&1 || { tail -20 "$w/workspace.log" >&2; exit 1; }
 # The same link with its functions' names in it, in work/names, for nobody else (release/named-cc).
 sh "$here/named-ndk.sh" "$N" "$w/ndk"
-(cd "$w/ws" && VB_NAMES=$w/names ANDROID_NDK_HOME=$w/ndk blood build app --emit cdylib --target android-arm64 ${VB_PACKAGED:+--strip-blame} -o libapp.so) > "$w/blood.log" 2>&1 || { tail -30 "$w/blood.log" >&2; exit 1; }
-n=$w/names/$(sha256sum < "$w/ws/libapp.so" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of libapp.so"; python3 "$vb_root/checks/crash/where.py" "$n" "$w/ws/libapp.so"; mv "$n" "$w/names/libapp.so.named"; rm -f "$w"/names/????????????????.named
-python3 "$vb_root/android/ui_shell/tests/native-library.py" "$w/ws/libapp.so" > "$w/native.log" 2>&1 || { cat "$w/native.log" >&2; exit 1; }
-slug=$(printf %s "$name" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'); base=$slug-android-$VB_VERSION-arm64-v8a-unsigned
-WORDS=$w/words/i18n/words sh "$vb_root/android/ui_shell/apk.sh" "$w/ws/libapp.so" "$w/pkg/$base.apk" "$w/pkg/$base.aab" > "$w/apk.log" 2>&1 || { tail -20 "$w/apk.log" >&2; exit 1; }
+half() {     # TARGET NAME [--x86-64]: the library for TARGET as ws/NAME/libapp.so, and its link with names as names/NAME.named
+    mkdir -p "$w/ws/$2"
+    (cd "$w/ws" && VB_NAMES=$w/names ANDROID_NDK_HOME=$w/ndk blood build app --emit cdylib --target "$1" ${VB_PACKAGED:+--strip-blame} -o "$2/libapp.so") > "$w/blood-$2.log" 2>&1 || { tail -30 "$w/blood-$2.log" >&2; exit 1; }
+    n=$w/names/$(sha256sum < "$w/ws/$2/libapp.so" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $2/libapp.so"; python3 "$vb_root/checks/crash/where.py" "$n" "$w/ws/$2/libapp.so"; mv "$n" "$w/names/$2.libapp.so.named"; rm -f "$w"/names/????????????????.named
+    python3 "$vb_root/android/ui_shell/tests/native-library.py" "$w/ws/$2/libapp.so" ${3:-} > "$w/native-$2.log" 2>&1 || { cat "$w/native-$2.log" >&2; exit 1; }
+}
+half android-arm64 arm64-v8a; half android-x64 x86_64 --x86-64
+slug=$(printf %s "$name" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'); base=$slug-android-$VB_VERSION-arm64-v8a-unsigned bundle=$slug-android-$VB_VERSION-unsigned
+WORDS=$w/words/i18n/words sh "$vb_root/android/ui_shell/apk.sh" "$w/ws/arm64-v8a/libapp.so" "$w/pkg/$base.apk" "$w/pkg/$bundle.aab" "$w/ws/x86_64/libapp.so" > "$w/apk.log" 2>&1 || { tail -20 "$w/apk.log" >&2; exit 1; }
 # What Play will make of the bundle: bundletool must be able to cut an APK from it.
-java -jar "$VB_BUNDLETOOL" build-apks --bundle="$w/pkg/$base.aab" --output="$w/universal.apks" --mode=universal --aapt2="$ANDROID_HOME/build-tools/$VB_PIN_ANDROID_BUILD_TOOLS/aapt2" > "$w/build-apks.log" 2>&1 || { cat "$w/build-apks.log" >&2; exit 1; }
-unzip -q -o "$w/universal.apks" universal.apk -d "$w" && unzip -Z1 "$w/universal.apk" | grep -qxF lib/arm64-v8a/libapp.so || vb_die "bundletool made no APK with the library from the bundle"
-cp "$w/pkg/$base.apk" "$w/pkg/$base.aab" "$out/"
+java -jar "$VB_BUNDLETOOL" build-apks --bundle="$w/pkg/$bundle.aab" --output="$w/universal.apks" --mode=universal --aapt2="$ANDROID_HOME/build-tools/$VB_PIN_ANDROID_BUILD_TOOLS/aapt2" > "$w/build-apks.log" 2>&1 || { cat "$w/build-apks.log" >&2; exit 1; }
+unzip -q -o "$w/universal.apks" universal.apk -d "$w" && [ "$(unzip -Z1 "$w/universal.apk" | grep -cxE 'lib/(arm64-v8a|x86_64)/libapp[.]so')" = 2 ] || vb_die "bundletool made no APK with both libraries from the bundle"
+cp "$w/pkg/$base.apk" "$w/pkg/$bundle.aab" "$out/"
