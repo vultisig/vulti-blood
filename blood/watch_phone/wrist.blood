@@ -820,7 +820,8 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     o.text("id", ask)
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
-    if !p.say(move o) { p.no_code() }
+    if !p.say(move o) { p.no_code(); return }
+    if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }
 pub fn Phone.stop_code(mut p: Phone) { if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() } }
 fn Phone.no_code(mut p: Phone) { if !p.coding.is_empty() { p.stop_code(); p.news.push(.NoCode) } }

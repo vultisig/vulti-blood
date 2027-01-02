@@ -572,7 +572,7 @@ test "why the watch did not open it is said in a few words, the same for the vau
         let code = app.Screen.System { screen: .CodeOpen { hint: "", code: true } }
         w.refuses = true
         let late = "Couldn't measure the distance in time"
-        let saw: Vec<(str, Vec<u8>, str)> = [("locked", [], "Open Vulti on your watch"), ("epoch", [], "Left out by a key change"), ("challenge", [], "No answer"), ("far", [], late),
+        let saw: Vec<(str, Vec<u8>, str)> = [("locked", [], "Open Vulti on your watch"), ("epoch", [], "Left out by a key change"), ("challenge", [], "No answer"), ("far", [], late.clone()),
             ("far", [1, 194, 1], "Too far: 4.5 m"), ("far", [1, 44, 1], "$late (3.0 m)"), ("far", [1, 60, 0], "$late (0.6 m)"), ("far", [2], "Nearby Interactions is off for Vulti"), ("far", [3], "Turn on Bluetooth"), ("far", [9], "Turn on Bluetooth")]
         for (why, radio, says) in saw {
             w.why = why.clone()

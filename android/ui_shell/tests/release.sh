@@ -62,11 +62,12 @@ takes() { "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$1" | sed -n 's/^
 held="com.vulti.blood.released com.vulti.app.VultiAutofillService com.vulti.app.VultiCredentialService com.vulti.app.MainActivity"
 for c in $held; do if takes "$d/one/a.apk" | grep -qxF "$c"; then echo "release.sh: $c is in a build that replaces nothing" >&2; exit 1; fi; done
 over="VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host VULTI_ANDROID_ID=org.vulti.app VULTI_APP_NAME=Vulti REPLACES_RELEASED=yes"
-# Not for people yet: such an app would not open the vaults it finds. A test build alone, and only where the rehearsal is asked for by name.
-refused "a release in the released app's place" 'vault slots of the released app are not read yet' try $over
-refused "the same with the rehearsal asked for" 'vault slots of the released app are not read yet' try $over REHEARSE_UPDATE=1
-refused "a test build in the released app's place" 'vault slots of the released app are not read yet' try $over VB_KIND=test
-env $over VB_KIND=test REHEARSE_UPDATE=1 sh "$here/apk.sh" "$d/libapp.so" "$d/over/a.apk" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
+# In the released app's place only by that switch, and then a release like any other: unsigned, under the released id. Its package is made by nobody but the owner.
+refused "the released names without the switch" "released app's" try $over REPLACES_RELEASED=
+env $over VB_KIND=release sh "$here/apk.sh" "$d/libapp.so" "$d/place/a.apk" "$d/place/a.aab" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
+"$bt/aapt2" dump badging "$d/place/a.apk" | grep -q "^package: name='org.vulti.app' "
+if "$bt/apksigner" verify "$d/place/a.apk" > /dev/null 2>&1; then echo "release.sh: the APK in the released app's place is signed" >&2; exit 1; fi
+env $over VB_KIND=test sh "$here/apk.sh" "$d/libapp.so" "$d/over/a.apk" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
 takes "$d/over/a.apk" > "$d/names"
 for c in $held; do grep -qxF "$c" "$d/names" || { echo "release.sh: an update would forget the choice kept by $c" >&2; exit 1; }; done
 for c in Fill Passkeys; do if grep -qxF "com.vulti.blood.$c" "$d/names"; then echo "release.sh: two of $c are declared" >&2; exit 1; fi; done
