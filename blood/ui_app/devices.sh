@@ -12,4 +12,4 @@ mkdir "$2" "$2/base"; to=$(cd "$2" && pwd)
 "$here/pair.sh" "$app" "$to" "$to/pair" > "$to/pair.txt" 2>&1 || true
 wait $three || true
 cat "$to/pair.txt" "$to/trio.txt"
-grep -q '^185 lines went well, 0 did not' "$to/pair.txt" && grep -q '^174 lines went well, 0 did not' "$to/trio.txt" || { echo "devices: a line of two or three devices fails, or was not reached" >&2; exit 1; }
+grep -q '^186 lines went well, 0 did not' "$to/pair.txt" && grep -q '^175 lines went well, 0 did not' "$to/trio.txt" || { echo "devices: a line of two or three devices fails, or was not reached" >&2; exit 1; }

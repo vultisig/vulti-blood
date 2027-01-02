@@ -6,7 +6,7 @@ import os, re, subprocess, sys
 from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
-N, K = "screens/d_watch_setup.blood", "work.blood"
+N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
 # What, where, the expression as it is, the one in its place.
 COPIES = [
     ("one that is removed here keeps its session", C, "s.system.watch.drop_removed()\n", "if !BROKEN { s.system.watch.drop_removed() }\n", None),
@@ -50,7 +50,9 @@ COPIES = [
     ("the steps do not follow the watch", W, "    if s.system.watch.reachable { return", "    if s.system.watch.reachable && !BROKEN { return", None),
     ("nobody hears a linked device's answer", C, "    if heard_member(mut s, m) { return true }\n", "    if !BROKEN && heard_member(mut s, m) { return true }\n", None),
     ("a scan for it is refused", F, 'else if m.t() == "cosign_request" {', 'else if m.t() == "cosign_request" && !BROKEN {', None),
-    ("Add device opens the watch's page", S, "s.path = []; s.todo.push(.AddDevice) }", "s.path = []; if BROKEN { s.screen = .System { screen: .WatchStart } } else { s.todo.push(.AddDevice) } }", None),
+    ("Add device does not ask which", S, "if s.screen == .Unlocked { s.screen = .System { screen: .AddChoice } }", "if s.screen == .Unlocked && !BROKEN { s.screen = .System { screen: .AddChoice } }", None),
+    ("Add device does not say that the watch stops", A, "if !watch.is_empty() { out.push", "if !watch.is_empty() && !BROKEN { out.push", None),
+    ("a watch is added with no Add device before", W, "if takes_watch(s) && s.can_add_device() && s.screen ==", "if takes_watch(s) && s.can_add_device() && (BROKEN || s.screen ==", None, ".AddChoice }) { s.path = []", ".AddChoice })) { s.path = []"),
     ("a computer has Add watch", W, "if !s.words.os.phone() || !s.open.there() {", "if (!s.words.os.phone() && !BROKEN) || !s.open.there() {", None),
     ("Add watch goes on with no watch paired", W, "if !can_add_watch(s) { return (", "if !can_add_watch(s) && !BROKEN { return (", None),
     ("Add watch does not say that Bluetooth is off", W, "if s.system.watch.trouble & 32 != 0 { return", "if s.system.watch.trouble & 32 != 0 && !BROKEN { return", None),

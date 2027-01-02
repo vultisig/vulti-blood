@@ -6274,6 +6274,30 @@ public enum VBMac {
         }
     }
 
+    /// The code here of the login a member asks for. The points: `quick_store_get_begin`'s.
+    /// SECRET.
+    public static func quickStoreCodeFinish(store: UInt64, host: String, username: String, key: KeyAnswers) throws -> Totp? {
+        let vbIn2 = VBFrame()
+        try key.write(to: vbIn2)
+        return try vbSlice(host) { vbP0, vbN0 in
+            try vbSlice(username) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try library.require("vb_mac_quick_store_code_finish") {
+                        vb_mac_quick_store_code_finish(store, vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.optional { try Totp(from: &$0) }
+                    }
+                }
+            }
+        }
+    }
+
     /// The points (X9.63) to ask the device's key for: one.
     public static func quickStoreFindBegin(query: String) throws -> [Data] {
         return try vbSlice(query) { vbP0, vbN0 in

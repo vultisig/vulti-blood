@@ -113,7 +113,7 @@ fn Hub.open_codes(mut h: Hub) -> std.bytes.Bytes needs { std.sys.Clock } {
 
 /// Asks the owner's devices for a login's code: the ask's id. The same login
 /// asked again while it waits is the same ask.
-fn Hub.ask_code(mut h: Hub, host: str, username: str, by: str) -> Option<str> needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.ask_code(mut h: Hub, host: str, username: str, by: str) -> Option<str> needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     if h.store.member().is_none() { return .None }
     h.end_codes()
     let id = ""
@@ -151,7 +151,7 @@ fn code_of(v: Option<agent.sjson.Val>) -> Option<std.bytes.Bytes> {
 }
 
 /// The first answer to an open ask is its answer; the other devices hear it ended.
-fn Hub.code_answered(mut h: Hub, t: str, o: agent.sjson.Val) needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.code_answered(mut h: Hub, t: str, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     let id = str_of(o.get("id")) ?? return
     if !h.asking(id) { return }
     for a in mut h.codes {
@@ -173,7 +173,7 @@ fn Hub.code_answered(mut h: Hub, t: str, o: agent.sjson.Val) needs { Vulti, std.
 
 // ------------------------------------------------------- logins and grants
 
-fn Hub.end_logins(mut h: Hub) needs { Vulti, std.sys.Clock } {
+fn Hub.end_logins(mut h: Hub) needs { Vulti, Ways, std.sys.Clock } {
     let now = now_ms()
     let kept: Vec<LoginAsk> = []
     for a in move std.mem.take(mut h.logins) {
@@ -225,7 +225,7 @@ fn LoginAsk.fields(a: LoginAsk, mut j: Json) {
     if a.agent != "" { j.str("agent", a.agent) }
 }
 
-fn Hub.open_logins(mut h: Hub) -> std.bytes.Bytes needs { Vulti, std.sys.Clock } {
+fn Hub.open_logins(mut h: Hub) -> std.bytes.Bytes needs { Vulti, Ways, std.sys.Clock } {
     h.end_logins()
     let l = List.new()
     for a in h.logins {
@@ -241,7 +241,7 @@ fn refused(why: str) -> Oops { Oops { kind: "refused", why: why.clone() } }
 
 /// Asks the owner to allow logins; a new ask takes the place of one that waits.
 fn Hub.ask_logins(mut h: Hub, purpose: str, reason: str, by: str, ids: Vec<str>) -> Option<str>
-    needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     if h.store.member().is_none() { return .None }
     let clean: Vec<str> = []
     for id in ids {
@@ -312,7 +312,7 @@ fn Hub.open_grant(h: Hub, sealed: [u8]) -> Grant needs { Vulti } fails { Oops } 
 
 /// `login_grant`: the first for an ask of its own, open or just run out; or the
 /// values of now for one held.
-fn Hub.granted(mut h: Hub, o: agent.sjson.Val) needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.granted(mut h: Hub, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     let id = str_of(o.get("id")) ?? return
     let sealed = unb64(str_of(o.get("grant")) ?? return) ?? return
     h.end_logins()
@@ -357,7 +357,7 @@ fn Hub.refresh(mut h: Hub, i: u64, sealed: [u8]) needs { Vulti } {
     drop_handle(g.handle)
 }
 
-fn Hub.declined(mut h: Hub, o: agent.sjson.Val) needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.declined(mut h: Hub, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     let id = str_of(o.get("id")) ?? return
     h.end_logins()
     let was = false
@@ -392,7 +392,7 @@ fn Hub.grant_ended(mut h: Hub, o: agent.sjson.Val) needs { Vulti } {
 }
 
 /// The grants kept on disk, `all` as they were sealed: those that still hold.
-fn Hub.restore_grants(mut h: Hub, all: Fields, from: u64) needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.restore_grants(mut h: Hub, all: Fields, from: u64) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     if all.len() <= from { return }
     let me = if h.store.member() is .Some(m) { m.id.clone() } else { "" }
     let now = now_s()
@@ -424,14 +424,14 @@ fn Hub.keep_grants_for(mut h: Hub, ids: Vec<str>) needs { Vulti } {
     if changed { h.keep_grants() }
 }
 
-fn Hub.holder(mut h: Hub, id: str) -> Option<u64> needs { Vulti, std.sys.Clock } {
+fn Hub.holder(mut h: Hub, id: str) -> Option<u64> needs { Vulti, Ways, std.sys.Clock } {
     h.end_logins()
     for i in 0..h.grants.len() { if has(h.grants[i].logins, id) { return .Some(i) } }
     .None
 }
 
 /// A Get of a granted login, told now or at the next contact.
-fn Hub.used(mut h: Hub, id: str) needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.used(mut h: Hub, id: str) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     if h.holder(id).is_none() { return }
     h.uses.push(Use { id: id.clone(), at: now_s() })
     if h.uses.len() > MOST_USES { let _ = h.uses.remove(0) ?? return }

@@ -223,6 +223,7 @@ press	Open
 wait	unlocked	10
 waitquick	10
 press	Add device
+press	Device. 
 wait	showqr	10
 savekey	/x/add.png
 wait	emergencyformtrue	60

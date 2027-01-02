@@ -16,7 +16,8 @@ namespace app.member
 
 const DIR: str = "main/member"
 pub const VAULT: str = "main/member/vault.bin"
-pub const STORE: str = "main/member/quick.bin"
+/// Nobody reads or writes it by this name: `store_now`.
+const STORE: str = "main/member/quick.bin"
 const SHIP: str = "main/member/membership.json"
 const PACKAGE: str = "main/member/package.bin"
 const PENDING: str = "main/member/pending.bin"
@@ -37,21 +38,49 @@ pub struct Ship {
     mark: str
     version: u64 = 0
     book: app.addresses.Book = app.addresses.Book {}
+    /// When a device of the owner's said that it is ended, 0: none did. What is here is aside from then on (`ship`) and nothing of it is gone: the word may be wrong.
+    ended: u64 = 0
+    /// One said since then that it has nothing for this member.
+    none: bool = false
 }
 
 /// Nobody, for a test.
 pub fn none() -> Ship { Ship { member: "", from: "", seq: 0, key: [], roster: [], mark: "" } }
-/// This device is a member exactly when it has one.
-pub fn ship() -> Option<Ship> needs { app.device.Disk } { ship_in(app.device.Disk.read(SHIP)?) }
+/// This device is a member exactly when it has one that is not aside: whoever looks up, fills, lists, saves for the owner or joins goes by this, or by `store_now`.
+pub fn ship() -> Option<Ship> needs { app.device.Disk } { counts(kept_ship()) }
 /// The same before anything is taken in. The fault: it cannot be read, and nobody knows whether there is one.
-pub fn ship_surely() -> Option<Ship> needs { app.device.Disk } fails { app.call.Fault } { if app.stored.sure_read(SHIP)? is .Some(b) { ship_in(b) } else { .None } }
+pub fn ship_surely() -> Option<Ship> needs { app.device.Disk } fails { app.call.Fault } { if app.stored.sure_read(SHIP)? is .Some(b) { counts(ship_in(b)) } else { .None } }
+fn counts(s: Option<Ship>) -> Option<Ship> { if s is .Some(x) { if x.ended == 0 { .Some(x.clone()) } else { .None } } else { .None } }
+/// The one there is, aside too: for the sessions with the owner's devices, which are asked again.
+pub fn kept_ship() -> Option<Ship> needs { app.device.Disk } { ship_in(app.device.Disk.read(SHIP)?) }
+/// Get's store of the shared logins, for whoever looks in it. Aside: a file that there never is.
+pub fn store_now() -> str needs { app.device.Disk } { if is_aside() { "$DIR/none.bin" } else { STORE.clone() } }
+fn is_aside() -> bool needs { app.device.Disk } { if kept_ship() is .Some(s) { s.ended > 0 } else { false } }
+
+/// Said by a device of the owner's: aside from now on. False: not written, and then it is as it was.
+pub fn set_aside(now: u64) -> bool needs { app.device.Disk } { let s = kept_ship() ?? { return false }; s.ended = std.num.max(now, 1); s.none = false; s.save() }
+/// An open device of the owner's has something for it: all of it is back, by this one write. False: not written, and it is aside still.
+pub fn come_back() -> bool needs { app.device.Disk } { let s = kept_ship() ?? { return false }; if s.ended == 0 { return true }; s.ended = 0; s.none = false; s.save() }
+pub fn has_none() needs { app.device.Disk } { let s = kept_ship() ?? { return }; if s.ended > 0 && !s.none { s.none = true; let _ = s.save() } }
+/// It is said again. Within a day that is no other word than the first: a device that is wrong is so at each session, and another that knows better may be away.
+pub fn is_final(now: u64) -> bool needs { app.device.Disk } { if kept_ship() is .Some(s) { s.ended > 0 && now >= s.ended && now - s.ended >= ASIDE_NONE } else { false } }
+/// How long it stays aside where nobody says it again after that: a day, if one of the owner's devices had nothing for it since, else a week.
+const ASIDE_NONE: u64 = 86400
+const ASIDE: u64 = 604800
+/// That is over. A clock that was set back starts it anew: it is never less than none.
+pub fn aside_over(now: u64) -> bool needs { app.device.Disk } {
+    let s = kept_ship() ?? { return false }
+    if s.ended == 0 { return false }
+    if now < s.ended { s.ended = std.num.max(now, 1); let _ = s.save(); return false }
+    now - s.ended >= (if s.none { ASIDE_NONE } else { ASIDE })
+}
 fn ship_in(b: [u8]) -> Option<Ship> {
     let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return .None }
     if app.beside.number(m, "v") != 1 || !m.has("seq") { return .None }
     let (key, roster) = try { (m.bytes("key")?, m.map("roster")?) } catch { app.call.Fault { .. } => return .None }
     let book = app.addresses.read(m)
     book.tcs.retain { t => has_id(roster, t.0) }
-    .Some(Ship { member: m.maybe("member")?, from: m.maybe("from")?, seq: app.beside.number(m, "seq"), key, roster, owner: if m.has("owner") { .Some(app.beside.number(m, "owner")) } else { .None }, mark: m.maybe("mark")?, version: app.beside.number(m, "version"), book })
+    .Some(Ship { member: m.maybe("member")?, from: m.maybe("from")?, seq: app.beside.number(m, "seq"), key, roster, owner: if m.has("owner") { .Some(app.beside.number(m, "owner")) } else { .None }, mark: m.maybe("mark")?, version: app.beside.number(m, "version"), book, ended: app.beside.number(m, "ended"), none: m.yes("ended_none") })
 }
 fn has_id(roster: [(u8, Vec<u8>)], id: u8) -> bool { for r in roster { if r.0 == id { return true } }; false }
 fn quoted(t: str) -> Vec<u8> { let b = std.bytes.Bytes.new(); std.json.push_str(mut b, t); b.into_vec() }
@@ -66,6 +95,7 @@ pub fn Ship.save(s: Ship) -> bool needs { app.device.Disk } {
     m.set("roster", std.bytes.of_str("{$r}"))
     if s.owner is .Some(o) { m.set_num("owner", o) }
     if s.version > 0 { m.set_num("version", s.version) }
+    if s.ended > 0 { m.set_num("ended", s.ended); if s.none { m.set("ended_none", std.bytes.of_str("true")) } }
     let (tcs, at) = s.book.fields(0)
     if tcs != "{}" { m.set("tcs", std.bytes.of_str(tcs)) }
     if at is .Some(t) { m.set("tcs_at", std.bytes.of_str(t)) }
@@ -82,7 +112,7 @@ fn Ship.older(s: Ship, version: u64, seq: u64) -> bool { version > s.version || 
 /// An owner's device said where it is, and where the others are (`rememberMemberTc`, `learnMemberTcs`).
 pub fn heard(m: app.link.In, pin: [u8], now: u64) needs { app.device.Disk } {
     if !m.has("tc") && !m.has("tcs") { return }
-    let s = ship() ?? { return }
+    let s = kept_ship() ?? { return }
     let id = s.device(pin)
     let new = id != 0 && s.book.set(id, m.maybe("tc") ?? "", app.beside.number(m, "tc_at"), now)
     if s.book.hear(app.addresses.read(m), 0, s.roster) { new = true }
@@ -183,7 +213,7 @@ pub fn sent_rows(own: [u8]) -> Vec<app.inbox.Row> needs { app.device.Disk, app.d
 }
 
 /// The stores of what this device saved for the owner, sent or not: Get looks there too, until the owner's package has it.
-pub fn mine() -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; for f in app.device.Disk.names("$DIR/inbox") { if f.ends_with(".mine") { out.push("$DIR/inbox/$f") } }; out }
+pub fn mine() -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; if is_aside() { return out }; for f in app.device.Disk.names("$DIR/inbox") { if f.ends_with(".mine") { out.push("$DIR/inbox/$f") } }; out }
 
 /// A package is taken: what is kept here and is in it, with its password, is the owner's now, and kept no more. The package of a scan is opened before what
 /// went with it is known as sent. Under the check that opened the package: two uses of the key for each.
@@ -249,6 +279,7 @@ pub fn prune() needs { app.device.Disk } {
 /// A shared file, opened. SECRET: the caller wipes it.
 pub fn open_blob(f: vault.entry.FileRef) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
     prune()
+    if is_aside() { fail app.blobs.not_here() }
     // An account of the owner's Mac reads it where the owner's put it.
     if ship() is .Some(s) { if s.owner is .Some(o) {
         let b = app.accounts.blob_of(f.blob, s.mark, o) ?? { fail app.blobs.not_here() }
@@ -361,9 +392,23 @@ pub fn store(sealed: [u8], version: u64, seq: u64) -> bool needs { app.device.Di
     b.push_bytes(sealed)
     app.device.Disk.write(PENDING, b.view_of())
 }
+/// What is aside and of another vault than this one goes before a new one comes: how many of this person's own saves for them went with it. Of the same one, those wait on and
+/// go to them.
+pub fn make_way(vault_bytes: [u8]) -> u64 needs { app.device.Disk } fails { app.call.Fault } {
+    let x = kept_ship() ?? { return 0 }
+    // Nothing goes for one that is no vault.
+    app.call.end(app.stored.vault_from(vault_bytes)?)
+    let mark = app.auto.mark_of(vault_bytes)
+    if x.ended == 0 || x.mark == mark { return 0 }
+    let n = untaken()
+    leave()
+    n
+}
 /// After a Get's user check, before its lookup (`QuickRefresher.member`). What does not count is deleted.
 pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
-    let w = waits() ?? { return false }
+    if is_aside() { return false }
+    let there = app.device.Disk.read(PENDING) ?? { return false }
+    let w = waits_in(there.clone()) ?? { return false }
     // Whose it is cannot be told now: at the next Get.
     if app.device.Disk.checked_read(SHIP).is_none() || app.device.Disk.checked_read(app.stored.MAIN).is_none() { return false }
     let went: Result<bool, app.call.Fault> = try {
@@ -378,7 +423,8 @@ pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc
     }
     // The check did not cover the key: at the next Get.
     if went is .Err(e) { if e.tag == 7 { return false } }
-    app.device.Disk.remove(PENDING)
+    // To open it takes a while, and a newer one may have come meanwhile: that is for the next Get.
+    if app.device.Disk.read(PENDING) == .Some(there) { app.device.Disk.remove(PENDING) }
     went is .Ok(true)
 }
 

@@ -60,13 +60,21 @@ pub fn App.change(mut s: App, move all: Vec<vault.entry.Entry>, move then: Then)
     // An entry that is saved is used (`noteSaved`, AppModel.swift:2065): that is written with it, and not by a save of its own after it.
     if then is .Form { id, .. } { s.use_now(id); for e in s.uses_to_share(id) { all.push(e.clone()) } }
     // `.App`: it lands also when the screen has gone on.
-    let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, notes: [], now: s.now, then: move then })
+    let _ = s.start(.App, .Save { open: s.lent(), all: move all, notes: [], now: s.now, then: move then })
 }
 
 /// Lines of the vault's activity, the same way. One that cannot be written is nobody's trouble (`app.shares.note`).
 pub fn App.note(mut s: App, notes: Vec<app.shares.Done>) {
     if notes.is_empty() || !s.open.there() { return }
-    let _ = s.start(.App, .Save { open: s.open.lend(), all: [], notes: notes.clone(), now: s.now, then: .Told { n: 0 } })
+    let _ = s.start(.App, .Save { open: s.lent(), all: [], notes: notes.clone(), now: s.now, then: .Told { n: 0 } })
+}
+
+/// The open vault for a save. Where another of the person's own devices is linked, the save stops for it once the change is in the log (`logged`): to read
+/// ten thousand logins takes longer than the way to that device, which reads them itself.
+pub fn App.lent(s: App) -> app.session.Open {
+    let o = s.open.lend()
+    o.stops = s.own_linked()
+    o
 }
 
 /// One entry as a change made now (`Open.save`).
@@ -105,6 +113,8 @@ pub fn ahead(move job: Job) -> (Job, bool) needs { std.tasks.Tasks, key_shares.V
             }
             (.Save { open: move o, all: move x, notes, now, then: move then }, more)
         }
+        // Each step costs the page a frame: with 2 a step a thousand logins were all there after 20 s, with 12 after 8.
+        .Opens { unlocked, log } => { let more = app.aside.open_some(unlocked, log, 12); (.Opens { unlocked, log }, more) }
         j => (move j, false)
     }
 }
@@ -126,6 +136,14 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes
         o.give_back()
         return .Saved { of, read: false, kept: move kept, fault: match went { .Ok(_) => .None, .Err(e) => .Some(e) }, then: move then }
     }
+    if o.stops { return .Logged { open: move o, now, then: move then } }
+    run_read(move o, now, move then)
+}
+
+/// On a job's thread: what is in the log is read.
+fn run_read(move open: app.session.Open, now: u64, move then: Then) -> Answer needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
+    let o = move open
+    let of = o.unlocked
     let ready = if then is .Used { o.read_again(now) } else { o.ready(now) }
     // None: it could not be read. The change may be in the log all the same.
     let read = o.index != 0
@@ -144,7 +162,24 @@ fn run_write(move open: app.session.Open, of: u64, move ready: app.session.Ready
     .Saved { of, read: true, kept: move kept, fault: match went { .Ok(_) => .None, .Err(e) => .Some(e) }, then: move then }
 }
 
-/// The change is in the vault's log: it is shown, and the person's own open devices get it, before the disk has it. What says that it is saved, and what
+/// The change is in the vault's log: the person's own open devices get it before it is read here. The same vault goes on to that, without a gap.
+fn App.logged(mut s: App, move open: app.session.Open, now: u64, move then: Then) needs { app.device.Disk, app.link.Link, Worker, key_shares.Vc } fails { app.call.Fault } {
+    let o = move open
+    // The disk was given up meanwhile, after a Lock: as in `shown`.
+    if s.cut {
+        let (of, kept) = (o.unlocked, o.kept())
+        o.give_back()
+        s.saved(of, false, move kept, .Some(app.call.Fault { tag: app.call.OTHER, why: UNSAVED_LOCK }), then)?
+        return
+    }
+    o.stops = false
+    if s.open.there() && s.open.unlocked == o.unlocked { s.tell_unread() }
+    let _ = s.start(.App, .Read { open: move o, now, then: move then })
+    s.hand_out()
+}
+
+/// It is read, and shown before the disk has it. What the reading added, as a rule another device adds by itself: that goes with the word of the save (`tell`).
+/// What says that it is saved, and what
 /// other people get, waits for `saved`. The disk's half begins here, so that the vault is out on loan without a gap.
 fn App.shown(mut s: App, move open: app.session.Open, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move ready: app.session.Ready, now: u64, then: Then) needs { app.device.Disk, app.link.Link, Worker, key_shares.Vc } fails { app.call.Fault } {
     let (o, c, x, r) = (move open, move contents, move frames, move ready)
@@ -153,6 +188,8 @@ fn App.shown(mut s: App, move open: app.session.Open, of: u64, read: bool, move 
         // "Keep both" of what somebody else saved: which login it becomes is seen by what was not there before.
         if then is .Held { how, .. } { if how is .AddAsNew { s.both_had = std.BTreeSet.new(); for e in s.open.contents.entries { let _ = s.both_had.insert(e.id.clone()) } } }
         let before = s.open.version
+        // Whoever is a member no more by this, whoever ended it: noted before the slot is sealed, so that it goes with this save.
+        app.auto.note_ended(mut s, mut o.stored, c, then is .First { .. })
         let (old, was) = s.open.show(move c, index)
         s.old.contents.push(move old)
         s.let_go(was)
@@ -163,7 +200,7 @@ fn App.shown(mut s: App, move open: app.session.Open, of: u64, read: bool, move 
         s.fill()
         // The copies for the health report and for Get are the next turns'.
         s.copied_all = true
-        s.tell_own()
+        s.tell_read()
     } else {
         x.wipe()
         s.old.contents.push(move c)
@@ -364,5 +401,5 @@ fn Do.beside(d: Do) -> bool {
 
 /// The same of an answer.
 fn Answer.beside(a: Answer) -> bool {
-    match a { .Shown { .. } | .Saved { .. } | .Agent { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .QuickPart { .. } | .Done | .OwnKeys { .. } => true, _ => false }
+    match a { .Logged { .. } | .Shown { .. } | .Saved { .. } | .Agent { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .QuickPart { .. } | .Done | .OwnKeys { .. } => true, _ => false }
 }
