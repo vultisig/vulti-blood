@@ -1539,7 +1539,7 @@ test "a change of the sharing that comes in parts, of which the first ends the r
             assert provide { app.device.Memory(t.b.f) } { try { app.auto.took_records(mut t.b.w.s, p)?; true } catch { app.call.Fault { .. } => false } }
             for _ in 0..3 { t.b.turn(t.wire) }
             if state(t.b).members.is_empty() { without += 1 }
-            assert app.auto_tests.steps(t.b) == "kept "
+            assert app.auto_tests.steps(t.b) == "kept " && t.b.w.s.sharing.kept_members.contains("a1a1")
         }
         // So it was: a moment in which the vault had no record of the sharing at all.
         assert without > 0 && state(t.b).members.len() == 1

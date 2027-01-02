@@ -424,6 +424,8 @@ pub fn keep_shares(mut s: app.App) needs { app.device.Disk } {
     if !opened(s) { return }
     let .Some(g) = s.sharing.given else { return }
     if g.version != s.open.version { return }
+    // While a long change comes in parts there may be no record for a moment: the lists of before stand, or the locked ones would let nobody in.
+    if s.open.contents.shared.is_none() && s.sharing.kept_members.len() > 2 { return }
     let all = ""
     let n: u64 = 0
     for m in members(s) {

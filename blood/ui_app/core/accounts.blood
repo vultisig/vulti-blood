@@ -291,7 +291,7 @@ pub fn use_offer(o: Offer, now: u64) -> u64 needs { app.device.Disk, app.device.
     defer p.end()
     if app.auto.mark_of(p.vault) != o.mark { fail no("Mismatch: share package") }
     if app.stored.sure_read(app.stored.MAIN)? == .Some(p.vault.clone()) { fail no(app.share.OWN) }
-    let lost = app.member.make_way(o.mark)
+    let lost = app.member.make_way(p.vault)?
     let _ = app.member.accept_from(p, sealed, .None, own, .Some(o.owner.to_u64()))?
     write_seen(o.mark, p.seq, now)
     lost

@@ -213,6 +213,7 @@ ended: a member by the record is ended~app/core/ended.blood~s/ \&\& !among(membe
 ended: an id that the record never had is told so~app/core/auto.blood~s/if app.ended.is(s.open.contents, id, r.pin) { r.ch/if true { r.ch/~one that was removed and shared with anew
 ended: no record of the sharing is an end~app/core/auto.blood~/^    if s.open.contents.shared.is_none() { return }$/d; s/if app.ended.is(s.open.contents, r.member, r.pin) { gone(mut s, mut r)? } else { bye(mut r) }/gone(mut s, mut r)?/~a change of the sharing that comes in parts
 ended: without a record its session is over~app/core/auto.blood~/^    if s.open.contents.shared.is_none() { return }$/d~a change of the sharing that comes in parts
+ended: without a record the lists are empty~app/core/auto.blood~/^    if s.open.contents.shared.is_none() && s.sharing.kept_members.len() > 2 { return }$/d~a change of the sharing that comes in parts
 apart: one word takes all~app/core/auto.blood~s/if x.ended == 0 { app.joined.said_ended(mut s); bye(mut r); return }//~a member that is told once that it is none
 apart: Get finds it~app/core/member.blood~s/if is_aside() { "\$DIR\/none.bin" } else { STORE.clone() }/STORE.clone()/~a member that is told once that it is none
 apart: what was saved for them is found~app/core/member.blood~s/ if is_aside() { return out };//~a member that is told once that it is none

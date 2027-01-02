@@ -330,17 +330,24 @@ test "one of the owner's devices says at each session that a member is none, and
     } catch { e => why(e) } }
 }
 
+fn half(o: app.setup_screens_tests.One) -> Vec<u8> { try { app.stored.blob_of_vault(o.w.s.open.stored.vault)? } catch { app.call.Fault { .. } => [] } }
+fn went(vault_bytes: [u8]) -> str needs { app.device.Disk } { try { "${app.member.make_way(vault_bytes)?}" } catch { app.call.Fault { .. } => "refused" } }
+@timeout(ms: 120000)
 test "what is aside makes way for another owner's, and how much of this person's own went with it is counted; for the same owner's it waits" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        // Another vault's public half.
+        let u = app.auto_tests.Three.new(2, false)?
+        let other = half(u.a)
+        u.end()
         let t = a_member()?
+        let same = half(t.a)
         assert kept(t.c, "pine.example", "x", "Test-1!mine")
         provide { app.device.Memory(t.c.f) } {
-            let mark = (app.member.kept_ship() ?? app.member.none()).mark
             // One that counts is nobody's to clear.
-            assert app.member.make_way("0011223344556677") == 0 && app.member.ship().is_some()
+            assert went(other) == "0" && app.member.ship().is_some()
             assert app.member.set_aside(T0)
-            assert app.member.make_way(mark) == 0 && app.member.kept_ship().is_some() && app.member.untaken() == 1
-            assert app.member.make_way("0011223344556677") == 1 && app.member.kept_ship().is_none() && app.member.untaken() == 0
+            assert went(same) == "0" && went([1, 2, 3]) == "refused" && app.member.kept_ship().is_some() && app.member.untaken() == 1
+            assert went(other) == "1" && app.member.kept_ship().is_none() && app.member.untaken() == 0
         }
         t.end()
     } catch { e => why(e) } }

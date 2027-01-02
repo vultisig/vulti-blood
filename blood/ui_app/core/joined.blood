@@ -242,7 +242,7 @@ pub fn taken(t: Take) -> Took needs { app.device.Disk, app.device.Keys, key_shar
     if moves && !t.known { fail no("unknown device") }
     if moves { app.member.leave(); was = .None }
     let joined = was.is_none()
-    let lost = if joined { app.member.make_way(app.auto.mark_of(p.vault)) } else { 0 }
+    let lost = if joined { app.member.make_way(p.vault)? } else { 0 }
     let _ = app.member.accept(p, t.sealed, was, own)?
     Took { n: t.n, from: p.from.clone(), joined, sites: p.sites, lost }
 }

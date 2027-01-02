@@ -392,10 +392,13 @@ pub fn store(sealed: [u8], version: u64, seq: u64) -> bool needs { app.device.Di
     b.push_bytes(sealed)
     app.device.Disk.write(PENDING, b.view_of())
 }
-/// What is aside and of another vault than `mark` goes before a new one comes: how many of this person's own saves for them went with it. Of the same one, those wait on and
+/// What is aside and of another vault than this one goes before a new one comes: how many of this person's own saves for them went with it. Of the same one, those wait on and
 /// go to them.
-pub fn make_way(mark: str) -> u64 needs { app.device.Disk } {
+pub fn make_way(vault_bytes: [u8]) -> u64 needs { app.device.Disk } fails { app.call.Fault } {
     let x = kept_ship() ?? { return 0 }
+    // Nothing goes for one that is no vault.
+    app.call.end(app.stored.vault_from(vault_bytes)?)
+    let mark = app.auto.mark_of(vault_bytes)
     if x.ended == 0 || x.mark == mark { return 0 }
     let n = untaken()
     leave()
