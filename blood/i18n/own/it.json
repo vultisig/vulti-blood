@@ -226,5 +226,10 @@
   "On the watch, press Stop.": "Sull’orologio, premi «Interrompi».",
   "Or scan your code": "Oppure scansiona il tuo codice",
   "Allow camera": "Consenti la fotocamera",
-  "To scan it here, let Vulti use the camera.": "Per scansionarlo qui, consenti a Vulti di usare la fotocamera."
+  "To scan it here, let Vulti use the camera.": "Per scansionarlo qui, consenti a Vulti di usare la fotocamera.",
+  "Add watch": "Aggiungi orologio",
+  "Pair one in the Watch app first": "Abbinane uno prima nell’app Watch",
+  "Pair one in your watch's app first": "Abbinane uno prima nell’app del tuo orologio",
+  "On your watch, allow notifications to be asked there": "Consenti le notifiche sull’orologio per ricevere lì le richieste",
+  "Install it there first if you haven't": "Se non l’hai ancora fatto, prima installalo lì"
 }

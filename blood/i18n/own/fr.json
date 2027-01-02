@@ -226,5 +226,10 @@
   "On the watch, press Stop.": "Sur la montre, touchez « Arrêter ».",
   "Or scan your code": "Ou scannez votre code",
   "Allow camera": "Autoriser la caméra",
-  "To scan it here, let Vulti use the camera.": "Pour le scanner ici, autorisez Vulti à utiliser la caméra."
+  "To scan it here, let Vulti use the camera.": "Pour le scanner ici, autorisez Vulti à utiliser la caméra.",
+  "Add watch": "Ajouter une montre",
+  "Pair one in the Watch app first": "Associez-en une d’abord dans l’app Watch",
+  "Pair one in your watch's app first": "Associez-en une d’abord dans l’app de votre montre",
+  "On your watch, allow notifications to be asked there": "Autorisez les notifications sur votre montre pour y recevoir les demandes",
+  "Install it there first if you haven't": "Installez-le d’abord sur la montre si ce n’est pas fait"
 }

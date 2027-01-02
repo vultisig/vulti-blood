@@ -1,0 +1,28 @@
+# Packages without the crash text (decision 116, from 27.8)
+
+**Limits first.** No cryptographer has read this. The iPhone's and the Mac's code was compared as clang-18 makes it from Blood's, not as Xcode's clang does, so those are not the bytes a Mac builds. Names and counts show what differs; they are no proof. Constant time for the Wear app's two processors was not run: the Wear app keeps the text in 27.8.
+
+**What it is.** `blood build --strip-blame`, by `VB_PACKAGED=yes` (`release/lib.sh`): file, line and name of each place that can trap leave the program. Our apps print them nowhere. The suites, walks and fuzzers keep them. `release/check.py` refuses a package that has the text; `checks/crash/text-broken.py` shows that it does. A program for the web or for an Apple Watch has the text's mark in no case, so there it goes by what the package says it was built with.
+
+| | With | Without |
+|---|--:|--:|
+| Linux x64, program (27.6) | 18,020,336 | 16,484,184 |
+| Android arm64, library (27.6) | 14,404,384 | 13,280,528 |
+
+**The code, function by function** (`checks/crash/same_code.py`; `same_code_broken.sh`: 14 planted faults of 14 seen). No function gone or new. Crypto packages, fewer selects (a mask that became a branch) or other jumps by kind:
+
+| What | Functions that differ | Of those with fewer selects or a jump more | Read |
+|---|--:|--:|---|
+| core, x86-64 | 135 | 0 | |
+| core, arm64 | 143 | 2, and 6 more in the picture key and quick | `eight-arm64.diff` |
+| Linux app, x86-64 | 395 | 3 | `three-x86-64.diff` |
+| Android app, arm64 | 380 | 5 | `four-arm64.diff` |
+| core, iPhone | 297 | 5 | `five-ios-arm64.diff` |
+| core, Mac | 297 | the same 5 | `five-macos-arm64.diff` |
+
+All were read by the secure session: lengths, capacities, flags and public data; none on a key, a password or a picture's bits. None in seal, xchacha, unlock, pairing, cosign, emergency or std.crypto.
+
+**Apple Watch**, arm64_32, by its own session: known answers 1,778,774 cases, 0 wrong (`pictures` still running), constant time with nothing unexplained, two planted leaks found (`reports/watch/arm64-32.md`).
+**Constant time**, the phone's arm64-v8a: the same report with the text and without, byte for byte; two planted leaks found on the library without it (`constant-time/`).
+**What stays in memory**, x86-64, both back ends, 15 programs each: nothing left behind (`residue-x86-64.txt`).
+**Where a crash was:** beside each package, in `work/names`, lies the same link with its functions' names (`release/named-cc`); `checks/crash/where.py` holds the two against each other, then names the function at an address. There are no lines. Linux and Android so far; it is never packed or published.

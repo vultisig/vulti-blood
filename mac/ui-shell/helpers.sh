@@ -35,6 +35,6 @@ grep -q 'no_dumps_apple.c' "$src/relay/package.blood" || vb_die "relay/package.b
 # Small rather than fast: they pass messages on, and are in the bundle for that alone (reports/ui/shell-size-start.md).
 # The last link is link/clang's; the compiler's own back end stays the usual one.
 export BLOOD_RELEASE_CC=libllvm BLOOD_CC="$here/link/clang" BLOOD_DIRECT_LD=0
-blood build mcp.main --release --opt z --lto full -o "$out/vulti-mcp"
-blood build native_host.main --release --opt z --lto full -o "$out/vulti-native-host"
+blood build mcp.main --release ${VB_PACKAGED:+--strip-blame} --opt z --lto full -o "$out/vulti-mcp"
+blood build native_host.main --release ${VB_PACKAGED:+--strip-blame} --opt z --lto full -o "$out/vulti-native-host"
 echo "built $out/vulti-mcp and $out/vulti-native-host for the folder $folder"

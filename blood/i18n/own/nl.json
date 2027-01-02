@@ -226,5 +226,10 @@
   "On the watch, press Stop.": "Druk op het horloge op ‘Stop’.",
   "Or scan your code": "Of scan je code",
   "Allow camera": "Camera toestaan",
-  "To scan it here, let Vulti use the camera.": "Laat Vulti de camera gebruiken om de code hier te scannen."
+  "To scan it here, let Vulti use the camera.": "Laat Vulti de camera gebruiken om de code hier te scannen.",
+  "Add watch": "Voeg horloge toe",
+  "Pair one in the Watch app first": "Koppel er eerst een in de Watch-app",
+  "Pair one in your watch's app first": "Koppel er eerst een in de app van je horloge",
+  "On your watch, allow notifications to be asked there": "Sta meldingen toe op je horloge om daar gevraagd te worden",
+  "Install it there first if you haven't": "Installeer Vulti daar eerst als je dat nog niet hebt gedaan"
 }

@@ -1,0 +1,87 @@
+162 cases, 0 damaged arguments, 0 traps, 0 wrong
+enroll_cosigner: 36 calls of 25 kinds, 11 of them not as the first of their kind, 4 as neither of its first two
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE13popBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 101 instructions run another number of times, 13 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE9popBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPjt: 37 instructions run another number of times, 10 at other addresses
+? _ZN5scudo28SizeClassAllocatorLocalCacheINS_20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEEEE6refillEPNS6_8PerClassEmt: 21 instructions run another number of times, 6 at other addresses
+? _ZN5scudo11HybridMutex6unlockEv: 14 instructions run another number of times, 4 at other addresses
+? _ZN5scudo11HybridMutex4lockEv: 11 instructions run another number of times, 4 at other addresses
+? _ZN5scudo11HybridMutex7tryLockEv: 12 instructions run another number of times, 2 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE8allocateEmNS_5Chunk6OriginEmb: 9 instructions run another number of times, 3 at other addresses
+open_enroll_part_begin: 34 calls of 1 kinds, 0 of them not as the first of their kind, 0 as neither of its first two
+open_enroll_part_finish, known to try once or twice: 34 calls of 4 kinds, 16 of them not as the first of their kind, 0 as neither of its first two
+cosign_unlock, one challenge for every share: 33 calls of 1 kinds, 0 of them not as the first of their kind, 0 as neither of its first two
+208 cases, 0 damaged arguments, 0 traps, 0 wrong
+key_share_device_id: 34 calls of 21 kinds, 0 of them not as the first of their kind, 0 as neither of its first two
+key_share_epoch: 34 calls of 25 kinds, 0 of them not as the first of their kind, 0 as neither of its first two
+key_share_from_bytes: 80 calls of 47 kinds, 33 of them not as the first of their kind, 12 as neither of its first two
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE28populateFreeListAndPopBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 190 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE8allocateEmNS_5Chunk6OriginEmb: 152 instructions run another number of times, 3 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE14pushBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjjb: 150 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE13popBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 103 instructions run another number of times, 19 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE9popBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPjt: 69 instructions run another number of times, 10 at other addresses
+? _ZN5scudo28SizeClassAllocatorLocalCacheINS_20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEEEE6refillEPNS6_8PerClassEmt: 21 instructions run another number of times, 6 at other addresses
+? malloc: 20 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex6unlockEv: 14 instructions run another number of times, 4 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE10deallocateEPvNS_5Chunk6OriginEmm: 16 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex4lockEv: 11 instructions run another number of times, 4 at other addresses
+? _ZN5scudo11HybridMutex7tryLockEv: 12 instructions run another number of times, 2 at other addresses
+? memset: 14 instructions run another number of times, 0 at other addresses
+? __memset_aarch64_mops: 6 instructions run another number of times, 0 at other addresses
+key_share_to_bytes: 34 calls of 20 kinds, 0 of them not as the first of their kind, 0 as neither of its first two
+806 cases, 0 damaged arguments, 0 traps, 0 wrong
+secure_session_open: 266 calls of 150 kinds, 71 of them not as the first of their kind, 0 as neither of its first two
+secure_session_seal: 73 calls of 40 kinds, 32 of them not as the first of their kind, 0 as neither of its first two
+session_responder_new_end: 123 calls of 36 kinds, 59 of them not as the first of their kind, 22 as neither of its first two
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE28populateFreeListAndPopBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 154 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE14pushBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjjb: 123 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE13popBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 103 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE9popBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPjt: 69 instructions run another number of times, 0 at other addresses
+? _ZN5scudo28SizeClassAllocatorLocalCacheINS_20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEEEE6refillEPNS6_8PerClassEmt: 21 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex6unlockEv: 14 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex7tryLockEv: 12 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex4lockEv: 11 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE8allocateEmNS_5Chunk6OriginEmb: 9 instructions run another number of times, 1 at other addresses
+session_responder_new_sign: 123 calls of 22 kinds, 54 of them not as the first of their kind, 44 as neither of its first two
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE28populateFreeListAndPopBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 154 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE8allocateEmNS_5Chunk6OriginEmb: 152 instructions run another number of times, 1 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE14pushBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjjb: 123 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE13popBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 103 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE9popBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPjt: 69 instructions run another number of times, 0 at other addresses
+? _ZN5scudo28SizeClassAllocatorLocalCacheINS_20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEEEE6refillEPNS6_8PerClassEmt: 21 instructions run another number of times, 0 at other addresses
+? malloc: 20 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE10deallocateEPvNS_5Chunk6OriginEmm: 16 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex6unlockEv: 14 instructions run another number of times, 0 at other addresses
+? memset: 14 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex7tryLockEv: 12 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex4lockEv: 11 instructions run another number of times, 0 at other addresses
+? __memset_aarch64_mops: 6 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE27quarantineOrDeallocateChunkERKNS_7OptionsEPvPNS_5Chunk14UnpackedHeaderEm: 0 instructions run another number of times, 1 at other addresses
+session_responder_new_begin: 86 calls of 11 kinds, 73 of them not as the first of their kind, 61 as neither of its first two
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE28populateFreeListAndPopBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 224 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE8allocateEmNS_5Chunk6OriginEmb: 152 instructions run another number of times, 1 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE14pushBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjjb: 150 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE13popBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 103 instructions run another number of times, 1 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE9popBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPjt: 69 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11MemMapLinux9remapImplEmmPKcm: 47 instructions run another number of times, 0 at other addresses
+? _ZN5scudo28SizeClassAllocatorLocalCacheINS_20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEEEE6refillEPNS6_8PerClassEmt: 21 instructions run another number of times, 0 at other addresses
+? malloc: 20 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE10deallocateEPvNS_5Chunk6OriginEmm: 16 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex6unlockEv: 14 instructions run another number of times, 0 at other addresses
+? memset: 14 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex7tryLockEv: 12 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex4lockEv: 11 instructions run another number of times, 0 at other addresses
+? __memset_aarch64_mops: 6 instructions run another number of times, 0 at other addresses
+session_responder_response: 35 calls of 21 kinds, 0 of them not as the first of their kind, 0 as neither of its first two
+session_responder_complete: 35 calls of 24 kinds, 11 of them not as the first of their kind, 6 as neither of its first two
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE28populateFreeListAndPopBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 190 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE14pushBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjjb: 123 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE9popBlocksEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPjt: 69 instructions run another number of times, 0 at other addresses
+? _ZN5scudo20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEE13popBlocksImplEPNS_28SizeClassAllocatorLocalCacheIS4_EEmPNS4_10RegionInfoEPjt: 43 instructions run another number of times, 0 at other addresses
+? vulti_mac_key_shares.p256.mul: 34 instructions run another number of times, 0 at other addresses
+? _ZN5scudo28SizeClassAllocatorLocalCacheINS_20SizeClassAllocator64INS_13PrimaryConfigINS_19AndroidNormalConfigEEEEEE6refillEPNS6_8PerClassEmt: 21 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex6unlockEv: 14 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex7tryLockEv: 12 instructions run another number of times, 0 at other addresses
+? _ZN5scudo11HybridMutex4lockEv: 11 instructions run another number of times, 0 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE8allocateEmNS_5Chunk6OriginEmb: 9 instructions run another number of times, 1 at other addresses
+? _ZN5scudo9AllocatorINS_19AndroidNormalConfigEXadL_Z21scudo_malloc_postinitEEE27quarantineOrDeallocateChunkERKNS_7OptionsEPvPNS_5Chunk14UnpackedHeaderEm: 0 instructions run another number of times, 1 at other addresses
+UNEXPLAINED

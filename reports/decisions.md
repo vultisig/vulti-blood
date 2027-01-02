@@ -1260,3 +1260,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **118 (mine, 2 January 2027): a small 27.7 (5407) for the iPhone alone:** 27.6 and one mend of how its window comes up after an update. What was planned for 27.7 is 27.8 (5408). By 103 each build has its own number.
 
 **119 (mine, 2 January 2027): the sharing that was held back goes into 27.9.** Its bar was 60 clean long member walks; 63 are done. It is joined onto 27.8 and its sets run again before it lands.
+
+**120 (the owner, 2 January 2027):** "Add Device -> Page with two options (icons) / Device | Watch / (Explain the difference)". In place of 115's button of its own. From 27.9; 27.8 keeps "Add watch" as it is.

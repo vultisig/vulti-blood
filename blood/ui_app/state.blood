@@ -1350,7 +1350,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
-        .AddDevice => if s.can_add_device() { s.path = []; if app.system.can_add_watch(s) { s.screen = .System { screen: .WatchChoice } } else { s.todo.push(.AddDevice) } },
+        .AddDevice => if s.can_add_device() { s.path = []; s.todo.push(.AddDevice) },
         .SavedElsewhere => if s.step == .Setup { s.todo.push(.SavedElsewhere) },
         .Back => { s.devices = 0; s.typed[AGAIN].wipe() }
 

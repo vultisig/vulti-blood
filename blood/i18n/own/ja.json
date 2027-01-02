@@ -223,5 +223,10 @@
   "On the watch, press Stop.": "ウォッチで「やめる」を押してください。",
   "Or scan your code": "またはコードをスキャンしてください",
   "Allow camera": "カメラを許可",
-  "To scan it here, let Vulti use the camera.": "ここでスキャンするには、Vultiにカメラの使用を許可してください。"
+  "To scan it here, let Vulti use the camera.": "ここでスキャンするには、Vultiにカメラの使用を許可してください。",
+  "Add watch": "ウォッチを追加",
+  "Pair one in the Watch app first": "先にWatchアプリでペアリングしてください",
+  "Pair one in your watch's app first": "先にウォッチのアプリでペアリングしてください",
+  "On your watch, allow notifications to be asked there": "ウォッチで通知を許可すると、ウォッチで確認を受け取れます",
+  "Install it there first if you haven't": "まだの場合は、先にウォッチにインストールしてください"
 }
