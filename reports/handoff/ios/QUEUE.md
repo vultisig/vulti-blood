@@ -707,7 +707,9 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     (d) *The number to go back with:* 26.9 under the same team with a number above 5406, built, signed and kept before any install. **It needs a watch app for both processors too:** build 11's has arm64 alone. So: from the tag, with the core of (a). Is its source build 11's? No commit has the number 10 or 11: say what it was built from.
     (e) *Before an install, a step of its own, on the owner's yes:* `xcrun devicectl device copy from` for the app's own folder (`--domain-type appDataContainer`) and its group's (`appGroupDataContainer`), reading alone, twice, the two compared file by file; kept private on the Mac, never in a repository, no names of files or contents written here, only the counts and whether the two are equal. The app is closed, and nothing is saved between the two. **Keychain items are not in such a copy.** What ours does with them: `reports/watch/upgrade.md`, "The keychain, and a copy of the folders". Putting folders back has never been tried: 98 (d).
     (f) *The simulators' pair:* `reports/watch/upgrade.md`, "For the Mac", with the scratch names, as soon as it can. Our app waits three seconds for a watch in a simulator too, and 26.9 fourteen: for the pair take `vulti-wip/watch-sim-wait` when it is announced, or a "the watch does not help" may be of that alone.
-    Installing is not in this entry: it waits for 97's "green", 80 and the owner's yes for that phone.
+    Installing is not in this entry: it waits for 97's "green", (c) and (d) done, the runs in simulators of 98 and (f), and the owner's yes for that phone.
+
+100. **Sizes of 27.6, by looking alone, when 99 is built.** In bytes: the iPhone app whole, its main program, AutoFill, share, the watch app inside; beside it the same of the kept 26.9 (9 and 11). Zipped once each as an .ipa is, for the download.
 
 ## Done
 
