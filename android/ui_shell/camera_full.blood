@@ -4,7 +4,7 @@
 namespace app
 
 /// The most controls and notes that lie over the picture at a time.
-pub const OVER: u64 = 6
+pub const CAMERA_OVER: u64 = 6
 
 /// What the page says and does, by what the camera is for.
 struct Scanner { title: str, note: str, bad: bool, leave: str, cancel: Msg, choose: Option<Msg>, paste: bool, shutter: bool }
@@ -109,6 +109,6 @@ fn camera_over(w: ui.Scene<Msg>) -> [app.phone.Free; 6] {
     let (top, low) = (page.child("top"), page.child("low"))
     let at = [top.child("exit"), top.child("words").child("title"), low.child("note"), low.child("shutter"), low.child("row").child("photo"), low.child("row").child("paste")]
     let out = [app.phone.Free {}; 6]
-    for i in 0..OVER { if w.rect_of(at[i]) is .Some(r) { out[i] = app.phone.Free { rect: r, radius: std.num.min(r.h / 2.0, if i == 3 { 36.0 } else { 24.0 }) } } }
+    for i in 0..CAMERA_OVER { if w.rect_of(at[i]) is .Some(r) { out[i] = app.phone.Free { rect: r, radius: std.num.min(r.h / 2.0, if i == 3 { 36.0 } else { 24.0 }) } } }
     out
 }
