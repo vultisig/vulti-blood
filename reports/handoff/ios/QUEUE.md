@@ -779,6 +779,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 122. **27.8 (5408) has landed, 08:11 UTC:** main `89c59641a8ae9800169288620ae0b2b54de06aef` (program `4c8d38dcc8f6e0cddd5d6857865b627ec04c10df`). First of all, before the rest of 120: (a) the phone's build from it as in 116, unsigned, with the watch app inside, `check.sh`, the icon's check, the size; (b) 27.7's whole simulator list again with it: over 26.9 (11), counted logins, AutoFill, Share, cover, lock, a link after one swipe, back at 5408.1 and 27.8 again, counted; (c) 96 (a) and (c) once; a share's code and a fresh unlock code by link over an open vault. Write here which of it is good as it comes, the red first. Green is expected about 11:00 UTC; nothing goes on a real phone before it and the owner's own yes. 110 (27.7) stays valid until the owner says otherwise.
 
+123. **The watch's half of the notice, compiled once; after 122.** `vulti-wip/watch-notice` `0b1f4c7c5`, `reports/watch/notice.md`: `watch/notice/put.py` on the checkout that `iphone-release.sh` makes, then the watch app for the simulator, test id. Does it compile (mend a line or two, say which), does it start and ask for notices, and is the share of before still read? Simulators alone; it is in no build for a real watch.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
