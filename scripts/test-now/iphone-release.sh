@@ -5,8 +5,9 @@
 #   in the released app's place    **the owner's alone, on their word to this commit and to this team by name**: REPLACES_RELEASED=yes, VULTI_TEAM, VULTI_APP_NAME,
 #                   VULTI_BUNDLE_ID, VULTI_HOST_NAME, VULTI_CHROME_ID and VULTI_EDGE_ID are set by whoever starts this. None has a default, and it stops at the first that is not there
 #   PROGRAM         the commit whose app this is. Needed: what differs from it may be build scripts, checks and reports alone
-#   OLD             26.9 as it was built and signed (an .app), only read: the same ids, team and groups, and a lower number. Without it that is not compared
-#   WATCH_KIT       a VultiFFI.xcframework that was made from v26.9 by its scripts/build-ios.sh; else it is made once and kept in $W
+#   OLD             26.9 as it was built and signed (an .app), only read: the same ids, team, groups and rights, and a lower number. Needed in the released app's place;
+#                   a rehearsal without it is told so
+#   WATCH_KIT, WATCH_KIT_SHA256    a VultiFFI.xcframework that was made from v26.9 by its scripts/build-ios.sh, and its sum as this prints it; else it is made once and kept in $W
 #   W, BLOOD_SRC, VULTI    as in tools.sh
 # Profiles: those on this Mac. It never lets Xcode make one: where one of the four is missing it stops, before the long part.
 # What it needs besides: Xcode with the iOS and watchOS SDKs, XcodeGen, rustup with the component rust-src (the older watches' core is built with its std).
@@ -14,10 +15,12 @@ set -eu
 die() { echo "iphone-release: $*" >&2; exit 1; }
 unset VB_OVER_INSTALLED VB_RELEASE VB_APP_PATCHES VB_REHEARSAL VB_GATE VB_REV VB_DRY_RUN VB_TRIAL UPGRADE_TEST VULTI_REVIEWED UI_REV UI_TREE VB_APP_ID VB_TEAM VB_WATCH_ARCHS VB_WATCH_FLOOR VB_LOOKS VB_DEBUG SIGN PROFILES
 case ${REPLACES_RELEASED:-} in
-    yes) for v in VULTI_TEAM VULTI_APP_NAME VULTI_BUNDLE_ID VULTI_HOST_NAME VULTI_CHROME_ID VULTI_EDGE_ID; do eval "[ -n \"\${$v:-}\" ]" || die "REPLACES_RELEASED=yes, and $v is not set: the owner says each by name"; done; export REPLACES_RELEASED; kind=release trial= ;;
+    yes) for v in VULTI_TEAM VULTI_APP_NAME VULTI_BUNDLE_ID VULTI_HOST_NAME VULTI_CHROME_ID VULTI_EDGE_ID; do eval "[ -n \"\${$v:-}\" ]" || die "REPLACES_RELEASED=yes, and $v is not set: the owner says each by name"; done; export REPLACES_RELEASED; kind=release trial=; [ -n "${OLD:-}" ] || die "OLD is not set: in the released app's place it is held against the 26.9 that was signed before" ;;
     '') unset REPLACES_RELEASED VULTI_TEAM VULTI_APP_NAME VULTI_BUNDLE_ID VULTI_HOST_NAME VULTI_CHROME_ID VULTI_EDGE_ID; kind=test trial=upgrade ;;
     *) die "REPLACES_RELEASED is $REPLACES_RELEASED: yes, or not set" ;;
 esac
+[ -z "${OLD:-}" ] || [ -d "$OLD" ] || die "OLD: no app at $OLD"
+[ -z "${WATCH_KIT:-}" ] || [ -n "${WATCH_KIT_SHA256:-}" ] || die "WATCH_KIT is a core from outside: WATCH_KIT_SHA256 has to say which"
 TAG=fd40ba83ed9e228facafff53b1f6b2c90b1c0f21     # v26.9 of the released app
 TOOLS_ONLY=yes; . "$(dirname "$0")/tools.sh"; die() { echo "iphone-release: $*" >&2; exit 1; }
 export VB_KIND=$kind VB_FOR=ios; [ -z "$trial" ] || export VB_TRIAL=$trial
@@ -25,7 +28,7 @@ for t in xcodegen codesign lipo security; do command -v $t > /dev/null || die "$
 # The program is the one that was tried: nothing that goes into it is another.
 : "${PROGRAM:?iphone-release: PROGRAM=the commit whose app this is}"
 git -C "$root" cat-file -e "$PROGRAM^{commit}" 2> /dev/null || die "PROGRAM=$PROGRAM is no commit here"
-other=$(git -C "$root" diff --name-only "$PROGRAM" HEAD | grep -vE '^(reports|checks|watch|scripts)/|^release/(check|watchos)\.py$|^release/forbidden\.tsv$|^ios/lab/(project\.sh|check\.sh|watch[a-z-]*\.(py|yml))$|^ios/ui_shell/watch/embed\.py$' || :)
+other=$(git -C "$root" diff --name-only "$PROGRAM" HEAD | grep -vE '^(reports|checks|watch|scripts)/|^release/(check|watchos)\.py$|^release/forbidden\.tsv$|^ios/lab/(project\.sh|check\.sh|watch[a-z-]*\.(py|yml))$|^ios/(ext|ui_shell)/build\.sh$|^ios/ui_shell/watch/embed\.py$' || :)
 [ -z "$other" ] || die "this is not the app of $PROGRAM; changed since: $(echo "$other" | head -5 | tr '\n' ' ')"
 say() { python3 -B "$root/release/names.py" --say "$1"; }
 NAME=$(say NAME); ID=$(say PHONE_ID); team=$(say TEAM); . "$root/release/version"
@@ -35,6 +38,7 @@ python3 -B "$root/ios/lab/watch-signed.py" profiles > "$at/profiles.txt" || { ca
 cat "$at/profiles.txt"
 git -C "$VULTI" cat-file -e "$TAG^{commit}" 2> /dev/null || git -C "$VULTI" fetch -q origin tag v26.9
 clone=$VULTI
+kit_sum() { (cd "$1" && find . -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) | shasum -a 256 | cut -c1-64; }
 # ---- the core of 26.9's watch app, from its tag: for both kinds of watch, or not at all. The same for every set of names.
 kit=${WATCH_KIT:-$W/watch-core-26.9/bindings/ios/VultiFFI.xcframework}
 if [ -z "${WATCH_KIT:-}" ] && [ ! -d "$kit" ]; then
@@ -44,8 +48,11 @@ if [ -z "${WATCH_KIT:-}" ] && [ ! -d "$kit" ]; then
     rm -rf "${W:?}/watch-core-26.9"; git clone -q --no-checkout "$clone" "$W/watch-core-26.9"; git -C "$W/watch-core-26.9" checkout -q --detach $TAG
     echo "iphone-release: 26.9's core, once: some minutes, $W/watch-core.txt"
     (cd "$W/watch-core-26.9" && sh scripts/build-ios.sh) > "$W/watch-core.txt" 2>&1 || { tail -20 "$W/watch-core.txt" >&2; rm -rf "$kit"; die "26.9's core was not built"; }
-    rustc --version > "$W/watch-core.rustc"
+    rustc --version > "$W/watch-core.rustc"; kit_sum "$kit" > "$W/watch-core.sha256"
 fi
+# The core holds the watch's share: it is the one that was made here, or the one that was named, byte for byte.
+want=${WATCH_KIT_SHA256:-$([ -n "${WATCH_KIT:-}" ] || cat "$W/watch-core.sha256" 2> /dev/null || :)}; is=$(kit_sum "$kit")
+[ -n "$want" ] && [ "$is" = "$want" ] || die "the watch's core $kit is $is, not ${want:-known: take $W/watch-core-26.9 away and it is made again}"
 # ---- 26.9's watch app, with this build's names, version and number, and nothing else changed
 git clone -q --no-checkout "$clone" "$at/watch"; git -C "$at/watch" checkout -q --detach $TAG
 python3 -B "$root/watch/project.py" "$at/watch" --rust
@@ -62,6 +69,8 @@ archs=$(lipo -archs "$app"/Watch/*.app/VultiWatch) || die "no watch app in it"
 for a in arm64 arm64_32; do case " $archs " in *" $a "*) ;; *) die "NOT TO BE INSTALLED: its watch app is for $archs, and not for $a" ;; esac; done
 codesign --verify --deep --strict "$app" || die "the signature does not hold"
 python3 -B "$root/ios/lab/watch-signed.py" app "$app" ${OLD:+--old "$OLD"} || die "NOT TO BE INSTALLED: $app"
+# What 26.9's watch app was written by others is said in the iPhone's app: the released app's own list, as it is at the tag.
+git -C "$clone" show "$TAG:site/licences.txt" | cmp -s - "$app/licences-watch.txt" || die "NOT TO BE INSTALLED: the iPhone app has no list of whose work is in the watch app"
 # The watch app's own: id, companion, name, version, both processors, 26.9's core alone, the one key service. On a copy without its signature: a development one names a team and a debugger.
 mkdir "$at/look"; cp -R "$app"/Watch/*.app "$at/look/"; for w in "$at"/look/*.app; do codesign --remove-signature "$w"; rm -rf "$w/embedded.mobileprovision" "$w/_CodeSignature"; done
 python3 -B "$root/release/check.py" watch-released "$at/look" || die "NOT TO BE INSTALLED: its watch app is not as it should be"
@@ -74,6 +83,6 @@ version  $VERSION ($BUILD)
 app      $app
 program  $(shasum -a 256 "$app/VultiBlood" | cut -c1-64)
 watch    $(shasum -a 256 "$app"/Watch/*.app/VultiWatch | cut -c1-64) ($(lipo -archs "$app"/Watch/*.app/VultiWatch))
-core     $([ -f "$W/watch-core.rustc" ] && cat "$W/watch-core.rustc" || echo "given: $kit")
+core     $is ($([ -n "${WATCH_KIT:-}" ] && echo "given" || cat "$W/watch-core.rustc"))
 NOTHING IS INSTALLED, and this prints no line that does it.
 Y

@@ -8,7 +8,7 @@ d=$(mktemp -d "${TMPDIR:-/tmp}/ios-project.XXXXXXXX"); trap 'rm -rf "$d"' EXIT
 # A checkout as the watch's scripts leave it: `watch FOLDER blood|released [ID NAME]`. The libraries are stand-ins, told apart by the processors they say they have.
 kit() { at=$1; shift; mkdir -p "$at"; python3 -c 'import plistlib, sys; plistlib.dump({"AvailableLibraries": [{"SupportedPlatform": "watchos", "SupportedArchitectures": sys.argv[2:]}, {"SupportedPlatform": "watchos", "SupportedPlatformVariant": "simulator", "SupportedArchitectures": ["arm64", "arm64_32"]}]}, open(sys.argv[1], "wb"))' "$at/Info.plist" "$@"; }
 watch() {
-    w=$d/$1 core=$2; shift 2; mkdir "$w"; for f in apple i18n bindings; do cp -R "$vulti/$f" "$w/"; done
+    w=$d/$1 core=$2; shift 2; mkdir "$w"; for f in apple i18n bindings; do cp -R "$vulti/$f" "$w/"; done; mkdir "$w/site"; cp "$vulti/site/licences.txt" "$w/site/"
     if [ "$core" = released ]; then python3 "$root/watch/project.py" "$w" --rust "$@" >/dev/null; kit "$w/bindings/ios/VultiFFI.xcframework" arm64 arm64_32; return; fi
     python3 "$root/watch/project.py" "$w" --floor 10.4 "$@" >/dev/null
     b=$w/bindings/blood; mkdir -p "$b"; cp "$root/mac/swift/DropIn/vulti_ffi.swift" "$b/"
@@ -71,6 +71,7 @@ for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "o
     ok(f"{which}: one core, and the right one", any("VultiFFI" in y for y in f) == released and any("VultiBloodWatch" in y for y in f) != released)
     tree = {"with": "v", "other": "o", "upgrade": "u", "carried": "r", "theirs": "t"}[which]
     ok(f"{which}: its keys", (d / tree / "apple/Watch/WatchModel.swift").read_text().count(f'PasscodeKeychain(service: "{id_}.watch")') == 1)
+    ok(f"{which}: whose work is in the released watch app, and only then", (d / which / "xcode/notices/licences-watch.txt").is_file() == released and any("licences-watch.txt" in y for y in p.files(app)) == released)
     i = plistlib.load(open(d / which / "xcode/VultiWatch.plist", "rb")); ok(f"{which}: its companion", i["WKCompanionAppBundleIdentifier"] == id_)
 print("check: faults", bad); sys.exit(bad > 0)
 P

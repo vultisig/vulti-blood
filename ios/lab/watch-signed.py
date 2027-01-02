@@ -4,7 +4,8 @@ watch-signed.py app APP [--old APP]      is the signed iPhone app, with its two 
 
 The names are release/names.py's for this build (VB_TRIAL=upgrade, or REPLACES_RELEASED=yes, the owner's alone). A keychain item is found only by an app with the same
 team, id and groups as the one that stored it; the watch's share lies in the watch app's own group, which is its team and id. --old: the released app as it was built and
-signed: the same there, and a lower number. No person's name, no certificate and no device's number is written."""
+signed: the same there, and a lower number; of every other right that one has and the other has not it says so. A program with get-task-allow lets a debugger read its memory: it is
+said of each of the four, and refused where the released one was without. No person's name, no certificate and no device's number is written."""
 import datetime, plistlib, subprocess, sys
 from pathlib import Path
 sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
@@ -71,12 +72,19 @@ def look(app, old=None):
         if (groups or []) != may.get(GROUPS, []): say(f"has the app groups {may.get(GROUPS, [])}, not {groups or []}")
         if fills and may.get(FILL) is not True: say("may not fill in")
         if number is None: number = i.get("CFBundleVersion")
+        debug = may.get("get-task-allow") is True
+        print(f"signed: {what}: " + ("A DEBUGGER MAY ATTACH (get-task-allow, as every development signature)" if debug else "no debugger may attach"))
         if i.get("CFBundleVersion") != number: say(f"has the number {i.get('CFBundleVersion')}, and the app {number}")
         if not old: continue
         ids = {info(x).get("CFBundleIdentifier"): x for x in [old, *(old / "PlugIns").glob("*.appex"), *(old / "Watch").glob("*.app")]}
         was = ids.get(ID + tail)
         if not was: say(f"the released one has no {ID}{tail} (it has {sorted(k for k in ids if k)})"); continue
         wteam, wmay = signed(was)
+        if debug and wmay.get("get-task-allow") is not True: say("a debugger may attach to it, and not to the released one")
+        elif debug: print(f"signed: {what}: and so it is with the released one")
+        for k in sorted(set(wmay) | set(may)):
+            if k not in (KEYS, GROUPS, "application-identifier", "com.apple.developer.team-identifier", "get-task-allow") and wmay.get(k) != may.get(k):
+                print(f"signed: {what}: {k} is {may.get(k, 'not there')}, and in the released one {wmay.get(k, 'not there')}")
         for k, a, b in (("team", wteam, team), ("id", wmay.get("application-identifier"), may.get("application-identifier")), ("keychain groups", wmay.get(KEYS, [])[:1] or [wmay.get("application-identifier")], mine[:1] or [may.get("application-identifier")]),
                         ("app groups", wmay.get(GROUPS, []), may.get(GROUPS, []))):
             if a != b: say(f"its {k}: {b}, and of the released one {a}")
