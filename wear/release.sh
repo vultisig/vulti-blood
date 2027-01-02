@@ -12,7 +12,7 @@
 #   --code     1 to 999999999, not used before for this id
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
 # Ends with 3 when all is built and looked at but must not be given to people, and says why (NOT FOR PEOPLE); with 1 or 2 when nothing is.
-# Every build says on its own pages that it is a TEST BUILD, for test vaults only. release/wear.sh alone says otherwise, by WEAR_SAYS: test, experiment, nothing.
+# Every build says on its own pages that it is a TEST BUILD, for test vaults only. release/wear.sh alone says otherwise, by WEAR_SAYS: test, experiment, unread, nothing.
 # WEAR_FOR_EMULATOR=yes takes x86_64 too, which nothing has to translate there, and makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu

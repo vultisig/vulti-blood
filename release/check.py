@@ -44,6 +44,8 @@ def version():
 CARRIED = {"mac": ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
 
 
+# What every build says of itself until the owner has said VULTI_REVIEWED=yes (checks/notices/parts.py, UNREAD; release/lib.sh, vb_reviewed).
+UNREAD = b"No outside cryptographer has reviewed this app."
 KEEPS = ("gate", "wear", "web")      # may have the crash text: the gate looks at the compiler's own text; the Wear app and the web app for 27.8 alone (release/wear.sh, wasm.sh say why)
 
 
@@ -54,7 +56,7 @@ class Look:
             for key in CARRIED[platform]:
                 r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
                 if not r.returncode: self.wanted.append(r.stdout.strip())
-        self.noticed, self.tops, self.says = set(), [], []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
+        self.noticed, self.unread, self.tops, self.says = set(), set(), [], []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
 
     def data(self, name, b, depth=0):
         """Returns the needles in `b`. One that a package holds only because a file inside it does is told once, for that file."""
@@ -64,7 +66,9 @@ class Look:
         last = re.split(r"[/!]", name)[-1]
         # What a trap would say: file and line of every place that can trap. The apps say it nowhere, and it is a tenth of a program (decision 116): `--strip-blame`.
         if self.platform not in KEEPS and b"\0" in b[:4096] and (n := len(re.findall(rb"[a-z0-9_]\.blood:[0-9]", b))): self.faults.append(f"{name}: has the crash text, {n} places (VB_PACKAGED, release/lib.sh)")
-        if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
+        if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000:
+            self.noticed.add(name.split("!")[0])
+            if UNREAD in b: self.unread.add(name.split("!")[0])
         if name.endswith("/share/vulti-blood/version"): self.says.append((name, b.decode("utf-8", "replace").strip()))
         # How the two helpers are signed and known to the app's sockets in every build (release/mac.py): no name that a person meets. A program keeps its texts with nothing between them.
         if b"org.vulti.blood." in b and os.environ.get("REPLACES_RELEASED") == "yes": b = re.sub(rb"org\.vulti\.blood\.(?:mcp|native-host)", lambda m: bytes(len(m[0])), b)
@@ -355,6 +359,12 @@ def main(a):
         for p in a[1:]:
             if Path(p).is_file() and Path(p).suffix in (".deb", ".rpm", ".exe", ".msi", ".apk", ".aab", ".zip", ".xpi", ".dmg") and str(p) not in look.noticed and Path(p).name not in ("vulti.exe", "vulti-mcp.exe", "vulti-native-host.exe"):
                 look.faults.append(f"{p}: has no THIRD-PARTY-NOTICES.md in it")
+    # In the released app's place nothing says any more that an app is for test vaults (forbidden.tsv, `place`): so what is true of it has to be there instead. 26.9's own watch app
+    # is as it was, and an extension or a helper alone is no app.
+    if not must and os.environ.get("REPLACES_RELEASED") == "yes" and os.environ.get("VULTI_REVIEWED") != "yes" and a[0] not in ("gate", "watch-released", "ext"):
+        for p in a[1:]:
+            if Path(p).name == "BUILT-WITH" or not (Path(p).is_dir() or str(p) in look.noticed): continue
+            if str(p) not in look.unread and not any(u.startswith(str(p) + "/") for u in look.unread): look.faults.append(f"{p}: does not say: {UNREAD.decode()}")
     if not look.files: print("check: nothing to look at", file=sys.stderr); return 2
     for needle, (what, files) in sorted(look.found.items()):
         print(f"check: '{needle}' ({what}) in {len(files)} file(s): " + "; ".join(files[:3]) + (" ..." if len(files) > 3 else ""))
