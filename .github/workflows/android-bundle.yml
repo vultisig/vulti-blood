@@ -1,0 +1,53 @@
+# The Android app as release makes it, with its x86-64 half (VB_ANDROID_X64=yes), on an emulator with GitHub's own processors: installed from the finished bundle,
+# a new test vault, a login, lock, unlock, Get. This branch only, and once. Decision 68's limits: this repository's files and Google's public ones by their SHA-256; no secrets;
+# a made-up vault, and a throwaway key made in the run; nothing published, read-only, actions pinned by commit. The packages go by Actions' cache and are NEVER uploaded.
+name: android bundle
+on:
+  push:
+    branches: [vulti-wip/android-x64-bundle]
+permissions:
+  contents: read
+concurrency:
+  group: android-bundle
+  cancel-in-progress: true
+env:
+  VT: /opt/vt-gate
+  OURS: c2bf1e54a571fec7ca66a7a14f74a1692155b15d
+  AAB: 55d124595cb91895643f30c26072069db10a807505114138dfbfa73e0cb6391c
+  LIB: d1c5a6b3ba616a5ffbac210b7dd44a869b1bf2fa555a448b23c63e8ce5d5c603
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - id: made
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/made, key: "bundle-x64-${{ env.OURS }}-${{ hashFiles('checks/android/bundle/build.sh') }}" }
+      - if: steps.made.outputs.cache-hit != 'true'
+        run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - if: steps.made.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - if: steps.made.outputs.cache-hit != 'true'
+        name: release/build.sh android, with the x86-64 half
+        run: checks/android/bundle/build.sh "$OURS" /tmp/made "$AAB" "$LIB"
+      - if: steps.made.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/made, key: "${{ steps.made.outputs.cache-primary-key }}" }
+      - name: The emulator, Android 14
+        run: cat /tmp/made/said; sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a 34d && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a 34d
+      - name: First start, a vault, a login, lock, unlock, Get
+        run: ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/bundle/first.sh /tmp/made/universal.apk /tmp/seen
+      - if: failure()
+        run: tail -25 /tmp/a/*.log; free -m | head -2; sudo dmesg | tail -5
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with: { name: seen-bundle-34d, path: /tmp/seen, retention-days: 3 }
