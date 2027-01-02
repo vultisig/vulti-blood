@@ -214,7 +214,7 @@ member: a held session goes on in another vault~app/core/auto.blood~s/(r.role ==
 member: one that says who it is is looked up in another vault~app/core/auto.blood~s/ || r.step == .MemberHello) }/) }/~a member's session with a locked device ends without a word
 saves: a refused restore is told as done~app/screens/backup.blood~s/^    if !good { s.sharing.busy = false; return }$//~a restored backup that the disk refuses
 panel: a closed panel is a fault~app/core/filer.blood~s/^        .Cancelled => .None$/        .Cancelled => fail large.clone()/~Choose image
-panel: a CSV that is still there is said to be gone~app/groups/sharing.blood~s/^            let gone = a is .Yes$/            let gone = true/~the CSV: asked first
+panel: a CSV that is still there is said to be gone~app/groups/sharing.blood~s/^            let gone = a is .Yes || before$/            let gone = true/~the CSV: asked first
 panel: a backup that was not saved counts~app/groups/sharing.blood~s/^            .Cancelled => { s.sharing.said = more.clone(); s.lay_out() }$/            .Cancelled => { s.backed_up(mark)?; s.lay_out() }/~the list asks for a backup
 panel: an automatic backup that failed is not said~app/groups/sharing.blood~s/s.sharing.auto_failed = !good || /s.sharing.auto_failed = false \&\& /~the page: a backup, a restore
 roster: changed without the lock~app/core/beside.blood~s/^    app.device.Disk.alone(ROSTER) { if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } } }$/    if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } }/~the app's other writers

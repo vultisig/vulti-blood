@@ -79,15 +79,12 @@ class Phone {
     static String called(Object u) { return "sample.txt"; }
     static final byte SAVE = 2;
     static int writes;
-    static void write(Object u, byte[] b) throws IOException { assert b[0] == 7; writes++; }
+    static void fill(Object u, byte[] b) throws IOException { assert b[0] == 7; writes++; }
     // Whether a key's copy counts is key-copies.sh's.
     static boolean taken(Uri u, byte[] b) { return false; }
     static boolean same(Uri u, byte[] b) { return false; }
-    // What can be deleted is key-copies.sh's.
+    // What can be deleted, and when, is key-copies.sh's.
     static String listed(Uri u) { return "1/sample.csv"; }
-    static class DocumentsContract { static boolean deleteDocument(Object r, Uri u) { return true; } }
-    static class App { Object getContentResolver() { return null; } }
-    static final App app = new App();
     static byte[] keyKept(Uri u, byte[] b) { return said(SAVED, "", new byte[0]); }
     static void tell(int code) {}
 JAVA

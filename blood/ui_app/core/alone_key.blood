@@ -32,10 +32,10 @@ fn Stored.boxed(s: Stored) -> Option<Boxed> {
     .Some(Boxed { four, seen: d.root().get("seen")?.as_u64()?, own: match d.root().get("own") { .Some(n) => n.as_u64() ?? 0, .None => 0 }, again: d.root().get("again").is_some() })
 }
 
-pub fn Stored.keep_box(mut s: Stored, four: [u8], now: u64) { s.put_box(Boxed { four: four.to_vec(), seen: now }) }
+pub fn Stored.keep_box(mut s: Stored, four: [u8], now: u64) { s.put_box(Boxed { four: four.to_vec(), seen: now, again: if s.boxed() is .Some(b) { b.again } else { false } }) }
 fn Stored.put_box(mut s: Stored, b: Boxed) {
     let own = if b.own == 0 { "" } else { ",\"own\":${b.own}" }
-    let again = if b.again || (if s.boxed() is .Some(had) { had.again } else { false }) { ",\"again\":1" } else { "" }
+    let again = if b.again { ",\"again\":1" } else { "" }
     s.put_other(ALONE, .Some("{\"four\":\"${b64(b.four)}\",\"seen\":${b.seen}$own$again}"))
     s.boxes_lost = false
 }
@@ -122,7 +122,7 @@ pub fn Stored.asks_picture(s: Stored, now: u64) -> bool {
 }
 
 /// The picture was read and is this vault's; or the person put the question off. The caller saves the vault.
-pub fn Stored.picture_seen(mut s: Stored, now: u64) { if s.boxed() is .Some(b) { s.put_box(Boxed { four: b.four.clone(), seen: now, own: b.own }) } }
+pub fn Stored.picture_seen(mut s: Stored, now: u64) { if s.boxed() is .Some(b) { s.put_box(Boxed { four: b.four.clone(), seen: now, own: b.own, again: b.again }) } }
 
 fn marked() -> bool needs { app.device.Disk } { if app.device.Disk.read(MAIN) is .Some(m) { app.device.Disk.read(PICTURE_ONLY) == .Some(m) } else { false } }
 
@@ -161,17 +161,22 @@ fn Stored.share_box(mut s: Stored, was: bool) needs { app.device.Disk, key_share
     if d.epoch()? != s.epoch()? { return }
     let its = d.boxed()
     if mine is .Some(m) {
-        let same = if its is .Some(i) { i.own == 0 && std.bytes.eq(i.four, m.four) } else { false }
+        let equal = if its is .Some(i) { i.own == 0 && std.bytes.eq(i.four, m.four) } else { false }
+        // That the key came in the place of another is known to both, or the page of a backup that is owed would tell them apart.
+        let its_again = equal && (if its is .Some(i) { i.again } else { false })
+        let again = m.again || its_again
+        if again != m.again { s.put_box(Boxed { four: m.four.clone(), seen: m.seen, again }) }
+        let same = equal && its_again == again
         // One that the first mark did not reach, on a disk that was full or from a version that gave it none.
         let mark = app.backup.kept(s).mark
         let unmarked = mark.is_some() && app.backup.kept(d).mark.is_none()
-        if same && !unmarked { return }
-        if !same { d.put_box(Boxed { four: m.four.clone(), seen: m.seen }) }
+        if same && !unmarked { if again != m.again { s.save()? }; return }
+        if !same { d.put_box(Boxed { four: m.four.clone(), seen: m.seen, again }) }
         if unmarked { if mark is .Some(k) { d.put_mark(app.backup.Mark { at: k.at, newest: 0, count: 0 }) } }
-        d.save()?
+        if again != m.again { let _ = s.saved_with(.Some(d.sealed()?))? } else { d.save()? }
     } else if its is .Some(i) {
         if i.own != 0 { return }
-        s.put_box(Boxed { four: i.four.clone(), seen: i.seen })
+        s.put_box(Boxed { four: i.four.clone(), seen: i.seen, again: i.again })
         s.save()?
     }
 }

@@ -279,7 +279,16 @@ test "the CSV: asked first, saved, then to the Trash or kept" {
         t.w.send(.Sharing { msg: .TrashCsv })
         t.turn(100)
         t.turn(100)
-        assert t.w.s.error.is_empty() && t.w.s.sharing.said == "The CSV is gone." && get(t.f, "clerk/let go") == .Some(b"2".to_vec())
+        assert t.w.s.error.is_empty() && t.w.s.sharing.said == "The CSV is gone. A cloud folder may still have it under Recently Deleted." && get(t.f, "clerk/let go") == .Some(b"2".to_vec())
+        // Deleted by hand before: that is said, and no error.
+        t.w.s.todo.push(.Sharing { work: .Csv })
+        t.turn(100)
+        let lost = if t.w.s.sharing.csv is .Some(f) { f.1.clone() } else { "" }
+        assert get(t.f, lost).is_some()
+        drop(t.f, lost)
+        t.w.send(.Sharing { msg: .TrashCsv })
+        t.turn(100)
+        assert t.w.s.error.is_empty() && t.w.s.sharing.said == "Already deleted." && t.w.s.sharing.csv is .None
         // No random: nothing goes out, it is said, and the page can be used.
         for csv in [true, false] {
             t.w.s.sharing.csv = .None
@@ -293,7 +302,7 @@ test "the CSV: asked first, saved, then to the Trash or kept" {
         assert t.w.s.sharing.holds
         t.w.s.close()
         t.turn(100)
-        assert !t.w.s.sharing.holds && get(t.f, "clerk/let go") == .Some(b"3".to_vec())
+        assert !t.w.s.sharing.holds && get(t.f, "clerk/let go") == .Some(b"4".to_vec())
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
@@ -315,6 +324,23 @@ test "import: the sheet's counts, no password told, saved once, the file to the 
         assert t.w.press("Move CSV to Trash") == ""
         t.turn(100)
         assert has(seen(mut t.w), "AXStaticText Moved to the Trash") && get(t.f, "files/Passwords.csv").is_none()
+        // On a phone the file is gone, and nothing says any more what it holds.
+        let os = t.w.s.words.os
+        t.w.s.words.os = .Ios
+        let holds = "Passwords.csv holds every password in plain text."
+        for there in [true, false] {
+            t.w.s.sharing.file_gone = false
+            t.w.s.sharing.gone_before = false
+            if there { put(t.f, "files/Passwords.csv", "x") }
+            assert seen(mut t.w).contains(holds)
+            t.w.send(.Sharing { msg: .TrashImport })
+            t.turn(100)
+            let x = seen(mut t.w)
+            assert t.w.s.error.is_empty() && !x.contains(holds) && !x.contains("Delete CSV")
+            if there { assert has(x, "AXStaticText Deleted") && has(x, "AXStaticText A cloud folder may still have it under Recently Deleted.") }
+            else { assert has(x, "AXStaticText Already deleted.") && !x.contains("cloud folder") }
+        }
+        t.w.s.words.os = os
         assert t.w.press("Done") == "" && t.w.s.sheet == .None && t.w.s.sharing.plan.is_none()
         // Left without importing: nothing is saved, and the core holds none of it.
         put(t.f, "files/Passwords.csv", "URL,Username\r\noak.example,x\r\n")

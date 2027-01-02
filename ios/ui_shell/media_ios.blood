@@ -55,7 +55,8 @@ pub fn backup_with(move job: Job) -> Answer needs { ui_shell.kept.Files } {
         }
         .Trash { path: _, place } => {
             defer place.zeroize()
-            if !place.is_empty() && ui_shell.kept.Files.delete(place) { .Yes } else { .Failed }
+            if place.is_empty() { return .Failed }
+            match ui_shell.kept.Files.delete(place) { .Now => .Yes, .Before => .No, .Not => .Failed }
         }
         .Where { bookmark } => {
             defer bookmark.zeroize()

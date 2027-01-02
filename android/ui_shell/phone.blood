@@ -580,7 +580,8 @@ fn begin(what: u8, move a: Vec<u8>, move b: Vec<u8>) -> u64 needs { Java } {
 
 fn started(move job: ui_shell.jobs.Job, at: std.sync.Shared<std.sync.Mutex<app.released.Place>>) -> u64 needs { Java, std.sys.Fs, std.os.Libc } {
     match move job {
-        .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
+        // One byte more: a list of passwords, which may be deleted afterwards (`.Trash`).
+        .Open { ask, most } => begin(1, if ask.kind == .Csv { let a = big(most); a.push(1); a } else { big(most) }, std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
         .ToPhotos { name, bytes } => begin(22, std.bytes.of_str(name), move bytes)
         .Folder { .. } => begin(3, [], [])

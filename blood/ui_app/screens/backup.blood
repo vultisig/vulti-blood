@@ -247,9 +247,12 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
             }
             if p.exchanged { return }
             app.look.section(mut v, "file", "", c) { mut v =>
-                if s.sharing.file_gone { app.look.say(mut v, "gone", s.t("Moved to the Trash"), app.look.BODY, ui.FACE_REGULAR, c.dim) }
+                if s.sharing.file_gone { app.look.say(mut v, "gone", s.t(if s.sharing.gone_before { app.sharing.GONE_BEFORE } else { "Moved to the Trash" }), app.look.BODY, ui.FACE_REGULAR, c.dim) }
                 else { row_button(s, mut v, "trash", "Move CSV to Trash", .Danger, !s.sharing.busy, c, .Sharing { msg: .TrashImport }) }
             }
+            // A phone's file is gone, a computer's lies in the Trash still.
+            if s.sharing.gone_before { return }
+            if s.sharing.file_gone && s.words.os.phone() { footer(mut v, "why", s.t("Empty the Trash too."), c); return }
             footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}".trim(), c)
             return
         }

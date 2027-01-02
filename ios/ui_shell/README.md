@@ -195,7 +195,9 @@ fixtures, unsupported requests fail and persistent preferences use the
 shared file-backed settings. A list of passwords that was exported or
 imported can be deleted: the picker's right to that one file is kept in
 memory as a bookmark (`document_right`, `phone_media.delete`) until no page
-speaks of it, and the file is gone for good, not in Recently Deleted.
+speaks of it. The file is deleted, not put into the Trash by us; whether
+a cloud folder keeps it under Recently Deleted was not tried, and the app
+says that it may.
 
 Run check/sheets.sh with the path of a fresh iOS assembly. On December
 29 the Linux synthetic suite passed 37 tests in debug and release on

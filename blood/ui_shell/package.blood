@@ -50,7 +50,7 @@ Package {
             "CFDictionaryGetValue",
             "CFDictionarySetValue",
             "CFEqual",
-            "CFErrorGetCode",
+            "CFErrorGetCode", "CFErrorGetDomain",
             "CFGetTypeID",
             "CFLocaleCopyCurrent",
             "CFLocaleCopyPreferredLanguages",

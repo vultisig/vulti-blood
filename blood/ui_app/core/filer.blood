@@ -107,7 +107,7 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
                 defer b.zeroize()
                 std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_some() { return "failed" }; f.set("gallery/$name", b); "yes" })
             }
-            .Trash { path, place: _ } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_none() && f.take(path).is_some() { "yes" } else { "no" } })
+            .Trash { path, place: _ } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_some() { "failed" } else if f.take(path).is_some() { "yes" } else { "no" } })
             .Folder { .. } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/folder") is .Some(b) { "folder ${std.text.from_utf8_lossy(b)}" } else { "closed" } })
             .Write { bookmark, name, bytes } => {
                 let b = move bytes

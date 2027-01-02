@@ -644,7 +644,7 @@ final class Phone {
         long n;
         synchronized (Phone.class) { n = ++last; }
         switch (what) {
-            case OPEN: pick(n, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(b.length == 0 ? "*/*" : text(b)), read(a).getLong()); break;
+            case OPEN: pick(n, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(b.length == 0 ? "*/*" : text(b)), read(a).getLong(), a.length > 8); break;
             case SAVE: {
                 String name = text(a), kind = java.net.URLConnection.guessContentTypeFromName(name);
                 send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), b, i -> {
@@ -652,11 +652,7 @@ final class Phone {
                     boolean only = ONLY.matcher(name).matches();
                     // Android's page lets a file that is there be chosen: another key or backup may lie in it.
                     if (only && taken(i.getData(), b)) return said(TAKEN);
-                    try { write(i.getData(), b); } catch (IOException | RuntimeException e) {
-                        // A half-written file is no use, and may hold passwords in the clear: as the released app, take it away again.
-                        try { DocumentsContract.deleteDocument(app.getContentResolver(), i.getData()); } catch (Exception gone) { /* it stays, and the app says that nothing was saved */ }
-                        throw e;
-                    }
+                    fill(i.getData(), b);
                     if (only && name.startsWith("Picture")) return keyKept(i.getData(), b);
                     if (only && same(i.getData(), b)) return said(COPIED, called(i.getData()), new byte[0]);
                     return said(SAVED, name.endsWith(".csv") ? listed(i.getData()) : called(i.getData()), new byte[0]);
@@ -953,11 +949,12 @@ final class Phone {
         catch (RuntimeException e) { p.stop(FAILED); }
     }
 
-    private static void pick(long n, Intent how, long most) {
+    /** `list`: a list of passwords is asked for, which the person may want deleted afterwards. */
+    private static void pick(long n, Intent how, long most, boolean list) {
         send(n, how, i -> {
             if (i == null || i.getData() == null) return said(CANCELLED);
             byte[] b = whole(i.getData(), most);
-            return b == null ? said(TOO_LARGE, called(i.getData()), new byte[0]) : said(FILE, called(i.getData()).toLowerCase(Locale.ROOT).endsWith(".csv") ? listed(i.getData()) : called(i.getData()), b);
+            return b == null ? said(TOO_LARGE, called(i.getData()), new byte[0]) : said(FILE, list ? listed(i.getData()) : called(i.getData()), b);
         });
     }
 
@@ -1046,6 +1043,18 @@ final class Phone {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
     }
 
+    /** The document that the person chose for `b`. Half written it is no use, and may hold passwords in the clear: as the released app, take it away again.
+     * One that would not open was not touched, and may be the only good key or backup, saved over itself: unlike the released app, it stays. */
+    private static void fill(Uri u, byte[] b) throws IOException {
+        OutputStream to = app.getContentResolver().openOutputStream(u, "wt");
+        if (to == null) throw new IOException();
+        try (OutputStream out = to) { out.write(b); }
+        catch (IOException | RuntimeException e) {
+            try { DocumentsContract.deleteDocument(app.getContentResolver(), u); } catch (Exception stays) { /* and the app says that nothing was saved */ }
+            throw e;
+        }
+    }
+
     /** The files of a key and a backup, by the names Blood gives them (`ui_shell.jobs.recovery_file`). */
     private static final java.util.regex.Pattern ONLY = java.util.regex.Pattern.compile("(Picture|Emergency code)( [0-9]{4})?\\.(png|jpg)|.*\\.vultibackup");
     /** Where its copies went in this run of the app, each by `known`. */
@@ -1091,8 +1100,10 @@ final class Phone {
 
     /** The lists of passwords that were saved or read, each by what the app was told: a number and the name. In memory alone, until LET_GO. */
     private static final HashMap<String, Uri> lists = new HashMap<>();
+    /** Never the same number twice: an address is not to take another's place. */
+    private static long listsEver;
     private static String listed(Uri u) {
-        synchronized (lists) { String s = (lists.size() + 1) + "/" + called(u).replace('/', '_'); lists.put(s, u); return s; }
+        synchronized (lists) { String s = ++listsEver + "/" + called(u).replace('/', '_'); lists.put(s, u); return s; }
     }
     /** Gone for good, as in the released app, and looked at afterwards. */
     private static boolean deleted(String which) throws Exception {
