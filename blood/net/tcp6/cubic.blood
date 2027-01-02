@@ -88,7 +88,7 @@ priv fn loss(mut c: Conn, now: u64) {
 
 /// `n` bytes newly acknowledged outside of recovery, `most` of them to count in slow start. `used`: the window was.
 priv fn grow(mut c: Conn, n: u64, most: u64, used: bool, now: u64) {
-    if relayed(c) && c.cwnd >= relay_widest(c) { return }
+    if relayed(c) && c.cwnd >= relay_widest(c) || is_full(c) { return }
     let left = n
     if c.cwnd < c.ssthresh {
         if c.ssthresh == NEVER { rising(mut c, now) }
@@ -128,7 +128,7 @@ priv fn calms(mut c: Conn, now: u64) {
     if !before(c.start.end, c.una) { return }
     c.start.end = c.nxt
     c.calms += 1
-    if c.calms >= c.calm && c.srtt <= c.quick * 9 / 8 { c.calms = 0; widen(mut c, now, true) }
+    if c.calms >= c.calm && c.srtt <= c.quick * 9 / 8 && !is_filling(c) { c.calms = 0; widen(mut c, now, true) }
 }
 
 priv fn curve(c: Conn, t: f64) -> f64 { C * (t * t * t) + std.num.max(c.cubic.top, c.cubic.first) }

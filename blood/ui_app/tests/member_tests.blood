@@ -546,7 +546,7 @@ fn long(mut o: app.setup_screens_tests.One, site: str, user: str, n: u64) needs 
 fn on_the_way(o: app.setup_screens_tests.One, was: [u8], had: [u8], host: str) -> (u64, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } {
     let all: Vec<str> = []
     try {
-        let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?, false)?
+        let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?, false, 1 << 19)?
         for n in 0..parts.len() + 1 { all.push(shows_after(o, was, parts, n, host)?) }
         (parts.len(), all)
     } catch { e => (0, ["${e.why}"]) }

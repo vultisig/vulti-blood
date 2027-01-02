@@ -38,6 +38,8 @@ pub struct Flow {
     bare: str = ""
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
+    /// The bytes that have come, and when the last of them did: a long frame on a slow line is no silence.
+    brought: Mark = Mark {}
     /// How much had come by it when a person last asked something (`App.mark_asked`); none: nothing was asked since it began.
     came_then: Option<u64> = .None
     /// How much had come by the link when this device woke last; none: it has not slept since the link began.
@@ -69,6 +71,11 @@ pub struct Flow {
     old: u64 = 0
     /// The log as the other side knows it.
     told: u64 = 0
+    /// The number of this link among all that there were (`App.links_made`).
+    made: u64 = 0
+    /// The other side's sketch, put off while another link with that device has been answered: one of the two goes (`app.auto.doubled`); and since when.
+    put_off: Option<Vec<u8>> = .None
+    put_off_at: u64 = 0
     /// A part of the other side's log whose records are being opened beside the window, by this job, or, with no job, the message that the next turn begins with; what comes
     /// behind it waits.
     later: Option<app.link.In> = .None
@@ -84,6 +91,8 @@ pub struct Flow {
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
     early: app.aside.Early = app.aside.Early {}
+    /// What this side retired has not been sent: the other one most likely has done the same by itself (`App.both_retired`).
+    retires: bool = false
     sketches: Sketches = Sketches {}
     files: LinkedFiles = LinkedFiles {}
     old_files: OldFiles = OldFiles {}
@@ -111,6 +120,7 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "
 
 /// The run ends here: the other side is told, if it is there.
 pub fn App.hang_up(mut s: App, why: str) needs { app.link.Link } {
+    if s.flow.turn == .Linked { s.flow.ch.ends("here: $why") }
     if s.flow.ch.there() && s.flow.ch.stands() {
         let m = app.link.message(if why == "bye" { "bye" } else { "error" })
         if why != "bye" { m.text("reason", why) }
@@ -474,21 +484,25 @@ pub const FIRST_WORD: u64 = 15
 /// The open link's time: says that this device is still there, and notices when the other is not.
 fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked { return }
+    let brought = s.flow.ch.brought()
+    if s.flow.brought.count != brought { s.flow.brought = Mark { at: s.now, count: brought } }
     if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
-    if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.end(); s.version_up(); return }
+    if s.now >= std.num.max(s.flow.heard.at, s.flow.brought.at) + LOST_AFTER { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
     if s.flow.first is .Some(f) {
         if s.flow.ch.got != f.count { s.flow.first = .None }
-        else if s.now >= f.at + FIRST_WORD { s.hang_up("could not go on"); s.version_up(); return }
+        else if s.now >= std.num.max(f.at, s.flow.brought.at) + FIRST_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
     }
     if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
-        try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.end(); s.version_up() } }
+        try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.ch.ends("the ping did not go"); s.flow.end(); s.version_up() } }
     }
 }
 
 /// Two open devices of one vault found each other (automatic sync): the session goes on as a link, beside those there are.
 fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
+    s.links_made += 1
+    s.flow.made = s.links_made
     s.flow.told = s.log_version()
     s.flow.ch.queues = true
     s.flow.says_where = s.flow.ch.host
@@ -497,13 +511,13 @@ fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs 
     s.version_up()
 }
 
-/// What that device said before its session was a link (automatic sync).
+/// What that device said before its session was a link (automatic sync): of the newest one alone, where there are two.
 fn App.first_word(mut s: App, peer: u8, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
     s.hear_first(peer, m)
     s.each_link() { mut s => s.hear_first(peer, m) }
 }
 fn App.hear_first(mut s: App, peer: u8, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
-    if s.flow.turn == .Linked && s.flow.peer == peer { try { s.linked(m)? } catch { app.call.Fault { .. } => s.hang_up("could not go on") } }
+    if s.flow.turn == .Linked && s.flow.peer == peer && s.flow.made == s.links_made { try { s.linked(m)? } catch { app.call.Fault { .. } => s.hang_up("could not go on") } }
 }
 
 /// A link with that device is open.
@@ -576,11 +590,15 @@ fn App.each_link(mut s: App, f: |mut App| -> ()) {
 /// Takes what has come from the other devices.
 pub fn App.poll(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     let partly = false
+    s.answered = []
+    s.note_answered()
+    s.each_link() { mut s => s.note_answered() }
     if s.poll_flow() { partly = true }
     s.each_link() { mut s => if s.poll_flow() { partly = true } }
     // The vault is made anew from the log, and written, once for a run of parts and not after each: at ten thousand logins that is a second, in which nothing is heard.
     // A long one shows what it has every few seconds.
-    if !s.open.there() { s.came = .None; s.reads_after = false }
+    if !s.open.there() { s.came = .None; s.reads_after = false; s.synced_after = .None }
+    if s.synced_after.is_some() && !s.is_coming() { if std.mem.replace(mut s.synced_after, .None) is .Some(x) { s.todo.push(.Sharing { work: .Synced { id: x.0, name: x.1.clone() } }) } }
     if s.reads_after && !s.is_half() { s.reads_after = false; app.sharing.again(mut s, std.mem.replace(mut s.came, .None)) }
     if s.came.is_some() && !s.is_half() && (!partly || s.now >= s.came_shown + SHOWN_EVERY) { let who = std.mem.replace(mut s.came, .None); s.came_shown = s.now; app.sharing.again(mut s, who) }
     s.pass_scans()
@@ -608,6 +626,7 @@ fn App.poll_flow(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, a
                 let apart = e.tag == STALE || e.why == "Other device: $OUT_OF_STEP"
                 let why = if apart && s.flow.peer != 0 { s.words.with("{0} and this device are out of step: one missed the last key change. Unlock with another of your devices, then bring the one left out back with Add device", [s.device_name(s.flow.stored, s.flow.peer)]) } else { s.said(e) }
                 let linked = s.flow.turn == .Linked
+                if linked { s.flow.ch.ends("a fault: ${e.why}") }
                 s.hang_up(if e.tag == STALE { OUT_OF_STEP } else { "could not go on" })
                 // A link that breaks leaves the vault open.
                 if linked { s.version_up() } else { s.fail(why) }
@@ -648,10 +667,17 @@ pub fn App.opens_first(mut s: App, delta: [u8]) -> u64 fails { app.call.Fault } 
     s.start(.App, .Opens { unlocked: s.open.unlocked, log })
 }
 
+fn App.note_answered(mut s: App) { if s.flow.turn == .Linked && s.flow.sketches.heard { s.answered.push(s.flow.peer) } }
+
 /// One message. False: none has come.
 fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.flow.turn == .Entering { return false }
     if s.flow.turn == .Linked { s.file_turn()?; s.files_as_released()? }
+    if s.flow.put_off.is_some() {
+        if s.answered.contains(s.flow.peer) && s.now < s.flow.put_off_at + 2 { return false }
+        if move std.mem.replace(mut s.flow.put_off, .None) is .Some(b) { s.answer_sketch(b)? }
+        return true
+    }
     if s.flow.later.is_some() && s.runs(s.flow.opens) { return false }
     // Twice; then the window does it, or somebody who saves all the time would keep what came from being taken.
     if s.opens_again(s.flow.opens) && s.flow.reopened < 2 { if s.flow.later is .Some(m) { let d = m.log("delta")?; s.flow.reopened += 1; s.flow.opens = s.opens_first(d)?; if s.flow.opens != 0 { return false } } }
@@ -693,11 +719,13 @@ fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.de
 fn want(m: app.link.In, t: str) fails { app.call.Fault } { if m.t() != t { fail app.call.Fault { tag: app.call.OTHER, why: "Unexpected: ${m.t()}" } } }
 
 /// A log's records the other side lacks, in parts that fit a frame.
-fn parts_for(log: u64, summary: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
-    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(log, summary, 1 << 19, mut out))?)?
+fn parts_for(log: u64, summary: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } { parts_of(log, summary, A_PART)? }
+/// Each at most so long.
+fn parts_of(log: u64, summary: [u8], most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(log, summary, most, mut out))?)?
 }
-fn parts_for_sketch(log: u64, sketch: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
-    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for_sketch(log, sketch, 1 << 19, mut out))?)?
+fn parts_for_sketch(log: u64, sketch: [u8], most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for_sketch(log, sketch, most, mut out))?)?
 }
 fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let i = mac.wire.In.new(b.view_of()[1..])
@@ -710,12 +738,12 @@ fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
 /// The order in which the open vault's log sends them. One delta: all in it, and behind it this device's activity, each alone, where it is long. Several: the records, then
 /// what is retired, then the deleted ones, then the activity, and last what waits for the owner. `first`: the other side takes what is retired first
 /// (`Channel.takes_first`): it goes as the core parts it, and only what waits is behind.
-pub fn in_order(s: App, parts: [Vec<u8>], first: bool) -> Vec<Vec<u8>> fails { app.call.Fault } {
+pub fn in_order(s: App, parts: [Vec<u8>], first: bool, most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let all = parts.to_vec()
     let few = all.len() == 1
     if all.is_empty() || few && all[0].len() <= SMALL { return all }
     // Not read yet: which records are deleted is not known, as on a locked device.
-    if !s.open.shows_all()? { return if first { all } else { retired_last(all)? } }
+    if !s.open.shows_all()? { return if first { all } else { retired_last(all, most)? } }
     let waits = those_waiting(s)?
     if few { return if waits.is_empty() { small_first(s.open.unlocked, all[0])? } else { all } }
     // A first sync has nothing retired: it goes as it is.
@@ -733,7 +761,7 @@ pub fn in_order(s: App, parts: [Vec<u8>], first: bool) -> Vec<Vec<u8>> fails { a
     if first { for m in gone { out.push(m.whole()) } }
     for i in 0..5u64 {
         if i == 1 && !first { for m in gone { out.push(m.whole()) } }
-        packed(mut out, kinds[i])
+        packed(mut out, kinds[i], most)
     }
     out
 }
@@ -764,7 +792,7 @@ fn rank_of(unlocked: u64, raw: str) -> u64 fails { app.call.Fault } {
 pub fn has_retired(m: app.link.In) -> bool { let t = std.text.from_utf8_slice(m.raw("retired") ?? []) ?? ""; !(t.is_empty() || t == "{}" || t == "null") }
 fn is_any_retired(parts: [Vec<u8>]) -> bool fails { app.call.Fault } { for p in parts { if has_retired(app.link.read(p)?) { return true } }; false }
 /// The order of a locked device, which cannot look at the records: what is retired goes behind them all.
-pub fn retired_last(parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
+pub fn retired_last(parts: [Vec<u8>], most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
     if parts.len() < 2 || !is_any_retired(parts)? { return parts.to_vec() }
     let (gone, records): (Vec<Vec<u8>>, Vec<str>) = ([], [])
     for p in parts {
@@ -773,15 +801,15 @@ pub fn retired_last(parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
         if has_retired(m) { m.set("records", std.bytes.of_str("[]")); gone.push(m.whole()) }
     }
     let out: Vec<Vec<u8>> = []
-    packed(mut out, records)
+    packed(mut out, records, most)
     for p in gone { out.push(p.clone()) }
     out
 }
 /// Deltas of these records alone, each as long as a part.
-fn packed(mut out: Vec<Vec<u8>>, records: [str]) {
+fn packed(mut out: Vec<Vec<u8>>, records: [str], most: u64) {
     let (some, size): (Vec<str>, u64) = ([], 0)
     for x in records {
-        if size != 0 && size + x.len() > A_PART { out.push(of_records(some)); some = []; size = 0 }
+        if size != 0 && size + x.len() > most { out.push(of_records(some)); some = []; size = 0 }
         size += x.len() + 1
         some.push(x.clone())
     }
@@ -790,6 +818,10 @@ fn packed(mut out: Vec<Vec<u8>>, records: [str]) {
 fn of_records(some: Vec<str>) -> Vec<u8> { std.bytes.of_str("{\"records\":[${std.text.join(some, ",")}],\"retired\":{}}") }
 
 const A_PART: u64 = 1 << 19
+/// For a device that does not say `p`: as long as the parts that it sends.
+const SHORT_PART: u64 = 1 << 16
+/// How long a part may be for whoever is at the other end.
+pub fn part_for(c: app.link.Channel) -> u64 { if c.blood { A_PART } else { SHORT_PART } }
 /// What fits the first packets of a connection that was quiet, packed: more waits a whole way there and back, or two.
 const SMALL: u64 = 16384
 /// A login that was saved is 4 KB, and with it goes this device's Recent, up to 60: the login was seen when both had come. So what is activity goes behind it, the smallest
@@ -971,7 +1003,7 @@ fn App.linked_again(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk
     if !s.open.stored.decoy { app.addresses.learned(mut s.open.stored, peer, w, s.now) }
     if refreshed { let _ = app.shares.note(mut s.open, [app.shares.Done { kind: "device_refreshed", name: s.device_name(s.open.stored, peer) }], s.now) }
     // A link that it had is over: this one is newer (`attachLink`).
-    s.each_link() { mut s => if s.flow.turn == .Linked && s.flow.peer == peer { s.hang_up("bye") } }
+    s.each_link() { mut s => if s.flow.turn == .Linked && s.flow.peer == peer { s.flow.ch.gives_way(); s.hang_up("bye") } }
     s.flow.turn = .Linked
     s.flow.first = .Some(Mark { at: s.now, count: s.flow.ch.got })
     s.flow.ch.queues = true
@@ -1087,7 +1119,7 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     let short = s.flow.ch.sketches
     let log = s.open.stored.log
     let b = if short { app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out))? } else { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
-    if short { s.flow.sketches.told = fingerprint_in(b)?; s.flow.sketches.asked += 1; s.flow.sketches.sent = !s.flow.sketches.heard; s.flow.sketches.next = false }
+    if short { s.flow.sketches.told = fingerprint_in(b)?; s.flow.sketches.asked += 1; s.flow.sketches.asked_at = s.now; s.flow.sketches.sent = !s.flow.sketches.heard; s.flow.sketches.next = false }
     s.flow.sync_until = s.now + 30
     let m = app.link.message(if short { "sketch" } else { "summary" })
     if s.is_own_device() { m.yes("files_v1") }
@@ -1103,20 +1135,22 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 /// one. `mine`: this log's, at version `at`. `sent_for`: the two for which a sketch went a second time.
 /// `asked`: this side's sketches that were not answered yet, which is done in their order; what is said here is of the last. `answers`: an answer is coming. `sent`: something of this side's went after that sketch: the other side takes it behind the sketch, so the
 /// fingerprint of the answer is without it, and the one that follows, for its log changes then, is with it (`next`). So it is with what its own sketch will bring out,
-/// until that was answered (`heard`). `through`: a fingerprint is here that counts all.
-struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, asked: u64 = 0, answers: bool = false, heard: bool = false, sent: bool = false, next: bool = false, through: bool = false }
+/// until that was answered (`heard`). `through`: a fingerprint is here that counts all. `came`: when a change of the other side last did.
+struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, came: u64 = 0, asked: u64 = 0, asked_at: u64 = 0, answers: bool = false, heard: bool = false, sent: bool = false, next: bool = false, through: bool = false }
 
 fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
 
 /// What this side has and the sketch surely lacks, the first part with the number of all changes; then the fingerprint, by which the two see whether that was all.
 fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { app.call.Fault } {
     s.flow.sketches.theirs = fingerprint_in(theirs)?
-    let parts = in_order(s, parts_for_sketch(s.open.stored.log, theirs)?, s.flow.ch.takes_first)?
+    s.answered.push(s.flow.peer)
+    let parts = in_order(s, parts_for_sketch(s.open.stored.log, theirs, part_for(s.flow.ch))?, s.flow.ch.takes_first, part_for(s.flow.ch))?
     let n: u64 = 0
     for p in parts { n += app.fetching.changes(p)? }
     for i in 0..parts.len() {
         let d = app.link.message("delta")
         d.log("delta", parts[i])
+        says_part(s, "answers a sketch", parts[i])
         if i == 0 { d.num("n", n) }
         if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", more_of(s, s.flow.ch.takes_first)) }
         s.flow.ch.send(move d)?
@@ -1148,6 +1182,8 @@ fn App.my_fingerprint(mut s: App) -> Vec<u8> fails { app.call.Fault } {
     s.flow.sketches.mine.clone()
 }
 
+/// Seconds for a sketch to be answered, or for the next part of the answer, on a line that carries 5 KB in one.
+const ANSWERED_IN: u64 = 120
 /// With nothing waiting: the other side is told of a log that changed; and when the two still differ, one more sketch, under a new
 /// salt, finds what the last one hid: at once behind an answer, else when nothing moved for a second. Once for each pair, so that two devices never go on for ever (`checkFingerprints`).
 fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
@@ -1158,8 +1194,11 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     if s.refused || s.is_running("write") || s.came.is_some() || s.reads_after || s.flow.early.any() || s.todo.any({ d => if d is .Sharing { work } { work is .Again { .. } } else { false } }) { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
+    if s.flow.retires && !s.both_retired(mine)? { return }
     let through = std.mem.replace(mut s.flow.sketches.through, false)
     if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || (!through && s.now < s.flow.sketches.moved + 2) { return }
+    // The answer to the last one is on its way, in the order of the link, and brings what is lacking: another question would bring all of it once more.
+    if s.flow.sketches.asked > 0 && s.now < std.num.max(s.flow.sketches.asked_at, s.flow.sketches.moved) + ANSWERED_IN { return }
     let both = mine.clone()
     both.push_bytes(s.flow.sketches.theirs)
     if s.flow.sketches.sent_for == both { return }
@@ -1167,10 +1206,34 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     s.send_summary()?
 }
 
+/// Seconds after something went or came, in which the other side's fingerprint says whether it retired the same.
+const RETIRED_WAITS: u64 = 20
+/// Seconds without a change from a device that is linked, after which a run of them is over.
+const OVER: u64 = 6
+fn Flow.is_coming(f: Flow, now: u64) -> bool { f.turn == .Linked && (f.later.is_some() || f.early.any() || f.fetch.on() || f.sketches.came != 0 && now < f.sketches.came + OVER) }
+pub fn App.is_coming(s: App) -> bool { s.flow.is_coming(s.now) || s.sharing.links.any({ l => l.is_coming(s.now) }) }
+fn only_retired(parts: [Vec<u8>]) -> bool fails { app.call.Fault } { for p in parts { if !app.link.read(p)?.raws("records").is_empty() { return false } }; true }
+/// It has: both logs are the same, and nothing goes. It has not in that time: it gets it. False: it is still waited for.
+fn App.both_retired(mut s: App, mine: [u8]) -> bool needs { app.link.Link } fails { app.call.Fault } {
+    if s.flow.sketches.theirs == mine { s.flow.has = .Some(summary_of(s.open.stored.log)?); s.flow.retires = false; return true }
+    if s.now < s.flow.sketches.moved + RETIRED_WAITS { return false }
+    s.push_change()?
+    false
+}
+
+/// What is in a part that goes: for a walk's log.
+fn says_part(s: App, why: str, p: [u8]) needs { app.link.Link } {
+    if app.build_kind.RELEASE { return }
+    let m = try { app.link.read(p)? } catch { app.call.Fault { .. } => return }
+    let n: [u64; 4] = [0; 4]
+    for x in m.raws("records") { n[std.num.min(try { rank_of(s.open.unlocked, x)? } catch { app.call.Fault { .. } => 0 }, 3)] += 1 }
+    app.link.Link.told("session $why: ${p.len()} bytes, ${n[0]} records, ${n[1]} deletions, ${n[2]} of the activity, ${n[3]} saves, ${m.members("retired").len()} retired, ${m.members("batches").len()} signatures")
+}
 /// After a change here: the other devices are told, and ask for it.
 pub fn App.tell(mut s: App) needs { app.link.Link } {
     s.tell_flow()
     s.each_link() { mut s => s.tell_flow() }
+    s.settles = false
 }
 
 /// The same before the disk has it, for this vault's own devices alone.
@@ -1193,10 +1256,14 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
     let .Some(had) = std.mem.replace(mut s.flow.has, .None) else { s.flow.ch.send(app.link.message("changed"))?; return }
     let now = summary_of(s.open.stored.log)?
     if now != had {
-        let parts = in_order(s, parts_for(s.open.stored.log, had)?, s.flow.ch.takes_first)?
+        let parts = in_order(s, parts_of(s.open.stored.log, had, part_for(s.flow.ch))?, s.flow.ch.takes_first, part_for(s.flow.ch))?
+        // The reading of what came retires what it replaces, on each device by itself; the signatures are 7 KB each time. Whatever else goes takes along what waits here.
+        if !s.settles && s.flow.ch.sketches && s.now < s.flow.sketches.moved + RETIRED_WAITS && !parts.is_empty() && only_retired(parts)? { s.flow.has = .Some(move had); s.flow.retires = true; return }
+        s.flow.retires = false
         for i in 0..parts.len() {
             let d = app.link.message("delta")
             d.log("delta", parts[i])
+            says_part(s, "tells", parts[i])
             if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", more_of(s, s.flow.ch.takes_first)) }
             s.flow.ch.send(move d)?
         }
@@ -1257,14 +1324,19 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         if !m.yes("files_v1") { s.flow.files.enabled = false; s.flow.old_files.on = true }
         if m.yes("files_v1") && s.is_own_device() { s.flow.files.enabled = true; s.file_turn()? }
         if m.has("tc") || m.has("tcs") { app.addresses.heard(mut s, s.flow.peer, m)? }
-        if t == "sketch" { s.answer_sketch(m.bytes("sketch")?)?; return }
+        if t == "sketch" {
+            let b = m.bytes("sketch")?
+            if !s.flow.sketches.heard && s.answered.contains(s.flow.peer) { s.flow.put_off = .Some(move b); s.flow.put_off_at = s.now; s.more = true } else { s.answer_sketch(b)? }
+            return
+        }
         let theirs = m.log("summary")?
         // One that counts goes on: what this says is what comes in any case.
         if !s.flow.fetch.on() { s.flow.fetch = app.fetching.begin(s.open.stored.log, theirs)?; if s.flow.fetch.on() { s.version_up() } }
-        let parts = in_order(s, parts_for(s.open.stored.log, theirs)?, s.flow.ch.takes_first)?
+        let parts = in_order(s, parts_of(s.open.stored.log, theirs, part_for(s.flow.ch))?, s.flow.ch.takes_first, part_for(s.flow.ch))?
         for i in 0..parts.len() {
             let d = app.link.message("delta")
             d.log("delta", parts[i])
+            says_part(s, "tells", parts[i])
             if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", more_of(s, s.flow.ch.takes_first)) }
             s.flow.ch.send(move d)?
         }
@@ -1286,6 +1358,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         if s.flow.fetch.on() && !s.flow.fetch.counted && s.flow.early.any() { s.flow.fetch.came([x.0.clone() for x in app.link.read(d)?.members("retired")]) }
         if s.flow.fetch.on() && !s.flow.fetch.counted { for b in s.sharing.aside.records { let id = app.beside.record_id(b); s.flow.fetch.ids.retain { x => x != id } } }
         s.flow.sketches.moved = s.now
+        s.flow.sketches.came = s.now
         if m.has("n") { s.flow.sketches.answers = true }
         if m.has("n") && !s.flow.fetch.on() { s.flow.fetch = app.fetching.counted(m.num("n")?) }
         if s.flow.fetch.on() { if s.flow.fetch.counted { s.flow.fetch.part(d)? } else { s.flow.fetch.step(s.open.stored.log)? }; s.version_up() }
@@ -1295,7 +1368,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         // Settings shows it as this device's last sync.
         s.came = .Some((s.open.stored.device, app.link.Link.name()))
     }
-    else if t == "bye" { s.flow.end() }
+    else if t == "bye" { s.flow.ch.ends("the other side said bye"); s.flow.end() }
     else if s.is_own_device() { let _ = app.system.heard_help(mut s, m) || app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
 }
 

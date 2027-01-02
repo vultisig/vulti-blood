@@ -140,7 +140,10 @@ pub fn Way.kin(w: Way, net: libtailcat.Net, yes: bool) -> bool needs { std.sys.C
 }
 
 /// How many bytes have come by it since it began. Never waits.
-pub fn Way.came(w: Way) -> u64 { w.stop.with_mutex({ mut s => s.came }) }
+pub fn Way.came(w: Way, net: libtailcat.Net) -> u64 needs { std.sys.Clock } {
+    let (conn, far, came) = w.stop.with_mutex({ mut s => (s.conn, s.far, s.came) })
+    if conn == 0 || far != 0 { came } else { std.num.max(came, net.brought(conn)) }
+}
 
 pub fn Way.is_iroh(w: Way) -> bool { w.stop.with_mutex({ mut s => s.far != 0 }) }
 

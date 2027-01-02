@@ -457,6 +457,11 @@ test "a link that ended on one side without a word: the other lets it go for the
     } catch { e => why(e) } }
 }
 
+/// How many its log has retired.
+pub fn retired(o: app.setup_screens_tests.One) -> u64 { app.auto.ids_of(app.summary_of(o.w.s.open.stored.log) catch { app.call.Fault { .. } => return 0 }).retired.len() }
+/// `all` with no more retired than `had` has.
+pub fn without_retired(all: [u8], had: [u8]) -> Vec<u8> { let x = app.auto.ids_of(all); x.retired = app.auto.ids_of(had).retired; x.whole() }
+
 /// What it knows the other to have is what both have now.
 fn knows_all(o: app.setup_screens_tests.One) -> bool {
     let .Some(h) = o.w.s.flow.has else { return false }
@@ -506,7 +511,7 @@ test "a change goes over an open link at once, and the other side need not ask f
 
 fn delete_there(mut o: app.setup_screens_tests.One, site: str) { let id = ""; for e in o.w.s.open.contents.entries { if e.host == site { id = e.id.clone() } }; o.w.s.todo.push(.Delete { id }) }
 /// How many changes this one would send now, by what it believes the other has.
-fn goes_next(o: app.setup_screens_tests.One) -> u64 {
+pub fn goes_next(o: app.setup_screens_tests.One) -> u64 {
     try { let n: u64 = 0; for p in app.parts_for(o.w.s.open.stored.log, o.w.s.flow.has.clone() ?? [])? { n += app.fetching.changes(p)? }; n } catch { app.call.Fault { .. } => 999 }
 }
 fn said(t: Three) -> (u64, u64) { (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent) }
@@ -532,7 +537,8 @@ test "a deletion by the other side while it is known what that side has: taken o
         // The next change here: this record alone, by what the other is believed to have.
         change(mut t.a, "oak.example", T0 + 40)
         let n = goes_next(t.a)
-        t.pass(5)
+        // Until what was last synced with is written, too.
+        t.pass(15)
         let at2 = said(t)
         assert there(t.b, "oak.example")
         // A minute with nobody doing anything.
@@ -541,7 +547,7 @@ test "a deletion by the other side while it is known what that side has: taken o
         // And the other way round, at the same moment as a change there.
         delete_there(mut t.a, "elm2.example")
         change(mut t.b, "yew.example", T0 + 120)
-        t.pass(8)
+        t.pass(18)
         let at4 = said(t)
         assert !there(t.a, "elm2.example") && !there(t.b, "elm2.example") && there(t.a, "yew.example")
         for _ in 0..12 { t.pass(5) }
@@ -549,6 +555,100 @@ test "a deletion by the other side while it is known what that side has: taken o
         // The deletion and a fingerprint; then each has a change of its own to tell, once.
         assert n == 1 && at1.0 - at0.0 <= 5 && at1.1 - at0.1 <= 6
         assert pings.0 <= 3 && pings.1 <= 3 && (at3.0 - at2.0, at3.1 - at2.1) == pings && (at5.0 - at4.0, at5.1 - at4.1) == pings
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "on a slow line a device asks once what it lacks, and not again before it was answered: nothing comes twice" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Phone B", "Mac A")
+        for _ in 0..12u64 { if t.b.w.s.flow.sketches.asked == 1 { break }; t.rounds(1) }
+        assert t.b.w.s.linked_to(1) && t.b.w.s.flow.sketches.asked == 1 && !there(t.b, "elm.example")
+        // Of A there is the question of its own, which says that it has something else; the answer is long on its way.
+        t.b.w.s.flow.sketches.theirs = Vec.filled<u8>(32, 31)
+        for _ in 0..8u64 { t.b.now += 1; t.b.turn(t.wire); assert t.b.w.s.flow.sketches.asked == 1 }
+        t.pass(6)
+        assert there(t.b, "elm.example") && t.b.w.s.flow.sketches.asked == 0 && knows_all(t.a) && knows_all(t.b)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a question that is never answered, on a link that lives: changes come as ever, both ways, and what was asked for is asked for again two minutes later" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        // B has asked, and A never says anything to it.
+        t.b.w.s.flow.sketches.asked = 1
+        t.b.w.s.flow.sketches.asked_at = t.b.now
+        for (i, host) in [("a", "elm.example"), ("b", "fir.example"), ("a", "oak.example")] {
+            if i == "a" { change(mut t.a, host, t.a.now) } else { change(mut t.b, host, t.b.now) }
+            t.pass(2)
+            assert there(t.a, host) && there(t.b, host)
+        }
+        // One that A believes to be there already comes by a question alone.
+        t.b.w.s.flow.sketches.asked = 1
+        t.b.w.s.flow.sketches.asked_at = t.b.now
+        change(mut t.a, "ash.example", t.a.now)
+        t.a.w.s.flow.has = try { .Some(app.summary_of(t.a.w.s.open.stored.log)?) } catch { app.call.Fault { .. } => .None }
+        t.pass(60)
+        assert !there(t.b, "ash.example") && t.a.w.s.linked_to(2)
+        t.pass(70)
+        assert there(t.b, "ash.example") && t.a.w.s.linked_to(2)
+        // And it goes on.
+        change(mut t.b, "yew.example", t.b.now)
+        t.pass(2)
+        change(mut t.a, "box.example", t.a.now)
+        t.pass(2)
+        assert there(t.a, "yew.example") && there(t.b, "box.example")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// The sketch of its own log, as the other side would say it.
+fn asks(o: app.setup_screens_tests.One) -> app.link.In needs { key_shares.Vc } {
+    try {
+        let m = app.link.message("sketch")
+        m.bytes("sketch", app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(o.w.s.open.stored.log, mut out))?)
+        m.b.push_byte('}')
+        app.link.read(m.b.view_of())?
+    } catch { app.call.Fault { .. } => { assert false; app.link.In {} } }
+}
+fn link_says(mut s: app.App, m: app.link.In) -> bool needs { app.device.Disk, app.link.Link, key_shares.Vc } { try { s.linked(m)?; true } catch { app.call.Fault { .. } => false } }
+fn steps_on(mut s: app.App) -> Option<bool> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } { try { .Some(s.step()?) } catch { app.call.Fault { .. } => .None } }
+
+test "two links with one device for a moment: what it asks is answered on the link by which it came, and on the second once it is known which one stays" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        assert t.a.w.s.linked_to(2)
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k), app.link.Wire(t.wire, "Mac A") } {
+            let first = asks(t.a)
+            // As of this round no link with it was answered.
+            t.a.w.s.answered = []
+            // Its first words on a newer link are none of this one's.
+            let n = t.a.w.s.flow.ch.sent
+            t.a.w.s.flow.sketches.heard = false
+            t.a.w.s.links_made += 1
+            t.a.w.s.first_word(2, first)
+            assert t.a.w.s.flow.ch.sent == n && !t.a.w.s.flow.sketches.heard
+            t.a.w.s.links_made -= 1
+            t.a.w.s.first_word(2, first)
+            assert t.a.w.s.flow.ch.sent > n && t.a.w.s.flow.sketches.heard
+            // Another link has the answer already: this one's waits, until the other has gone, or for two seconds.
+            for how in ["gone", "both stay"] {
+                n = t.a.w.s.flow.ch.sent
+                t.a.w.s.flow.sketches.heard = false
+                t.a.w.s.answered = [2]
+                let m = asks(t.a)
+                assert link_says(mut t.a.w.s, m) && t.a.w.s.flow.put_off.is_some() && steps_on(mut t.a.w.s) == .Some(false) && t.a.w.s.flow.ch.sent == n
+                if how == "gone" { t.a.w.s.answered = [] } else { t.a.w.s.now += 2 }
+                assert steps_on(mut t.a.w.s) == .Some(true) && t.a.w.s.flow.put_off.is_none() && t.a.w.s.flow.ch.sent > n
+            }
+        }
         t.end()
     } catch { e => why(e) } }
 }
@@ -693,7 +793,7 @@ test "this device slept and woke: one it has a session with is dialled at once, 
             at(t, "Phone B", "tcPHONE")
             at(t, "Mac A", "tcMAC")
             t.meet("Phone B", "Mac A")
-            t.pass(8)
+            t.pass(11)
             let old = "${kept_ones(t.a)}${t.a.w.s.flow.ch.sid}"
             t.pass(1)
             assert !frame(t, "auto.Mac A").contains("tcPHONE")
