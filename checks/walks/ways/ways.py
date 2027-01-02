@@ -265,7 +265,9 @@ class Walk:
                 s.did["ask not shown"] += 1; say(w, "asks for a code:", h.w, "does not show it in 30 s")
                 if whole and s.calm and h.state()["open"]: fault(f"{s.tag}: {w} asked for a code and {h.w} did not show it in 30 s though every way was whole")
                 return
-            s.late.append(("ask", time.time() - t, s.calm)); good, why = h.do("press\tShare\t3")
+            s.late.append(("ask", time.time() - t, s.calm)); good, why, till = False, "no button that says Share and no more", time.time() + 3   # `press` takes "Shared" too, on a login's page, and that ends its sharing
+            while not good and time.time() < till: good = bool(re.search(r"AXButton Share(?: /|\s*$)", h.do("tree")[1])); good or time.sleep(.05)
+            if good: good, why = h.do("press\tShare\t3")
             if not good: s.did["no Share"] += 1; say(w, "asks", h.w, "and there is no Share:", why, h.do("tree")[1][:400]); return
             t = time.time(); good = y.do("coded\t30")[0]; took = time.time() - t; s.did["code" if good else "code not come"] += 1; say(w, "code from", h.w, good, f"{took:.2f} s")
             if good: s.late.append(("code", took, s.calm))

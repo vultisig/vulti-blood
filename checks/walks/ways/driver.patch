@@ -138,7 +138,7 @@
 +            w.send(.Escape)
 +            w.s.path = []
 +            p.did(mut w)
-+            for n in w.tree() { if n.text.starts_with("Show QR") || n.text.starts_with("Linked to ") { let why = w.press(n.text); p.did(mut w); return .Some((why.is_empty(), why)) } }
++            for n in w.tree() { if n.text.starts_with("Show QR") || n.text.starts_with("Linked to ") || n.text.starts_with("↑ ") || n.text.starts_with("↓ ") { let why = w.press(n.text); p.did(mut w); return .Some((why.is_empty(), why)) } }
 +            .Some((false, "no such button"))
 +        }
 +        // Esc, as often as something lies over the page.
