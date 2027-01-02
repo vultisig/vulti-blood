@@ -815,8 +815,10 @@ pub fn close(mut s: app.App) {
     let file_revision = s.items.file_revision + 1
     // What waits for a vault still does.
     let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
+    // A code from the Camera app as well: the app may lock as it comes back for it.
+    let (code_link, code_at) = (move std.mem.replace(mut s.items.code_link, ""), s.items.code_at)
     let day = s.items.day_size
-    s.items = State { file_revision, drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
+    s.items = State { file_revision, drops: move drops, code_link: move code_link, code_at, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
