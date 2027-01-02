@@ -1857,7 +1857,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..026e753 100644
+index fccefbf..dc760ba 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -2210,7 +2210,7 @@ index fccefbf..026e753 100644
 +        // Too far: the phone tries again, and the press is good for that too, with a nearby check of its own.
 +        if (e is CosignerServe.Event.Refused && e.reason == "far" && p.far()) return
 +        p.used()
-+        main.post { if (only === p) { ended = true; main.removeCallbacksAndMessages(LEAVE); main.postDelayed({ if (only === p) over() }, LEAVE, SAID_MS) } }
++        main.post { if (only === p) { ended = true; main.removeCallbacksAndMessages(LEAVE); main.postDelayed({ if (only === p) over() }, LEAVE, if (e === CosignerServe.Event.Unlocked) PIECES_MS else SAID_MS) } }
 +    }
 +
 +    /** What the press was for is over: the app goes to the back, where the next ask shows its own notice. */
@@ -2263,7 +2263,7 @@ index fccefbf..026e753 100644
              }
          }
      }
-@@ -219,15 +480,37 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +480,39 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
@@ -2289,6 +2289,8 @@ index fccefbf..026e753 100644
 +        @Volatile var holds = false; private set
 +        /** What came of the press is read, then the app goes. */
 +        private const val SAID_MS = 4_000L
++        /** After an unlock: the phone opens its vault and sends its pieces of the codes, which need the app in front. As long for each vault. */
++        private const val PIECES_MS = 10_000L
          private val FADE = Any()
 +        private val LEAVE = Any()
 +        /** For a no to go out in its session. */
