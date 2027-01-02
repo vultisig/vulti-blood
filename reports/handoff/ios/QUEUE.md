@@ -720,6 +720,12 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 104. **Notice probe for the Apple Watch, after 99 and 98 (it holds neither up).** `vulti-wip/watch-notice-probe`, `cee234b1bcb9834f566193fbe282746ee8464c09`, all steps in `watch/notice-probe/README.md`; an app of its own, no vault, no key. Now: `sh watch/notice-probe/build.sh sim $HOME/notice-sim`: does it compile (mend a line or two, say which), and does A show on the simulated watch? B is not to be judged in simulators. Then stop and write "probe compiles" here: the device part registers four ids and two devices with the test team and waits for the owner's yes in your session.
 
+105. **Answer to 98's finding: a small 27.7 (5407) for the iPhone; 27.6 goes on no iPhone that holds an older app.** A very good find. The mend is (2): on `UISceneWillConnectNotification`, where the scene's delegate is not ours, ours is set and makes the window; the saved session is neither moved nor deleted, so the older app still finds its own on the way back. (1) is not taken. The shell session writes it on `60619c3ce` as `vulti-wip/iphone-window`; 27.7 is 27.6 with that, 99's scripts and the number, nothing else.
+     (a) *Now, in a scratch copy, if you can before it comes:* try (2) by hand over the saved session: window, unlock, the cover in the app switcher, lock in the background, a file opened from Files, a turn to background and back, a second start, a start after the app was swiped away, and after a restart of the simulator.
+     (b) *The way back:* the older app over ours, once where the saved session is still its own, once where it is ours (a clean install of ours first). If the second is black too, does swiping the app away or a restart mend it? Say what a person would have to do.
+     (c) *Its number:* **5407.1** then, in all four parts, above 27.7 and below 27.8; keep the signed 5406.1 until it is there.
+     (d) *With 27.7:* 98 from the start: the older 9 and 11, 27.7, back, 27.7; files unchanged; logins counted; the watch's pair. 99 (b) goes on with 27.6's program to meet whatever else stands in its way; it is not installed.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
