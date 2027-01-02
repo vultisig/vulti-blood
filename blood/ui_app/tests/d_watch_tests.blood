@@ -959,6 +959,10 @@ test "an iPhone tells a closed watch app once for a press, for 40 s at most; the
         go(mut t, mut w, 2, 20)?
         let now = seen(mut t.a)
         assert t.a.screen == code && has(now, beside) && has(now, "AXStaticText Open Vulti on your watch and hold it near, or scan your code") && has(now, "AXButton Scan code") && !has(now, "AXButton Try again")
+        // As the shell does it as the call begins (watch_out.blood): the notice has a number.
+        assert t.a.system.watch.phone[0].call.is_empty()
+        let number = t.a.system.watch.call_number()
+        assert number.len() == 36 && t.a.system.watch.call_number() == number
         // Tapped after a while: it is asked for the one thing, and opens the vault.
         go(mut t, mut w, 5, 4000)?
         assert t.a.system.watch.called() && has(seen(mut t.a), beside)
@@ -967,6 +971,13 @@ test "an iPhone tells a closed watch app once for a press, for 40 s at most; the
         assert !t.a.system.watch.called()
         go(mut t, mut w, 6, 300)?
         assert w.asked("cosign_unlock") == n + 1 && t.a.open.there() && t.a.flow.stored.vault == 0
+        // The sealed question says the notice's number; the next press has none of it.
+        assert w.last("cosign_unlock").maybe("of") == .Some(number)
+        locked(mut t, mut w)?
+        unlock(mut t)
+        go(mut t, mut w, 6, 300)?
+        assert t.a.open.there() && w.asked("cosign_unlock") == n + 2 && w.last("cosign_unlock").maybe("of").is_none()
+        n += 1
         locked(mut t, mut w)?
         // Nobody taps: 40 s, then the page says so, and nothing of the vault is kept. A watch that comes then is asked nothing.
         state(mut t, PAIRED | APP_)
@@ -1044,7 +1055,7 @@ fn traced(mut t: app.two_tests.Two, mut w: Wrist, name: str, way: u8) -> str nee
         // A session takes its steps within one and the same moment.
         if i >= 8 { go(mut t, mut w, 3, 0)? }
         let one = if t.a.open.there() { "open" } else { seen(mut t.a) }
-        all = "$all\n$i ${t.a.system.watch.called()} ${w.asked("cosign_unlock") - asked} ${t.a.flow.stored.vault != 0} ${app.system.wrist_on(t.a)} $one"
+        all = "$all\n$i ${t.a.system.watch.called()} ${w.asked("cosign_unlock") - asked} ${t.a.flow.stored.vault != 0} ${app.system.wrist_on(t.a)} $one ${t.a.system.watch.told()}"
     }
     if t.a.open.there() { do(mut t, .Lock) } else { do(mut t, .Done) }
     go(mut t, mut w, 4)?
@@ -1066,6 +1077,8 @@ test "the decoy on the ways of a closed watch app: the same screens, asks and mo
             let real = traced(mut t, mut w, NAME, way)?
             let decoy = traced(mut t, mut w, "some other name", way)?
             assert real == decoy
+            // The line of times too, which ends before either is read: one has logins, the other none.
+            if way == 1 { assert real.contains("watch unlock, ms: ") && real.contains(" answered") && !real.contains("opened,") }
             // It is what it is meant to be: called, asked where somebody came, open where it answered.
             assert real.contains(" true 0 true ") && (way == 3) == !real.contains(" 1 true ") && (way == 1) == real.contains(" open")
         }
@@ -2343,12 +2356,15 @@ test "the times of an unlock by the watch are one line: numbers and steps, once,
         go(mut t, mut w, 2, 1100)?
         assert t.a.system.watch.told() == ""
         state(mut t, REACH | PAIRED | APP_)
-        go(mut t, mut w, 12, 200)?
-        assert t.a.open.there()
+        go(mut t, mut w, 1, 200)?
+        // Before anything of the vault is there.
+        assert !t.a.open.there()
         let line = t.a.system.watch.told()
-        assert line.starts_with("watch unlock, ms: name ") && !line.contains("notice sent -") && line.ends_with(" answered") && !line.contains("open") && line.contains("notice there 800,") && !line.contains("watch there -") && !line.contains("asked -") && !line.contains("answer -") && !line.contains("open -")
+        assert line.starts_with("watch unlock, ms: name ") && !line.contains("notice sent -") && line.ends_with(" answered") && !line.contains("open") && line.contains("notice there 800,") && !line.contains("watch there -") && !line.contains("asked") && !line.contains("answer -") && !line.contains("open -")
         for c in std.bytes.of_str(line) { assert c < 128 }
         assert !line.contains(NAME) && !line.contains("Ada") && t.a.system.watch.told() == ""
+        go(mut t, mut w, 12, 200)?
+        assert t.a.open.there() && t.a.system.watch.told() == ""
         locked(mut t, mut w)?
         // It never comes.
         state(mut t, PAIRED | APP_)
