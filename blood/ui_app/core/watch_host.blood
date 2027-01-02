@@ -231,6 +231,12 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
 
 /// Whether the screens have something to do now: news, or the time they waited for.
 pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
+/// The number of this press's notice, a new one where it has none (iOS).
+pub fn Watch.call_number(mut w: Watch) -> str needs { key_shares.Vc } {
+    if w.phone.is_empty() { return "" }
+    if w.phone[0].call.is_empty() { w.phone[0].call = app.wrist.uuid() }
+    w.phone[0].call.clone()
+}
 /// Whether the watch is being called.
 pub fn Watch.called(w: Watch) -> bool { w.call != 0 && w.now < w.call && !w.here }
 /// It came when it was called, and there is no session with it yet.

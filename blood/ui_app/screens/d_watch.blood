@@ -600,10 +600,13 @@ fn watch_silent(mut s: app.App) {
     v.end()
     s.screen = .System { screen: .CodeOpen { hint: "", code } }
 }
+/// Another press: what the watch was pressed for before is not for this one.
+pub fn pressed_anew(mut s: app.App) { if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].call = "" } }
 fn ask_again(mut s: app.App) {
     let name = vault.text.own(s.system.wrist.name)
     if name.is_empty() || s.open.there() { return }
     s.stop()
+    pressed_anew(mut s)
     call_watch(mut s)
     s.check_person(s.t("Unlock vault"), "", .ShowCode { name: move name })
 }
@@ -679,6 +682,7 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     // Nothing is shown any more that a code is wanted for: the watch is not called for it either.
     if want.is_empty() && !s.system.wrist.called_for.is_empty() { s.system.wrist.called_for = ""; s.system.watch.call = 0 }
     if s.system.wrist.code.of == want { return }
+    if !want.is_empty() && s.system.wrist.called_for != want { pressed_anew(mut s) }
     // The watch app is away: it is called, once for each code, and asked when it is there.
     if !want.is_empty() && !s.system.watch.phone.is_empty() && s.system.watch.phone[0].connected().is_none() {
         if s.system.wrist.called_for != want { s.system.wrist.called_for = want.clone(); call_watch(mut s) }

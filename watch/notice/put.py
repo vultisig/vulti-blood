@@ -7,6 +7,7 @@ The iPhone sends it as for the watch's face: at once, some fifty times a day, wh
 What it sends, and nothing else:
     {"t": "asks", "id": <a new random text, at most 64 bytes>, "for": "unlock" | "code", "at": <seconds since 1970>}      a person asks here, and the watch app is not reachable
     {"t": "over", "id": <the same>}                                                                                       it is answered, cancelled or given up
+The sealed question repeats the number as "of": a press on the notice is a yes to that question alone.
 It waits for 40 s from the press; an ask older than 30 s (PhoneAsk.holds) shows nothing, and it asks over the sealed session once the watch app says that it is in front, as it does today.
 
 No file is added, so neither project needs to hear of one: the two parts go to the end of VultiWatchApp.swift."""
@@ -34,20 +35,20 @@ if signer.read_text().count(LOCKED) != 4: die("CosignAnswer does not ask four ti
 new = {
     # The engine, held to one thing after a tap: asked before the store is read, and again after the nearby check, which takes a while.
     signer: change(signer, [
-        ("    var foreground: Bool { get }\n", "    var foreground: Bool { get }\n    /// Whether a message of that name is answered now (Blood's addition: watch/notice).\n    func allows(_ ask: String) -> Bool\n"),
-        ("/// What a co-signer answers on a session with owner device `asker`.\n", "extension CosignConditions { func allows(_ ask: String) -> Bool { true } }\n\n/// What a co-signer answers on a session with owner device `asker`.\n"),
+        ("    var foreground: Bool { get }\n", "    var foreground: Bool { get }\n    /// Whether a message of that name is answered now (Blood's addition: watch/notice).\n    func allows(_ ask: String, _ call: String?) -> Bool\n"),
+        ("/// What a co-signer answers on a session with owner device `asker`.\n", "extension CosignConditions { func allows(_ ask: String, _ call: String?) -> Bool { true } }\n\n/// What a co-signer answers on a session with owner device `asker`.\n"),
         ("            // Read at each message: a vault may have joined or left since.\n", """            // Held to one thing: nothing is read for another.
-            if m.t != "bye", !conditions.allows(m.t) {
+            if m.t != "bye", !conditions.allows(m.t, m["of"] as? String) {
                 if m.t == "cosign_enroll" { try? ch.send(["t": "cosign_refused", "reason": "locked"]) }
                 else if m.t != "cosign_pieces", let id = m["id"] as? String { try? ch.send(["t": "cosign_none", "id": id, "reason": "locked"]) }
                 continue
             }
             // Read at each message: a vault may have joined or left since.
-""")]).replace(LOCKED, 'guard conditions.foreground, conditions.allows(m.t) else { return none("locked") }'),
+""")]).replace(LOCKED, 'guard conditions.foreground, conditions.allows(m.t, m["of"] as? String) else { return none("locked") }'),
     engine: change(engine, [
-        ("        let foreground: @Sendable () -> Bool\n", "        let foreground: @Sendable () -> Bool\n        /// What it answers now.\n        var allows: @Sendable (_ ask: String) -> Bool = { _ in true }\n"),
-        ("        let front: @Sendable () -> Bool\n", "        let front: @Sendable () -> Bool\n        let may: @Sendable (String) -> Bool\n"),
-        ("        var foreground: Bool { front() }\n", "        var foreground: Bool { front() }\n        func allows(_ ask: String) -> Bool { may(ask) }\n"),
+        ("        let foreground: @Sendable () -> Bool\n", "        let foreground: @Sendable () -> Bool\n        /// What it answers now.\n        var allows: @Sendable (_ ask: String, _ call: String?) -> Bool = { _, _ in true }\n"),
+        ("        let front: @Sendable () -> Bool\n", "        let front: @Sendable () -> Bool\n        let may: @Sendable (String, String?) -> Bool\n"),
+        ("        var foreground: Bool { front() }\n", "        var foreground: Bool { front() }\n        func allows(_ ask: String, _ call: String?) -> Bool { may(ask, call) }\n"),
         ("Conditions(front: hooks.foreground, radio: radio)", "Conditions(front: hooks.foreground, may: hooks.allows, radio: radio)")]),
     app: change(app, [("import WatchKit\n", "import UserNotifications\nimport WatchConnectivity\nimport WatchKit\n"),
                       ("    @StateObject private var model = WatchModel()\n", "    @WKApplicationDelegateAdaptor(Called.self) private var called\n    @StateObject private var model = WatchModel.one\n")])
@@ -59,7 +60,7 @@ new = {
         # has taken its own), and only what is in front looks at the shares, or is just leaving it. Both stand where every later caller passes.
         ("identity: { identity.value }, store: store", "identity: { front.value && may.value.open(at: Self.now) ? identity.value : nil }, store: store"),
         ("        let front = self.front, identity = self.identity\n", "        let front = self.front, identity = self.identity, may = self.may\n"),
-        ("            foreground: { front.value }))\n", "            foreground: { front.value }, allows: { may.value.allows($0, at: Self.now) }))\n"),
+        ("            foreground: { front.value }))\n", "            foreground: { front.value }, allows: { may.value.allows($0, $1, at: Self.now) }))\n"),
         # Said at once, so that no second ask slips in before the screen has heard of it.
         ("            event: { [weak self] e in Task", "            event: { [weak self] e in\n                switch e { case .unlocked, .code: may.value = may.value.answered; case .refused: break }\n                Task"),
         ("self?.event(e) } },\n", "self?.event(e) }\n            },\n"),
@@ -88,12 +89,17 @@ new = {
         }
     }
     /// A notice was tapped. One that does not say what for allows nothing.
-    func tapped(_ thing: PhoneAsk.Thing?) {
+    func tapped(_ thing: PhoneAsk.Press?) {
         openings += 1; ended = false
         if let thing { hold(thing) } else { may.value = .nothing; ended = true }
         reach()
     }
-    private func hold(_ thing: PhoneAsk.Thing) {
+    /// The phone's ask is over: a press that was for it says yes to nothing any more.
+    func over(_ id: String) {
+        guard case .only(let press, _) = may.value, press.id == id else { return }
+        may.value = .nothing; ended = true
+    }
+    private func hold(_ thing: PhoneAsk.Press) {
         may.value = .tapped(thing, Self.now)
         let n = openings
         Task {

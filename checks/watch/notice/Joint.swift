@@ -46,7 +46,12 @@ final class ToWatch: MessageLink, @unchecked Sendable {
     check(m.helps.map(\.phone) == ["Al's iPhone"], "joint: it helps the phone")
     let own = Phone(phoneLink, core: phone.core)
     func session() async throws -> PhoneSession? { try await own.session(cosign: false, allowed: [pin], raw: true) }
-    func ask(_ p: PhoneSession, _ t: String) async throws -> JSON { try await p.ask(t == "code" ? ["t": "cosign_code", "entry": "bank"] : ["t": "cosign_unlock", "challenge": Wire.b64(vault.challenge), "epoch": Int(0)]) }
+    /// `call`: the number of the notice that the phone gave for it.
+    func ask(_ p: PhoneSession, _ t: String, _ call: String? = nil) async throws -> JSON {
+        var m: JSON = t == "code" ? ["t": "cosign_code", "entry": "bank"] : ["t": "cosign_unlock", "challenge": Wire.b64(vault.challenge), "epoch": Int(0)]
+        if let call { m["of"] = call }
+        return try await p.ask(m)
+    }
     func locked(_ a: JSON) -> Bool { a.t == "cosign_none" && a["reason"] as? String == "locked" }
 
     // Left and not ended; the phone reaches it and offers a session, by itself and when it was woken.
@@ -60,12 +65,19 @@ final class ToWatch: MessageLink, @unchecked Sendable {
     await tap(); await opened()
     guard let p = try await session() else { check(false, "joint: after the tap there is a session"); return }
     await settle(); _ = reads()
-    check(locked(try await ask(p, "code")) && reads() == 0, "joint: an unlock's tap gives no code, and the share is not read for it")
+    check(locked(try await ask(p, "code", "a")) && reads() == 0, "joint: an unlock's tap gives no code, and the share is not read for it")
     try p.send(["t": "cosign_pieces", "pieces": [["entry": "shop", "totp": code(id, "MFRGGZDF")] as JSON]]); try p.send(try enroll())
     check(try await withTimeout(5) { try await p.box.next("cosign_refused") }["reason"] as? String == "locked" && reads() == 0, "joint: no new pieces and no new part by a tap")
-    let a = try await ask(p, "unlock"); check(try a.t == "cosign_partial" && vault.opens(id, with: a.bytes("partial")), "joint: the unlock opens the vault")
+    let newer = try await ask(p, "unlock", "z"), none = try await ask(p, "unlock")
+    check(locked(newer) && locked(none) && reads() == 0, "joint: the tap is for its own ask: a newer one, or one with no notice, gets nothing, and nothing is read")
+    // Given up on the phone after the tap: no yes is left. (Tapped anew for what follows.)
+    link.session(s, didReceiveUserInfo: ["t": "over", "id": "other"]); await settle(); check(!m.ended, "joint: another's end ends no press")
+    link.session(s, didReceiveUserInfo: ["t": "over", "id": "a"]); await settle()
+    check(locked(try await ask(p, "unlock", "a")) && m.ended && reads() == 0, "joint: an ask that is over ends its press")
+    m.tapped(PhoneAsk.Press(thing: .unlock, id: "a")); await settle(); _ = reads()
+    let a = try await ask(p, "unlock", "a"); check(try a.t == "cosign_partial" && vault.opens(id, with: a.bytes("partial")), "joint: the unlock opens the vault")
     await settle(); _ = reads()
-    let twice = try await ask(p, "unlock"), other = try await ask(p, "code")
+    let twice = try await ask(p, "unlock", "a"), other = try await ask(p, "code", "a")
     check(locked(twice) && locked(other) && reads() == 0, "joint: and then nothing more, and nothing read")
     check(m.ended && m.status == "Unlocked", "joint: the page: \(m.status)")
     // Away and back by hand, with no notice about: as ever, with the pieces it had.
@@ -79,8 +91,8 @@ final class ToWatch: MessageLink, @unchecked Sendable {
     if let one { called.userNotificationCenter(center, didReceive: UNNotificationResponse(one)) {}; await settle() }
     guard let r = try await session() else { check(false, "joint: a session for a code"); return }
     await settle(); _ = reads()
-    check(locked(try await ask(r, "unlock")) && reads() == 0, "joint: a code's tap lets no unlock through")
-    check(try await ask(r, "code").t == "cosign_piece", "joint: the code"); check(locked(try await ask(r, "code")), "joint: once")
+    check(locked(try await ask(r, "unlock", "b")) && reads() == 0, "joint: a code's tap lets no unlock through")
+    check(try await ask(r, "code", "b").t == "cosign_piece", "joint: the code"); check(locked(try await ask(r, "code", "b")), "joint: once")
     await left()
 }
 setvbuf(stdout, nil, _IOLBF, 0)

@@ -6,6 +6,9 @@
 struct PhoneAsk: Sendable, Equatable {
     enum Thing: String, Sendable { case unlock, code }
     let id: String, thing: Thing
+    /// What a press on the notice says yes to: that thing, for that one ask. The phone repeats the number in its sealed question.
+    struct Press: Sendable, Equatable { let thing: Thing, id: String }
+    var press: Press { Press(thing: thing, id: id) }
     /// So long the phone holds its ask. An older one shows nothing: nobody waits for it any more.
     static let holds = 30.0
 
@@ -37,7 +40,7 @@ struct PhoneAsk: Sendable, Equatable {
     /// `phone`: as the watch has its name.
     func line(_ phone: String) -> String {
         switch thing {
-        case .unlock: return tr("{0} is asking to unlock Vulti", phone)
+        case .unlock: return tr("{0} is asking to unlock", phone)
         case .code: return tr("{0} is asking for a code", phone)
         }
     }
@@ -46,14 +49,13 @@ struct PhoneAsk: Sendable, Equatable {
 /// What the watch answers, by how its app came to the front. By hand: everything, as ever. By a notice: the one thing that it named, once, within the time that the phone
 /// holds its ask; then nothing, until the app is opened again.
 enum Held: Sendable, Equatable {
-    case all, only(PhoneAsk.Thing, until: Double), nothing
+    case all, only(PhoneAsk.Press, until: Double), nothing
 
-    /// `ask`: what the phone's message is called (`CosignerServe.asks`). Joining again and the pieces belong to an app that was opened by hand.
-    func allows(_ ask: String, at now: Double) -> Bool {
+    /// `ask`: what the phone's message is called (`CosignerServe.asks`); `call`: the notice that it says it gave. Joining again and the pieces belong to an app that was opened by hand.
+    func allows(_ ask: String, _ call: String?, at now: Double) -> Bool {
         switch self {
         case .all: return true
-        case .only(.unlock, let until): return ask == "cosign_unlock" && now < until
-        case .only(.code, let until): return ask == "cosign_code" && now < until
+        case .only(let press, let until): return ask == (press.thing == .unlock ? "cosign_unlock" : "cosign_code") && call == press.id && now < until
         case .nothing: return false
         }
     }
@@ -67,5 +69,5 @@ enum Held: Sendable, Equatable {
     }
     /// It has answered.
     var answered: Held { self == .all ? .all : .nothing }
-    static func tapped(_ thing: PhoneAsk.Thing, _ now: Double) -> Held { .only(thing, until: now + PhoneAsk.holds) }
+    static func tapped(_ press: PhoneAsk.Press, _ now: Double) -> Held { .only(press, until: now + PhoneAsk.holds) }
 }
