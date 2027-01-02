@@ -1240,3 +1240,9 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 - One switch, from `release/names.py` with the name. Branch `vulti-wip/key-change`, for 27.4. The owner can turn it round with a word.
 
 **109 (the coordinating session, 2 January 2027, after the owner objected to three builds in a row). Freeze: 27.5 is the candidate for every device.** No 27.6 is built or landed until it has been used on the devices. Only a loss of data, a vault that does not open or a build that does not start may change 27.5. Everything else waits on its branch.
+
+**110 (the owner's word by way of a local agent, 2 January 2027; the next build is made so, a word from them here turns it round): gold everywhere.** "next release please move back to the default gold everywhere". It ends the red of decisions 90 and 108: icons, pages, extensions, wasm, every platform, the test names too. A test app beside the real one is told apart by its name, Vulti Blood, alone. From the build after 27.6.
+
+**111 (the coordinating session, 2 January 2027): 27.6 follows 27.5 in spite of 109,** for two mends of the sync, nothing else in it.
+
+**112 (the owner's word by way of a local agent, 2 January 2027): the Sort menu shows totals,** next to each line, from the build after 27.6. What is counted is the coordinating session's: logins in the list for Name, Newest and Recently changed; different labels; different usernames; retired logins.

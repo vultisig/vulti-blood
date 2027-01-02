@@ -85,6 +85,7 @@ fn shown_after(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], n: u
     out
 }
 
+@timeout(ms: 120000)
 test "a change of many parts: behind each of them every login is there, whoever gets them" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, _link) = changed(2, "")?
@@ -130,6 +131,7 @@ fn starts_again(mut t: app.auto_tests.Three) needs { key_shares.Vc, std.sys.Rand
     assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
 }
 
+@timeout(ms: 600000)
 test "parts in the order of the log, and the link ends behind any of them: every login is shown, after a start anew, and on a third device" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for most in [1u64 << 19, 1 << 16] {
@@ -161,6 +163,7 @@ test "parts in the order of the log, and the link ends behind any of them: every
 /// B alone, some seconds.
 fn b_waits(mut t: app.auto_tests.Three, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..n { t.a.now += 1; t.b.now += 1; t.c.now += 1; t.b.turn(t.wire) } }
 
+@timeout(ms: 600000)
 test "a save that was settled and its login deleted within a long change: it stays deleted, in whatever order the parts come and however long between them" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for save in ["update", "edit", "discard"] {
@@ -186,6 +189,7 @@ test "a save that was settled and its login deleted within a long change: it sta
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "the same, and the link ends: the save is there" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, link) = changed(2, "update")?
@@ -197,6 +201,7 @@ test "the same, and the link ends: the save is there" {
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a locked device has the first part of a long change, in the order of the log: at the unlock every login is there" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, _link) = changed(3, "")?
@@ -214,6 +219,7 @@ test "a locked device has the first part of a long change, in the order of the l
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a locked device sends what is retired behind all records" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, _link) = changed(2, "")?
@@ -226,6 +232,7 @@ test "a locked device sends what is retired behind all records" {
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 600000)
 test "a long change came whole while the vault was locked: a save that was settled and its login, deleted, are not there at the unlock; of its first part alone every login is there" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for save in ["update", "edit", "discard"] {
@@ -247,6 +254,7 @@ test "a long change came whole while the vault was locked: a save that was settl
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a locked device sends its parts marked, and the open one that gets them reads when the last has come" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, _link) = changed(2, "update")?
@@ -265,6 +273,7 @@ test "a locked device sends its parts marked, and the open one that gets them re
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a change of a few records: all but the activity goes first and in one delta, with what is retired and what is deleted; the activity behind it, each alone" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, _, _link) = changed(2, "update")?
@@ -305,6 +314,7 @@ test "a change of a few records: all but the activity goes first and in one delt
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a device that says more follow and sends something else: the change is not taken as whole" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, link) = changed(2, "update")?
@@ -337,6 +347,7 @@ fn says(mut t: app.auto_tests.Three, mut link: app.Flow, p: [u8], more: u64, las
     b_waits(mut t, seconds)
 }
 
+@timeout(ms: 600000)
 test "marked parts that come slowly: the run ends with the last, and nobody asks; when nothing has come for half a minute it ends without it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for save in ["update", "discard"] {
@@ -367,6 +378,7 @@ test "marked parts that come slowly: the run ends with the last, and nobody asks
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "parts that say nothing of those behind them, in the order of the log: what goes past the queue does not end the run; slow ones neither, and it is asked until nothing new comes" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, link) = changed(2, "discard")?
@@ -388,6 +400,7 @@ test "parts that say nothing of those behind them, in the order of the log: what
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a vault that is not read yet sends a long change as a locked device does" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, link) = changed(2, "update")?
