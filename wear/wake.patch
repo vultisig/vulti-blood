@@ -952,8 +952,24 @@ index 0a15aa2..f17c069 100644
      }
  }
  
+diff --git a/android/watch/build.gradle.kts b/android/watch/build.gradle.kts
+index bfe7fe0..9d032c1 100644
+--- a/android/watch/build.gradle.kts
++++ b/android/watch/build.gradle.kts
+@@ -90,6 +90,11 @@ dependencies {
+     implementation("androidx.compose.material3:material3")
+     implementation("androidx.compose.foundation:foundation")
+     implementation("androidx.compose.ui:ui")
++    // The mark on the watch's face (Face.kt).
++    implementation("androidx.wear.watchface:watchface-complications-data-source:1.3.0") {
++        // Pages of settings, which nothing here has: with them come fourteen old libraries.
++        exclude(group = "androidx.preference")
++    }
+ }
+ 
+ // The core comes from outside the build, as in :vault. A 32-bit watch without its own would crash.
 diff --git a/android/watch/src/main/AndroidManifest.xml b/android/watch/src/main/AndroidManifest.xml
-index a50e58f..a027f70 100644
+index a50e58f..316dc67 100644
 --- a/android/watch/src/main/AndroidManifest.xml
 +++ b/android/watch/src/main/AndroidManifest.xml
 @@ -9,6 +9,9 @@
@@ -966,11 +982,18 @@ index a50e58f..a027f70 100644
  
      <application
          android:label="Vulti"
-@@ -31,5 +34,19 @@
+@@ -31,5 +34,26 @@
                  <category android:name="android.intent.category.LAUNCHER" />
              </intent-filter>
          </activity>
 +
++        <!-- The mark on the watch's face (Face.kt): the system alone may ask for it. -->
++        <service android:name=".FaceService" android:exported="true" android:label="Vulti" android:icon="@drawable/ic_face"
++            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
++            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
++            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="MONOCHROMATIC_IMAGE,SMALL_IMAGE,SHORT_TEXT" />
++            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
++        </service>
 +        <service android:name=".WakeJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 +        <receiver android:name=".WakeReceiver" android:exported="false">
 +            <intent-filter>
@@ -986,6 +1009,63 @@ index a50e58f..a027f70 100644
 +        </receiver>
      </application>
  </manifest>
+diff --git a/android/watch/src/main/java/com/vulti/watch/Face.kt b/android/watch/src/main/java/com/vulti/watch/Face.kt
+new file mode 100644
+index 0000000..fef9456
+--- /dev/null
++++ b/android/watch/src/main/java/com/vulti/watch/Face.kt
+@@ -0,0 +1,51 @@
++// Vulti's mark on the watch's face: a tap opens the app. Nothing else is in it:
++// no name, no count, and not whether a phone is near or a vault is helped.
++package com.vulti.watch
++
++import android.app.PendingIntent
++import android.content.Context
++import android.content.Intent
++import android.graphics.drawable.Icon
++import androidx.wear.watchface.complications.data.ComplicationData
++import androidx.wear.watchface.complications.data.ComplicationType
++import androidx.wear.watchface.complications.data.MonochromaticImage
++import androidx.wear.watchface.complications.data.MonochromaticImageComplicationData
++import androidx.wear.watchface.complications.data.PlainComplicationText
++import androidx.wear.watchface.complications.data.ShortTextComplicationData
++import androidx.wear.watchface.complications.data.SmallImage
++import androidx.wear.watchface.complications.data.SmallImageComplicationData
++import androidx.wear.watchface.complications.data.SmallImageType
++import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService
++import androidx.wear.watchface.complications.datasource.ComplicationRequest
++
++class FaceService : ComplicationDataSourceService() {
++    override fun getPreviewData(type: ComplicationType): ComplicationData? = mark(type, null)
++
++    override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
++        // As its icon among the apps: opened by hand, with nothing in the intent.
++        val open = Intent(this, WatchActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++        listener.onComplicationData(mark(request.complicationType, PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE)))
++    }
++
++    private fun mark(type: ComplicationType, tap: PendingIntent?): ComplicationData? {
++        val name = PlainComplicationText.Builder("Vulti").build()
++        val one = MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_face)).build()
++        return when (type) {
++            ComplicationType.MONOCHROMATIC_IMAGE -> MonochromaticImageComplicationData.Builder(one, name).setTapAction(tap).build()
++            ComplicationType.SMALL_IMAGE -> SmallImageComplicationData.Builder(SmallImage.Builder(Icon.createWithResource(this, R.mipmap.ic_launcher_round), SmallImageType.ICON).build(), name).setTapAction(tap).build()
++            // For a face that has no place for a picture alone.
++            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(name, name).setMonochromaticImage(one).setTapAction(tap).build()
++            else -> null
++        }
++    }
++
++    override fun onComplicationActivated(complicationInstanceId: Int, type: ComplicationType) = Face.on(this, complicationInstanceId, true)
++    override fun onComplicationDeactivated(complicationInstanceId: Int) = Face.on(this, complicationInstanceId, false)
++}
++
++/** Whether the mark is on a face: then the first page no longer offers it. The places' numbers, and nothing else. */
++object Face {
++    private fun prefs(c: Context) = c.getSharedPreferences("face", Context.MODE_PRIVATE)
++    fun there(c: Context) = prefs(c).all.isNotEmpty()
++    fun on(c: Context, place: Int, on: Boolean) { prefs(c).edit().run { if (on) putBoolean("$place", true) else remove("$place") }.apply() }
++}
 diff --git a/android/watch/src/main/java/com/vulti/watch/Wake.kt b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 new file mode 100644
 index 0000000..993fe48
@@ -1155,7 +1235,7 @@ index 0000000..993fe48
 +    override fun onStopJob(p: JobParameters): Boolean { WatchModel.get(this).dropHold(); return false }
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
-index 4070be1..30cf3fc 100644
+index 4070be1..cd9aa54 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 @@ -12,6 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts
@@ -1221,7 +1301,7 @@ index 4070be1..30cf3fc 100644
 +    /** Android asks no more once it was refused twice, or turned off in Settings: then its own page for this app. */
 +    private fun allowNotes() {
 +        val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-+        if (!model.notesOff || !granted && shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) notes.launch(android.Manifest.permission.POST_NOTIFICATIONS)
++        if (!model.notesAsked || !granted && shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) notes.launch(android.Manifest.permission.POST_NOTIFICATIONS)
 +        else try {
 +            startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
 +        } catch (e: android.content.ActivityNotFoundException) { notes.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
@@ -1232,13 +1312,14 @@ index 4070be1..30cf3fc 100644
      override fun onStop() { super.onStop(); model.setFront(false) }
  }
  
-@@ -74,29 +103,57 @@ class WatchActivity : ComponentActivity() {
+@@ -74,36 +103,72 @@ class WatchActivity : ComponentActivity() {
   * scrolls, so nothing is ever half off the screen.
   */
  @Composable
 -private fun WatchScreen(model: WatchModel, allow: () -> Unit) {
 +private fun WatchScreen(model: WatchModel, notes: () -> Unit, allow: () -> Unit) {
      var stopping by remember { mutableStateOf(false) }
++    var placing by remember { mutableStateOf(false) }
      MaterialTheme(colorScheme = darkColorScheme(primary = Gold, onPrimary = OnGold, background = Color.Black, onBackground = Ink, error = Bad)) {
          Box(Modifier.fillMaxSize().background(Color.Black)) {
              when (val j = model.joining) {
@@ -1256,21 +1337,24 @@ index 4070be1..30cf3fc 100644
                      Question(model.phone?.let { tr("Stop helping {0}?", it) } ?: tr("Stop helping your phone?"), R.drawable.ic_stop, tr("Stop"), Bad, Color.Black,
                          no = { stopping = false }) { stopping = false; model.helps.forEach(model::stop) }
 -                else Home(model, allow) { stopping = true }
-+                else if (model.askNotes)
-+                    Question(model.phone?.let { tr("Show when {0} asks?", it) } ?: tr("Show when your phone asks?"), R.drawable.ic_yes, tr("Allow"), Gold, OnGold,
-+                        no = { model.notesAnswered() }, act = notes)
-+                else Home(model, notes, allow) { stopping = true }
-+            }
-+        }
-+    }
-+}
-+
++                else if (placing) Middle {
++                    BackHandler { placing = false }
++                    Mark(R.drawable.ic_face, Gold)
++                    Text(tr("Hold the watch face. Choose Customize, then Complications, then Vulti"), color = Ink, fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
++                }
++                else Home(model, notes, allow, { placing = true }) { stopping = true }
+             }
+         }
+     }
+ }
+ 
 +private fun tint(h: WatchModel.Helps) = h.colour?.let { Color(0xFF000000 or HomeTones.of(it).primary.dark.toLong()) } ?: Soft
 +/** The vault as a person tells it from the others here: its colour on the phone, and the phone. */
 +private fun shown(h: WatchModel.Helps) = listOfNotNull(h.colour?.let(HomeColour::shownName), h.phone?.let(::shownDevice)).joinToString(" · ").ifEmpty { tr("Vault") }
 +
 +/** More than one vault: which of them to stop for. Only that one's share goes. */
-+@Composable
+ @Composable
+-private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit) {
 +private fun BoxScope.Vaults(model: WatchModel, back: () -> Unit) {
 +    var one by remember { mutableStateOf<WatchModel.Helps?>(null) }
 +    val h = one
@@ -1284,28 +1368,45 @@ index 4070be1..30cf3fc 100644
 +                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
 +                Box(Modifier.size(14.dp).background(tint(x), CircleShape))
 +                Text(shown(x), color = Ink, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-             }
-         }
-     }
- }
- 
- @Composable
--private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit) {
-+private fun BoxScope.Home(model: WatchModel, notes: () -> Unit, allow: () -> Unit, stop: () -> Unit) {
++            }
++        }
++    }
++}
++
++@Composable
++private fun BoxScope.Home(model: WatchModel, notes: () -> Unit, allow: () -> Unit, place: () -> Unit, stop: () -> Unit) {
      Middle {
-         if (model.ready) Mark(R.drawable.ic_check, Gold)
+-        if (model.ready) Mark(R.drawable.ic_check, Gold)
++        // What is still to do, until it is done; never over an answer. The sign makes room for it.
++        val (bell, face) = (model.quiet && model.allowed && model.notesOff) to (model.quiet && model.allowed && model.faceOff)
++        if (bell) Todo(tr("Allow notifications"), Gold, OnGold, notes)
++        if (bell || face) {}
++        else if (model.ready) Mark(R.drawable.ic_check, Gold)
          else Mark(R.drawable.ic_launcher_monochrome, if (model.helps.isEmpty()) Gold else Soft)
-@@ -104,6 +161,8 @@ private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit
+         Line(model.status)
          // The version and build, as on the other apps' home screens: the build without the billion Play needs (build.gradle.kts).
          val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE % 1_000_000_000})"
          Text(version, Modifier.semantics { contentDescription = tr("Version {0}", version) }, color = Soft, fontSize = 10.sp, lineHeight = 12.sp)
-+        if (model.allowed && model.notesOff) Row(Modifier.heightIn(min = 40.dp).background(Raised, RoundedCornerShape(20.dp)).clickable(onClick = notes).padding(horizontal = 14.dp, vertical = 6.dp),
-+            verticalAlignment = Alignment.CenterVertically) { Text(tr("Show when your phone asks?") + " " + tr("Allow"), color = Gold, fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center) }
++        if (face) Todo(tr("Add as complication"), Raised, Gold, place)
          if (!model.allowed) Round(R.drawable.ic_yes, tr("Allow"), Gold, OnGold, onClick = allow)
      }
      if (model.helps.isNotEmpty() && model.allowed) IconButton(stop, Modifier.align(Alignment.BottomCenter).size(48.dp)) {
+@@ -111,6 +176,13 @@ private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit
+     }
+ }
+ 
++/** One thing to do, one press. */
++@Composable
++private fun Todo(line: String, back: Color, front: Color, act: () -> Unit) =
++    Box(Modifier.heightIn(min = 40.dp).background(back, RoundedCornerShape(20.dp)).clickable(onClick = act).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
++        Text(line, color = front, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
++    }
++
+ @Composable
+ private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
+     BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..d9af1b3 100644
+index fccefbf..6e98d5f 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1434,12 +1535,12 @@ index fccefbf..d9af1b3 100644
                  // Locked: what it helps cannot be read, and is still so.
 -                if (now.isNotEmpty() || !any) helps = now
 +                if (now != null && (now.isNotEmpty() || !any)) helps = now
-+                notesOff = front && any && may && prefs.getBoolean(NOTES, false) && !Wake.mayNotify(app)
-+                askNotes = front && any && may && joining == null && !prefs.getBoolean(NOTES, false) && !Wake.mayNotify(app)
++                notesOff = front && may && !Wake.mayNotify(app)
++                faceOff = front && may && !Face.there(app)
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +168,210 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +168,214 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -1479,9 +1580,9 @@ index fccefbf..d9af1b3 100644
 +    private var pressedFor = false
 +    /** The activity goes to the back: opened by a notice, it stays no longer than that took. */
 +    var leave: (() -> Unit)? = null
-+    /** "Show when your phone asks?": once, after joining. */
-+    var askNotes by mutableStateOf(false); private set
-+    /** Asked before, and off: nobody hears the phone while this is closed, and the page says so. */
++    /** The mark is on no face of the watch. */
++    var faceOff by mutableStateOf(false); private set
++    /** Off: nobody hears the phone while this is closed, and the page says so each time until it is done. */
 +    var notesOff by mutableStateOf(false); private set
 +
 +    /** Main thread. [done] once, when nothing is held any more. */
@@ -1648,11 +1749,15 @@ index fccefbf..d9af1b3 100644
 +        if (front && joining == null) leave?.invoke()
 +    }
 +
-+    fun notesAnswered() { prefs.edit().putBoolean(NOTES, true).apply(); askNotes = false; io.execute { listen() }; refresh() }
++    /** Android has been asked for them once: it may have refused for good. */
++    val notesAsked get() = prefs.getBoolean(NOTES, false)
++    /** Nothing is asked, added or said at this moment: the first page may show what is still to do. */
++    val quiet: Boolean get() = joining == null && trouble == null && helped == null
++    fun notesAnswered() { prefs.edit().putBoolean(NOTES, true).apply(); io.execute { listen() }; refresh() }
  
      // ------------------------------------------------------------- joining
  
-@@ -193,11 +426,12 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,11 +430,12 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
@@ -1666,7 +1771,7 @@ index fccefbf..d9af1b3 100644
              }
          }
      }
-@@ -219,15 +453,35 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +457,35 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
@@ -1760,8 +1865,23 @@ index 1c8d6f7..7e22149 100644
  
      /** Both ways the bytes are only ours: opened here, or written for this. */
      override fun done(bytes: ByteArray) { bytes.fill(0); tidy() }
+diff --git a/android/watch/src/main/res/drawable/ic_face.xml b/android/watch/src/main/res/drawable/ic_face.xml
+new file mode 100644
+index 0000000..4e5c519
+--- /dev/null
++++ b/android/watch/src/main/res/drawable/ic_face.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- The shield of ic_launcher_monochrome.xml without the launcher's wide margin: for the watch's face. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp" android:height="24dp"
++    android:viewportWidth="48" android:viewportHeight="48">
++    <group android:translateX="-30" android:translateY="-30.54">
++        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M54,32.4 L72.36,38.88 L72.36,51.84 C72.36,63.72 64.8,72.36 54,76.68 C43.2,72.36 35.64,63.72 35.64,51.84 L35.64,38.88 Z M51.84,54.5 A4.32,4.32 0 1,1 56.16,54.5 L57.51,63.72 L50.49,63.72 Z" />
++    </group>
++</vector>
 diff --git a/i18n/words/de.json b/i18n/words/de.json
-index daa6eec..35ebdf8 100644
+index daa6eec..69c71df 100644
 --- a/i18n/words/de.json
 +++ b/i18n/words/de.json
 @@ -1879,5 +1879,15 @@
@@ -1777,12 +1897,12 @@ index daa6eec..35ebdf8 100644
 + "Send code": "Code senden",
 + "Request ended. Open Vulti again": "Anfrage beendet. Öffne Vulti erneut",
 + "Help {0} unlock one more vault?": "{0} beim Entsperren eines weiteren Tresors helfen?",
-+ "Show when {0} asks?": "Anzeigen, wenn {0} anfragt?",
-+ "Show when your phone asks?": "Anzeigen, wenn dein Telefon anfragt?",
-+ "Allow notifications": "Benachrichtigungen erlauben"
++ "Allow notifications": "Benachrichtigungen erlauben",
++ "Add as complication": "Als Komplikation hinzufügen",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "Halte das Zifferblatt gedrückt. Wähle Anpassen, dann Komplikationen, dann Vulti"
  }
 diff --git a/i18n/words/es.json b/i18n/words/es.json
-index f3e4585..ab08c81 100644
+index f3e4585..ac3681a 100644
 --- a/i18n/words/es.json
 +++ b/i18n/words/es.json
 @@ -1879,5 +1879,15 @@
@@ -1798,12 +1918,12 @@ index f3e4585..ab08c81 100644
 + "Send code": "Enviar código",
 + "Request ended. Open Vulti again": "La solicitud terminó. Abre Vulti de nuevo",
 + "Help {0} unlock one more vault?": "¿Ayudar a {0} a desbloquear otra bóveda?",
-+ "Show when {0} asks?": "¿Mostrar cuando {0} lo pida?",
-+ "Show when your phone asks?": "¿Mostrar cuando tu teléfono lo pida?",
-+ "Allow notifications": "Permitir notificaciones"
++ "Allow notifications": "Permitir notificaciones",
++ "Add as complication": "Añadir como complicación",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "Mantén pulsada la esfera. Elige Personalizar, luego Complicaciones y luego Vulti"
  }
 diff --git a/i18n/words/fr.json b/i18n/words/fr.json
-index 718febc..95c5525 100644
+index 718febc..25c0f61 100644
 --- a/i18n/words/fr.json
 +++ b/i18n/words/fr.json
 @@ -1879,5 +1879,15 @@
@@ -1819,12 +1939,12 @@ index 718febc..95c5525 100644
 + "Send code": "Envoyer le code",
 + "Request ended. Open Vulti again": "Demande terminée. Rouvrez Vulti",
 + "Help {0} unlock one more vault?": "Aider {0} à déverrouiller un coffre de plus ?",
-+ "Show when {0} asks?": "Afficher quand {0} demande ?",
-+ "Show when your phone asks?": "Afficher quand votre téléphone demande ?",
-+ "Allow notifications": "Autoriser les notifications"
++ "Allow notifications": "Autoriser les notifications",
++ "Add as complication": "Ajouter comme complication",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "Appuyez longuement sur le cadran. Choisissez Personnaliser, puis Complications, puis Vulti"
  }
 diff --git a/i18n/words/it.json b/i18n/words/it.json
-index ea3f93a..2ca7c71 100644
+index ea3f93a..9f0995d 100644
 --- a/i18n/words/it.json
 +++ b/i18n/words/it.json
 @@ -1879,5 +1879,15 @@
@@ -1840,12 +1960,12 @@ index ea3f93a..2ca7c71 100644
 + "Send code": "Invia codice",
 + "Request ended. Open Vulti again": "Richiesta terminata. Riapri Vulti",
 + "Help {0} unlock one more vault?": "Aiutare {0} a sbloccare un’altra cassaforte?",
-+ "Show when {0} asks?": "Mostrare quando {0} chiede?",
-+ "Show when your phone asks?": "Mostrare quando il telefono chiede?",
-+ "Allow notifications": "Consenti le notifiche"
++ "Allow notifications": "Consenti le notifiche",
++ "Add as complication": "Aggiungi come complicazione",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "Tieni premuto il quadrante. Scegli Personalizza, poi Complicazioni, poi Vulti"
  }
 diff --git a/i18n/words/ja.json b/i18n/words/ja.json
-index 10aa5d7..bc34dfa 100644
+index 10aa5d7..254a1fc 100644
 --- a/i18n/words/ja.json
 +++ b/i18n/words/ja.json
 @@ -1815,5 +1815,15 @@
@@ -1861,12 +1981,12 @@ index 10aa5d7..bc34dfa 100644
 + "Send code": "コードを送信",
 + "Request ended. Open Vulti again": "リクエストは終了しました。Vultiをもう一度開いてください",
 + "Help {0} unlock one more vault?": "{0}でもう1つの保管庫のロック解除を手伝いますか？",
-+ "Show when {0} asks?": "{0}からのリクエストを表示しますか？",
-+ "Show when your phone asks?": "スマートフォンからのリクエストを表示しますか？",
-+ "Allow notifications": "通知を許可"
++ "Allow notifications": "通知を許可",
++ "Add as complication": "コンプリケーションに追加",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "文字盤を長押しし、「カスタマイズ」、「コンプリケーション」、「Vulti」の順に選びます"
  }
 diff --git a/i18n/words/ko.json b/i18n/words/ko.json
-index d89148c..50a1ede 100644
+index d89148c..682f993 100644
 --- a/i18n/words/ko.json
 +++ b/i18n/words/ko.json
 @@ -1815,5 +1815,15 @@
@@ -1882,12 +2002,12 @@ index d89148c..50a1ede 100644
 + "Send code": "코드 보내기",
 + "Request ended. Open Vulti again": "요청이 끝났습니다. Vulti를 다시 여세요",
 + "Help {0} unlock one more vault?": "{0}에서 보관함 하나를 더 잠금 해제하도록 도울까요?",
-+ "Show when {0} asks?": "{0}의 요청을 표시할까요?",
-+ "Show when your phone asks?": "휴대폰의 요청을 표시할까요?",
-+ "Allow notifications": "알림 허용"
++ "Allow notifications": "알림 허용",
++ "Add as complication": "컴플리케이션으로 추가",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "시계 화면을 길게 누르세요. 맞춤설정, 컴플리케이션, Vulti를 차례로 선택하세요"
  }
 diff --git a/i18n/words/nl.json b/i18n/words/nl.json
-index 59a4b5e..a5f0d59 100644
+index 59a4b5e..05aef7c 100644
 --- a/i18n/words/nl.json
 +++ b/i18n/words/nl.json
 @@ -1879,5 +1879,15 @@
@@ -1903,12 +2023,12 @@ index 59a4b5e..a5f0d59 100644
 + "Send code": "Code sturen",
 + "Request ended. Open Vulti again": "Verzoek beëindigd. Open Vulti opnieuw",
 + "Help {0} unlock one more vault?": "{0} helpen nog een kluis te ontgrendelen?",
-+ "Show when {0} asks?": "Tonen wanneer {0} iets vraagt?",
-+ "Show when your phone asks?": "Tonen wanneer je telefoon iets vraagt?",
-+ "Allow notifications": "Meldingen toestaan"
++ "Allow notifications": "Meldingen toestaan",
++ "Add as complication": "Toevoegen als complicatie",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "Houd de wijzerplaat ingedrukt. Kies Aanpassen, dan Complicaties, dan Vulti"
  }
 diff --git a/i18n/words/pl.json b/i18n/words/pl.json
-index 18a1b9b..fad3cda 100644
+index 18a1b9b..0335aeb 100644
 --- a/i18n/words/pl.json
 +++ b/i18n/words/pl.json
 @@ -1943,5 +1943,15 @@
@@ -1924,12 +2044,12 @@ index 18a1b9b..fad3cda 100644
 + "Send code": "Wyślij kod",
 + "Request ended. Open Vulti again": "Prośba wygasła. Otwórz Vulti ponownie",
 + "Help {0} unlock one more vault?": "Pomóc {0} odblokować jeszcze jeden sejf?",
-+ "Show when {0} asks?": "Pokazywać, gdy {0} prosi?",
-+ "Show when your phone asks?": "Pokazywać, gdy telefon prosi?",
-+ "Allow notifications": "Zezwól na powiadomienia"
++ "Allow notifications": "Zezwól na powiadomienia",
++ "Add as complication": "Dodaj jako komplikację",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "Przytrzymaj tarczę zegarka. Wybierz Dostosuj, potem Komplikacje, potem Vulti"
  }
 diff --git a/i18n/words/pt-BR.json b/i18n/words/pt-BR.json
-index e97243b..2aec540 100644
+index e97243b..cc6bea4 100644
 --- a/i18n/words/pt-BR.json
 +++ b/i18n/words/pt-BR.json
 @@ -1879,5 +1879,15 @@
@@ -1945,12 +2065,12 @@ index e97243b..2aec540 100644
 + "Send code": "Enviar código",
 + "Request ended. Open Vulti again": "O pedido terminou. Abra o Vulti de novo",
 + "Help {0} unlock one more vault?": "Ajudar {0} a desbloquear mais um cofre?",
-+ "Show when {0} asks?": "Mostrar quando {0} pedir?",
-+ "Show when your phone asks?": "Mostrar quando seu telefone pedir?",
-+ "Allow notifications": "Permitir notificações"
++ "Allow notifications": "Permitir notificações",
++ "Add as complication": "Adicionar como complicação",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "Toque e segure o mostrador. Escolha Personalizar, depois Complicações, depois Vulti"
  }
 diff --git a/i18n/words/zh-Hans.json b/i18n/words/zh-Hans.json
-index 9494a84..9e79c7d 100644
+index 9494a84..be8835d 100644
 --- a/i18n/words/zh-Hans.json
 +++ b/i18n/words/zh-Hans.json
 @@ -1815,5 +1815,15 @@
@@ -1966,7 +2086,7 @@ index 9494a84..9e79c7d 100644
 + "Send code": "发送验证码",
 + "Request ended. Open Vulti again": "请求已结束。请重新打开 Vulti",
 + "Help {0} unlock one more vault?": "帮助 {0} 再解锁一个保险库？",
-+ "Show when {0} asks?": "在 {0} 请求时显示？",
-+ "Show when your phone asks?": "在手机请求时显示？",
-+ "Allow notifications": "允许通知"
++ "Allow notifications": "允许通知",
++ "Add as complication": "添加为复杂功能",
++ "Hold the watch face. Choose Customize, then Complications, then Vulti": "长按表盘，依次选择“自定义”、“复杂功能”、“Vulti”"
  }
