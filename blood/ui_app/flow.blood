@@ -1159,8 +1159,8 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 /// one. `mine`: this log's, at version `at`. `sent_for`: the two for which a sketch went a second time.
 /// `asked`: this side's sketches that were not answered yet, which is done in their order; what is said here is of the last. `answers`: an answer is coming. `sent`: something of this side's went after that sketch: the other side takes it behind the sketch, so the
 /// fingerprint of the answer is without it, and the one that follows, for its log changes then, is with it (`next`). So it is with what its own sketch will bring out,
-/// until that was answered (`heard`). `through`: a fingerprint is here that counts all. `came`: when a change of the other side last did.
-struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, came: u64 = 0, asked: u64 = 0, asked_at: u64 = 0, answers: bool = false, heard: bool = false, sent: bool = false, next: bool = false, through: bool = false }
+/// until that was answered (`heard`). `through`: a fingerprint is here that counts all. `came`: when a change of the other side last did; `run`: in how many seconds one did, with no longer time between them than `OVER`.
+struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, came: u64 = 0, run: u64 = 0, asked: u64 = 0, asked_at: u64 = 0, answers: bool = false, heard: bool = false, sent: bool = false, next: bool = false, through: bool = false }
 
 pub fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
 
@@ -1234,9 +1234,9 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 
 /// Seconds after something went or came, in which the other side's fingerprint says whether it retired the same.
 const RETIRED_WAITS: u64 = 20
-/// Seconds without a change from a device that is linked, after which a run of them is over.
+/// Seconds without a change from a device that is linked, after which a run of them is over. What comes in one second is none: it is written at once, for a lock may follow.
 const OVER: u64 = 6
-fn Flow.is_coming(f: Flow, now: u64) -> bool { f.turn == .Linked && (f.later.is_some() || f.early.any() || f.fetch.on() || f.sketches.came != 0 && now < f.sketches.came + OVER) }
+fn Flow.is_coming(f: Flow, now: u64) -> bool { f.turn == .Linked && (f.later.is_some() || f.early.any() || f.fetch.on() || f.sketches.run > 1 && now < f.sketches.came + OVER) }
 pub fn App.is_coming(s: App) -> bool { s.flow.is_coming(s.now) || s.sharing.links.any({ l => l.is_coming(s.now) }) }
 fn only_retired(parts: [Vec<u8>]) -> bool fails { app.call.Fault } { for p in parts { if !app.link.read(p)?.raws("records").is_empty() { return false } }; true }
 /// It has: both logs are the same, and nothing goes. It has not in that time: it gets it. False: it is still waited for.
@@ -1401,6 +1401,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         if s.flow.fetch.on() && !s.flow.fetch.counted && s.flow.early.any() { s.flow.fetch.came([x.0.clone() for x in app.link.read(d)?.members("retired")]) }
         if s.flow.fetch.on() && !s.flow.fetch.counted { for b in s.sharing.aside.records { let id = app.beside.record_id(b); s.flow.fetch.ids.retain { x => x != id } } }
         s.flow.sketches.moved = s.now
+        s.flow.sketches.run = if s.now >= s.flow.sketches.came + OVER { 1 } else if s.now != s.flow.sketches.came { s.flow.sketches.run + 1 } else { s.flow.sketches.run }
         s.flow.sketches.came = s.now
         if m.has("n") { s.flow.sketches.answers = true }
         if m.has("n") && !s.flow.fetch.on() { s.flow.fetch = app.fetching.counted(m.num("n")?) }
