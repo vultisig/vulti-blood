@@ -1,0 +1,21 @@
+# The Linux package for arm64, made and tried on an arm64 machine in one job: checks/linux/arm64_runner.sh. Started by a push to its own branch alone. It keeps and hands out no file: the log has the
+# sums and what was seen. No secrets, nothing signed or released; test vaults alone, in a network of their own.
+name: linux-arm64
+on:
+  push:
+    branches: [vulti-wip/linux-arm64-run]
+permissions:
+  contents: read
+concurrency:
+  group: linux-arm64
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, path: own }
+      - run: own/checks/linux/arm64_runner.sh tools
+      - run: own/checks/linux/arm64_runner.sh build
+      - run: own/checks/linux/arm64_runner.sh walk
