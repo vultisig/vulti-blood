@@ -1724,10 +1724,11 @@ test "the picture key from the first moment: while the watch is asked, between t
             assert app.system.to_picture(t.a) && n > 0
             watch(mut t, .Picture)
             go(mut t, mut w, 12, 300)?
-            assert t.a.screen == .KeyOpen && w.asked("bye") == b + 1 && w.asked("cosign_unlock") == n && t.a.flow.stored.vault == 0 && t.a.system.wrist.name.is_empty()
-            assert t.a.typed[app.NAME].text() == name
+            assert t.a.screen == .KeyOpen && w.asked("bye") == b + 1 && w.asked("cosign_unlock") == n && t.a.flow.stored.vault == 0
+            // Kept, and in no field: nothing of the page has it.
+            assert t.a.name_held() && t.a.name_copy() == name && t.a.typed[app.NAME].is_empty()
             do(mut t, .Done)
-            assert t.a.screen == .Locked && t.a.typed[app.NAME].is_empty()
+            assert t.a.screen == .Locked && !t.a.name_held() && t.a.typed[app.NAME].is_empty()
             go(mut t, mut w, 2)?
         }
         t.end()
@@ -2155,7 +2156,7 @@ fn sought(mut t: app.two_tests.Two, os: app.os.Os) needs { key_shares.Vc, std.sy
     go(mut t, mut w, 2)?
     app.two_tests.scan(mut t.b, t.a.flow.qr)
     go(mut t, mut w, 10)?
-    assert t.a.open.there() && !t.a.system.wrist.later && !t.a.system.wrist.both && t.a.system.wrist.name.is_empty()
+    assert t.a.open.there() && !t.a.system.wrist.later && !t.a.system.wrist.both && !t.a.name_held()
     let over = w.asked("cosign_unlock")
     go(mut t, mut w, 5, 1000)?
     assert w.asked("cosign_unlock") == over
@@ -2300,6 +2301,7 @@ test "every state of the watch at an unlock: its line, its button, the other way
             t.a.flow.qr = "vulti://tests/made-up-code"
             stands_at(mut t.a, x, one)
             if tries { t.a.system.wrist.later = true; t.a.system.wrist.unfound = false }
+            provide { app.host.Quiet } { app.hold_name(mut t.a, NAME) }
             if app.system.watch_stand(t.a) != x { fail app.call.Fault { tag: app.call.OTHER, why: "${os == .Ios} $one $x is ${app.system.watch_stand(t.a)}" } }
             let page = seen(mut t.a)
             let (line, runs) = (app.system.stand_line(x), x == .Asking || x == .Tap)
@@ -2340,6 +2342,54 @@ test "every state of the watch at an unlock: its line, its button, the other way
         } } } }
         // Android has no page to put Vulti on a watch from: no such button there.
         assert app.system.stand_mends(.Missing, .Ios) == "Install" && app.system.stand_mends(.Missing, .Android).is_empty()
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "what asks the watch again goes by whether the name is still there: Try again and Ask again with it; Unlock without it, which opens the name's page with the cursor in its field; no page before the check tells" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        t.add()
+        t.lock()
+        state(mut t, REACH | PAIRED | APP_)
+        for os in [app.os.Os.Ios, app.os.Os.Android] { for one in [true, false] { for (x, says) in [(app.system.WatchStand.Nobody, "Try again"), (.Away, "Try again"), (.Declined, "Ask again"), (.Unknown, "Fix it")] {
+            t.a.words.os = os
+            t.a.flow.turn = if one { .None } else { .Hello }
+            t.a.flow.qr = "vulti://tests/made-up-code"
+            stands_at(mut t.a, x, one)
+            provide { app.host.Quiet } { app.hold_name(mut t.a, NAME) }
+            let page = seen(mut t.a)
+            assert t.a.name_held() && has(page, "AXButton $says") && !has(page, "AXButton Unlock")
+            let was = places(mut t.a, [says])
+            t.a.todo = []
+            watch(mut t, .Mend)
+            assert t.a.todo.len() == 1 && t.a.todo[0] is .System { work: .AskWatchAgain }
+            t.a.todo = []
+            // It goes while the page is there, and the page is drawn anew for that.
+            let drawn = t.a.version
+            app.drop_name(mut t.a)
+            assert t.a.version > drawn && app.system.watch_stand(t.a) == x
+            page = seen(mut t.a)
+            for b in ["Try again", "Ask again", "Fix it"] { assert !has(page, "AXButton $b") }
+            let now = places(mut t.a, ["Unlock"])
+            assert has(page, "AXButton Unlock") && has(page, "AXButton Picture key") && has(page, "AXButton Cancel") && now[0].y == was[0].y
+            let w = app.screens_tests.walk(std.mem.replace(mut t.a, app.App.new(app.words.Words.english())))
+            let pressed = w.press("Unlock")
+            w.draw()
+            let on = w.scene.focused() == w.s.field_id(app.NAME)
+            t.a = std.mem.replace(mut w.s, app.App.new(app.words.Words.english()))
+            assert pressed == "" && on && t.a.screen == (app.Screen.VaultName { create: false }) && t.a.todo.is_empty()
+            // Before the check: nothing tells whether a name is there.
+            let without = seen(mut t.a)
+            provide { app.host.Quiet } { app.hold_name(mut t.a, NAME) }
+            assert seen(mut t.a) == without
+            do(mut t, .Done)
+            let home = seen(mut t.a)
+            provide { app.host.Quiet } { app.hold_name(mut t.a, NAME) }
+            assert t.a.screen == .Locked && seen(mut t.a) == home
+            app.drop_name(mut t.a)
+        } } }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
@@ -3647,6 +3697,311 @@ test "the offer of a watch after an unlock: one line with the watch's name, Turn
             do(mut t, .Done)
             assert t.a.screen == .Unlocked && t.a.open.there()
         }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+// ------------------------------------------------------- the name, typed once
+
+/// A phone: its clock that counts sleep, and its picture chooser, which answers when the test says so.
+struct Phone { at: u64 = 5000000, last: u64 = 0, came: Option<ui_shell.jobs.Answer> = .None, clock: bool = true, away: bool = false }
+layer Chooser(p: std.sync.Shared<std.sync.Mutex<Phone>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let j = move job
+        let opens = j is .Open { .. }
+        app.host.spent(move j)
+        if !opens { return 0 }
+        std.sync.Shared.with_mutex<Phone, u64>(p, |mut x: Phone| -> u64 { x.last += 1; x.last })
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        std.sync.Shared.with_mutex<Phone, Option<ui_shell.jobs.Answer>>(p, |mut x: Phone| -> Option<ui_shell.jobs.Answer> { if ticket != x.last { return .None }; std.mem.replace(mut x.came, .None) })
+    }
+    fn leave(_ticket: u64) { }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .PutAway { return std.sync.Shared.with_mutex<Phone, app.host.Said>(p, |mut x: Phone| -> app.host.Said { if x.away { .Yes } else { .No } }) }
+        if !(ask is .Boot) { return .No }
+        std.sync.Shared.with_mutex<Phone, app.host.Said>(p, |mut x: Phone| -> app.host.Said { if x.clock { .Text { text: "${x.at * 1000000}" } } else { .Failed } })
+    }
+}
+fn phone() -> std.sync.Shared<std.sync.Mutex<Phone>> { std.sync.Shared.new_mutex<Phone>(Phone {}) }
+fn passes(p: std.sync.Shared<std.sync.Mutex<Phone>>, ms: u64) { std.sync.Shared.with_mutex<Phone, ()>(p, |mut x: Phone| { x.at += ms }) }
+/// The chooser closes, with a picture or with none.
+fn closes(p: std.sync.Shared<std.sync.Mutex<Phone>>, picture: bool) { std.sync.Shared.with_mutex<Phone, ()>(p, |mut x: Phone| { x.came = .Some(if picture { .File { path: "a.png", bytes: [1, 2, 3] } } else { .Cancelled }) }) }
+/// One turn of A with that phone.
+fn work_on(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { Chooser(p), app.Inline(waiting), app.device.Memory(t.da), app.device.Guarded(t.ka), app.device.Scrap(paper), app.link.Wire(t.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 50) } {
+        app.work(mut t.a)
+        for _ in 0..12 { if t.a.out == 0 { break }; app.work(mut t.a) }
+    }
+}
+/// Another user's session comes to the front of a computer.
+layer Another: app.notices.Notices { fn next() -> Option<ui_shell.lock_on.Event> { .Some(.OtherAccount) } }
+fn another_user(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { Another, Chooser(p), app.Inline(waiting), app.device.Memory(t.da), app.device.Guarded(t.ka), app.device.Scrap(paper), app.link.Wire(t.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 50) } { t.a.heed() }
+}
+/// What the shell tells.
+fn leaves(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>, chooser: bool) { provide { Chooser(p) } { app.name_left(mut t.a, chooser) } }
+fn returns(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>) { provide { Chooser(p) } { app.name_back(mut t.a) } }
+fn press_choose(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { do(mut t, .Sharing { msg: .ChooseImage }); work_on(mut t, p) }
+/// From the locked home to the picture key's page, the name given and the check passed.
+fn to_picture(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    unlock(mut t)
+    work_on(mut t, p)
+    assert t.a.screen == .KeyOpen && t.a.name_held() && t.a.typed[app.NAME].is_empty()
+}
+/// The bytes that came are no picture here: the key that the picture would have had is handed on instead, as the search does (to make one takes a minute).
+fn has_key(mut t: app.two_tests.Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.a.todo.retain { d => !(d is .Image { .. }) }
+    provide { app.device.Memory(t.da), app.device.Guarded(t.ka), app.link.Wire(t.wire, "Mac A") } { app.key_read(mut t.a, app.keys.open_code(t.code, LAMPS)?, true)? }
+}
+/// The picture's page asks for the name again, and opens with it.
+fn asks_name(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    has_key(mut t)?
+    work_on(mut t, p)
+    let x = seen(mut t.a)
+    assert t.a.screen == (app.Screen.EmergencyOpen { code: false }) && !t.a.open.there() && x.contains("Vault name") && x.contains("Your vault name")
+    t.a.typed[app.NAME].set(NAME)
+    do(mut t, .Submit)
+    work_on(mut t, p)
+    assert t.a.open.there()
+}
+/// A phone whose vault a picture key opens, locked.
+fn one_locked(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.a.words.os = .Android
+    code(mut t)?
+    do(mut t, .Lock)
+    for _ in 0..3 { work_on(mut t, p) }
+    assert t.a.screen == .Locked && !t.a.open.there() && !t.a.name_held()
+}
+
+test "the name is typed once: it is there for the picture's page, whichever comes first, the picture or the app; it opens nothing before the app is in front, and is gone after" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for first in [true, false] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let p = phone()
+            defer std.sync.Shared.release_mutex<Phone>(move p)
+            one_locked(mut t, p)?
+            to_picture(mut t, p)
+            press_choose(mut t, p)
+            leaves(mut t, p, true)
+            assert t.a.name_held()
+            passes(p, 110000)
+            if first { closes(p, true); work_on(mut t, p) } else { returns(mut t, p) }
+            assert t.a.name_held()
+            passes(p, 2900)
+            if first {
+                // The key is found before the app is seen again.
+                has_key(mut t)?
+                work_on(mut t, p)
+                assert t.a.name_held() && !t.a.open.there() && !t.a.is_running("open")
+                returns(mut t, p)
+            } else { closes(p, true); work_on(mut t, p); assert t.a.name_held(); has_key(mut t)? }
+            assert !seen(mut t.a).contains("Your vault name")
+            work_on(mut t, p)
+            assert t.a.open.there() && !t.a.name_held() && t.a.typed[app.NAME].is_empty()
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// Each way in which it goes, by itself: from the page with the chooser open, unless it says otherwise. True: it was gone at once, before a turn of the app.
+fn goes_by(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>, way: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    match way {
+        "Cancel" => do(mut t, .Done)
+        "no picture" => { leaves(mut t, p, true); returns(mut t, p); closes(p, false); work_on(mut t, p) }
+        "dark" => { leaves(mut t, p, true); app.name_dark(mut t.a) }
+        "a lock" => { t.a.todo.push(.Lock); work_on(mut t, p) }
+        "two minutes" => { leaves(mut t, p, true); passes(p, 119999); work_on(mut t, p); assert t.a.name_held(); passes(p, 1); work_on(mut t, p) }
+        "frozen" => { leaves(mut t, p, true); passes(p, 120000); returns(mut t, p) }
+        "frozen, with its picture" => { leaves(mut t, p, true); passes(p, 7200000); closes(p, true); work_on(mut t, p) }
+        "back without the answer" => { leaves(mut t, p, true); passes(p, 10); returns(mut t, p); passes(p, 2999); work_on(mut t, p); assert t.a.name_held(); passes(p, 1); work_on(mut t, p) }
+        "the answer, and not back" => { leaves(mut t, p, true); passes(p, 10); closes(p, true); work_on(mut t, p); t.a.todo = []; passes(p, 2999); work_on(mut t, p); assert t.a.name_held(); passes(p, 1); work_on(mut t, p) }
+        "left another way" => leaves(mut t, p, false)
+        "left from the chooser another way" => { leaves(mut t, p, true); leaves(mut t, p, false) }
+        "a second chooser" => {
+            leaves(mut t, p, true)
+            closes(p, true)
+            returns(mut t, p)
+            work_on(mut t, p)
+            assert t.a.name_held()
+            t.a.todo = []
+            press_choose(mut t, p)
+            leaves(mut t, p, true)
+        }
+        "another page" => { t.a.screen = .Scanning; work_on(mut t, p) }
+        "no clock" => { std.sync.Shared.with_mutex<Phone, ()>(p, |mut x: Phone| { x.clock = false }); work_on(mut t, p) }
+        "the switch is off" => { t.a.held_name.under_chooser = false; leaves(mut t, p, true) }
+        _ => assert false
+    }
+}
+
+test "the name goes at Cancel, with no picture, as the screen goes dark, at a lock, after two minutes, also of an app that was frozen, without the answer or the return, and with its page; then its field is there again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let p = phone()
+        defer std.sync.Shared.release_mutex<Phone>(move p)
+        one_locked(mut t, p)?
+        for way in ["Cancel", "no picture", "dark", "a lock", "two minutes", "frozen", "frozen, with its picture", "back without the answer", "the answer, and not back", "left another way", "left from the chooser another way", "a second chooser", "another page", "no clock", "the switch is off"] {
+            to_picture(mut t, p)
+            press_choose(mut t, p)
+            goes_by(mut t, p, way)
+            if t.a.name_held() { fail app.call.Fault { tag: app.call.OTHER, why: "kept: $way" } }
+            std.sync.Shared.with_mutex<Phone, ()>(p, |mut x: Phone| { x.clock = true; x.came = .None })
+            t.a.held_name.under_chooser = true
+            returns(mut t, p)
+            do(mut t, .Done)
+            work_on(mut t, p)
+        }
+        // The chooser gets what is left of the two minutes, which run from the check.
+        to_picture(mut t, p)
+        passes(p, 70000)
+        work_on(mut t, p)
+        press_choose(mut t, p)
+        leaves(mut t, p, true)
+        passes(p, 49999)
+        work_on(mut t, p)
+        assert t.a.name_held()
+        passes(p, 1)
+        work_on(mut t, p)
+        assert !t.a.name_held()
+        returns(mut t, p)
+        do(mut t, .Done)
+        work_on(mut t, p)
+        // Left with no chooser of this page's: a question of Android's that lies over the app is none.
+        to_picture(mut t, p)
+        leaves(mut t, p, true)
+        assert !t.a.name_held()
+        returns(mut t, p)
+        do(mut t, .Done)
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the switch, on and off: on, the picture opens with nothing more to type; off, its page asks for the name and opens with it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for on in [true, false] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let p = phone()
+            defer std.sync.Shared.release_mutex<Phone>(move p)
+            one_locked(mut t, p)?
+            t.a.held_name.under_chooser = on
+            to_picture(mut t, p)
+            press_choose(mut t, p)
+            leaves(mut t, p, true)
+            assert t.a.name_held() == on
+            returns(mut t, p)
+            closes(p, true)
+            work_on(mut t, p)
+            if on { has_key(mut t)?; work_on(mut t, p); assert t.a.open.there() } else { asks_name(mut t, p)? }
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the name that is kept is in no file, field or line of the page; a code's page asks for the passphrase alone; and it ends with the app" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let p = phone()
+        defer std.sync.Shared.release_mutex<Phone>(move p)
+        one_locked(mut t, p)?
+        to_picture(mut t, p)
+        press_choose(mut t, p)
+        leaves(mut t, p, true)
+        work_on(mut t, p)
+        assert !std.sync.Shared.with_mutex<app.device.Files, bool>(t.da, |mut f: app.device.Files| -> bool { f.hold(NAME) })
+        for f in t.a.typed { assert f.is_empty() }
+        assert !seen(mut t.a).contains(NAME) && !t.a.notice.contains(NAME) && !t.a.error.contains(NAME)
+        returns(mut t, p)
+        closes(p, true)
+        work_on(mut t, p)
+        t.a.todo = []
+        std.text.zeroize(mut t.a.scanned)
+        t.a.scanned = t.code.clone()
+        t.a.screen = .EmergencyOpen { code: true }
+        work_on(mut t, p)
+        let x = seen(mut t.a)
+        assert x.contains("Passphrase") && !x.lower().contains("vault name") && !x.contains(NAME) && !t.a.ready()
+        t.a.typed[app.PHRASE].set(LAMPS)
+        assert t.a.ready()
+        do(mut t, .Submit)
+        work_on(mut t, p)
+        assert t.a.open.there() && !t.a.name_held()
+        do(mut t, .Lock)
+        for _ in 0..3 { work_on(mut t, p) }
+        to_picture(mut t, p)
+        t.a.close()
+        assert !t.a.name_held()
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a computer: another window wipes nothing and the picture that is dragged in opens; a lock, another user's session, the hidden app, its closed window and two minutes from the check wipe the name, and then its field is there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for way in ["dragged", "a lock", "another user", "hidden", "closed", "two minutes"] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let p = phone()
+            defer std.sync.Shared.release_mutex<Phone>(move p)
+            one_locked(mut t, p)?
+            t.a.words.os = .Mac
+            to_picture(mut t, p)
+            t.a.frontmost = false
+            work_on(mut t, p)
+            passes(p, 119999)
+            work_on(mut t, p)
+            assert t.a.name_held()
+            match way {
+                "dragged" => { has_key(mut t)?; work_on(mut t, p); assert t.a.open.there() && !t.a.name_held() }
+                "a lock" => { t.a.todo.push(.Lock); work_on(mut t, p); assert !t.a.name_held() }
+                "another user" => { another_user(mut t, p); assert !t.a.name_held() }
+                "hidden" => { std.sync.Shared.with_mutex<Phone, ()>(p, |mut x: Phone| { x.away = true }); work_on(mut t, p); assert !t.a.name_held(); std.sync.Shared.with_mutex<Phone, ()>(p, |mut x: Phone| { x.away = false }); asks_name(mut t, p)? }
+                "closed" => { do(mut t, .MainClosed); assert !t.a.name_held() }
+                _ => { passes(p, 1); work_on(mut t, p); assert !t.a.name_held(); asks_name(mut t, p)? }
+            }
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "Try again asks by the one name that is kept; after the app was left there is none, and it leads to the name's page" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        w.refuses = true
+        unlock(mut t)
+        go(mut t, mut w, 3)?
+        let asked = w.asked("cosign_unlock")
+        assert app.system.at_code(t.a) && t.a.name_held()
+        watch(mut t, .Again)
+        go(mut t, mut w, 3)?
+        assert app.system.at_code(t.a) && t.a.name_held() && w.asked("cosign_unlock") == asked + 1
+        provide { app.host.Quiet } { app.name_left(mut t.a, false); app.name_back(mut t.a) }
+        assert app.system.at_code(t.a) && !t.a.name_held()
+        w.refuses = false
+        watch(mut t, .Again)
+        go(mut t, mut w, 3)?
+        assert t.a.screen == (app.Screen.VaultName { create: false }) && w.asked("cosign_unlock") == asked + 1 && t.a.typed[app.NAME].is_empty()
+        t.a.typed[app.NAME].set(NAME)
+        do(mut t, .Submit)
+        go(mut t, mut w, 6, 400)?
+        assert t.a.open.there() && !t.a.name_held() && w.asked("cosign_unlock") == asked + 2
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

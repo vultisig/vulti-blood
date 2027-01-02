@@ -1150,7 +1150,7 @@ pub enum Wanted {
 /// An image is read whole up to this.
 const IMAGE_MOST: u64 = 1 << 26
 /// "Choose image": the answer goes where a dropped one goes.
-pub fn choose_image(mut s: app.App) { s.ask(.Run, .Open { ask: ui_shell.panel.Ask { kind: .Image }, most: IMAGE_MOST }, .Sharing { wanted: .Image }) }
+pub fn choose_image(mut s: app.App) needs { app.host.Host } { app.name_chooser(mut s); s.ask(.Run, .Open { ask: ui_shell.panel.Ask { kind: .Image }, most: IMAGE_MOST }, .Sharing { wanted: .Image }) }
 
 /// A panel's answer over the open vault. True: a job goes on with it.
 fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool needs { app.device.Disk, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
@@ -1261,7 +1261,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .KeyCopy => s.key_copy(move a),
         .Exchanged => app.exchange.heard(mut s, move a)
         .KeyCame { n } => s.key_came(n, move a),
-        .Image => { if move app.filer.opened(move a, unwritten())? is .Some(f) { let x = f; s.todo.push(.Image { bytes: move x.bytes }) } }
+        .Image => { app.name_answer(mut s, a is .File { .. }); if move app.filer.opened(move a, unwritten())? is .Some(f) { let x = f; s.todo.push(.Image { bytes: move x.bytes }) } }
         .RestoreFile => { s.sharing.busy = false; s.restore_chosen(move a) }
         w => {
             // On its page: what fails is said there.

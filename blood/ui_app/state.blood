@@ -645,6 +645,8 @@ pub struct App {
     items: app.items.State = app.items.State {}
     sharing: app.sharing.State = app.sharing.State {}
     system: app.system.State = app.system.State {}
+    /// The name that an unlock's first page was given (core/held_name.blood). SECRET.
+    held_name: HeldName = HeldName {}
 }
 
 fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
@@ -668,6 +670,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
     s.check_asked = 0
+    drop_name(mut s)
     s.incoming.reading = false
     s.let_key = true
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
@@ -1126,7 +1129,7 @@ pub fn App.ready(s: App) -> bool {
         .NoSuchVault => s.devices != 0 && s.name_ok(NAME) && s.names_same()
         .EmergencyForm => s.form_is_picture() || s.phrase_problem().is_none() && s.typed[PHRASE].same(s.typed[PHRASE_AGAIN])
         .CheckKey { code } => code && !s.typed[PHRASE].is_empty()
-        .EmergencyOpen { code } => s.name_ok(NAME) && (!code || !s.typed[PHRASE].is_empty())
+        .EmergencyOpen { code } => (s.name_ok(NAME) || s.name_held()) && (!code || !s.typed[PHRASE].is_empty())
         _ => true
     }
 }
@@ -1677,6 +1680,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .MainClosed => {
             s.window = false
             eye_close(mut s)
+            drop_name(mut s)
             if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }
             if !app.system.stays(s) { c.forget_copied(); c.quit() }
         }

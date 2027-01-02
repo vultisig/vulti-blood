@@ -101,6 +101,8 @@ pub const UNFOCUSED: i32 = 13
 pub const WRIST: i32 = 40
 /// The phone itself was locked (Guard.java).
 pub const LOCKED: i32 = 41
+/// Its screen went off, whether it locks with that or not (Guard.java).
+pub const DARK: i32 = 42
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -573,7 +575,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .LetGo => yes(asked(LET_GO, [], []).is_some())
             .Permits => told(PERMITS, [], [])
             .Joins => .Yes
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ToFront | .WatchApp | .ByProcessor | .Tongue => .No
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .PutAway | .ToFront | .WatchApp | .ByProcessor | .Tongue => .No
         }
     }
 }

@@ -59,8 +59,13 @@ test "pictures of the watch's pages" {
                 if (x == .Missing && os == .Android) || (x == .WearUnlock && os == .Ios) { continue }
                 t.a.flow.turn = if one { .None } else { .Hello }
                 t.a.flow.qr = "vulti://pictures/made-up-code-0123456789"
-                app.d_watch_tests.stands_at(mut t.a, x, one)
-                shoot(mut t.a, "$to/$kind-${if one { "one-device" } else { "two-devices" }}-${"${x}".lower().replace("watchstand.", "")}", app.draw)
+                // With the name still kept, and where the button goes by it, without.
+                for gone in [false, true] {
+                    if gone && !(x is .Away | .Declined | .Nobody | .Unknown) { continue }
+                    app.d_watch_tests.stands_at(mut t.a, x, one)
+                    if gone { app.drop_name(mut t.a) } else { provide { app.host.Quiet } { app.hold_name(mut t.a, "pictures") } }
+                    shoot(mut t.a, "$to/$kind-${if one { "one-device" } else { "two-devices" }}-${"${x}".lower().replace("watchstand.", "")}${if gone { "-no-name" } else { "" }}", app.draw)
+                }
             } }
         }
         // The other device's code, a press away; and the page before the face, the finger or the PIN, with nothing of the watch.

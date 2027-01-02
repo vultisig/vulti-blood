@@ -77,8 +77,8 @@ fn WatchCode.wipe(mut c: WatchCode) { if std.mem.replace(mut c.whole, .None) is 
 pub struct Wrist {
     adding: Vec<AddWatch> = [], left: Vec<AddWatch> = []
     helping: Vec<HelpWatch> = []
-    /// The watch is asked to open `flow.stored`, and then the open vault while the person reads who opened it. `name`: the vault's. SECRET.
-    asking: bool = false, opened: u64 = 0, shown_at: u64 = 0, name: str = ""
+    /// The watch is asked to open `flow.stored`, and then the open vault while the person reads who opened it.
+    asking: bool = false, opened: u64 = 0, shown_at: u64 = 0
     /// Android: the code, or this device's for another one, is on the screen already, and the watch is still called: it is asked when it comes (`later`),
     /// beside the other device's (`both`).
     later: bool = false, both: bool = false
@@ -190,15 +190,14 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
 pub fn to_picture(s: app.App) -> bool {
     if s.open.there() || s.unread || s.system.wrist.opened != 0 { return false }
     if s.screen is .System { screen } { return screen is .CodeOpen { .. } }
-    s.system.wrist.asking && s.screen is .Working { .. } || s.screen == .Hosting && s.flow.turn == .Hello && !s.system.wrist.name.is_empty()
+    s.system.wrist.asking && s.screen is .Working { .. } || later_scan(s)
 }
-/// The watch's notice goes, and the name that was typed for it is not typed again: it stands in the picture's form, and goes with that page as any other.
+/// The watch's notice goes, and the name that was typed for it is not typed again: it is kept for that page as core/held_name.blood has it, and stands in no field. Where it is
+/// gone already the page asks for it.
 fn picture_instead(mut s: app.App) {
-    let (name, then) = (vault.text.own(s.system.wrist.name), s.system.wrist.after)
-    defer std.text.zeroize(mut name)
-    s.stop()
+    let then = s.system.wrist.after
+    s.stop_but_name()
     s.system.wrist.after = then
-    if !name.is_empty() { let _ = s.typed[app.NAME].set(name) }
     s.screen = .KeyOpen
 }
 /// What is in the way of adding a watch, as the system says it now: the page that comes before changes with it.
@@ -261,8 +260,6 @@ fn wrist_stopped(mut s: app.App) {
     let later = std.mem.replace(mut s.system.wrist.later, false) && later_code(s)
     if std.mem.replace(mut s.system.wrist.asking, false) || s.system.wrist.opened != 0 || later || both { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }
     app.call.end(std.mem.replace(mut s.system.wrist.opened, 0))
-    std.text.zeroize(mut s.system.wrist.name)
-    s.system.wrist.name = ""
     for h in mut s.system.wrist.helping { h.until = 1 }
 }
 /// The app ends.
@@ -467,19 +464,15 @@ fn end_left(mut s: app.App) needs { app.link.Link } {
 
 /// Before this device's code shows (`unlockWithCosigner`): the watch is asked for the vault in `flow`, or for its decoy the same way. False: the code
 /// for another device is what comes now.
-pub fn ask_watch(mut s: app.App, name: str) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+pub fn ask_watch(mut s: app.App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let one = s.flow.stored.one_device()
-    std.text.zeroize(mut s.system.wrist.name)
     // No watch helps: its picture key's page, after the same name and the same check.
     if one && !s.system.cosign.helped {
-        s.system.wrist.name = ""
         let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
         v.end()
         s.screen = .KeyOpen
         return true
     }
-    // For "Try again", on this device's code and, where a watch helps, beside the one for another device; wiped as the page goes (`wrist_stopped`) or the vault opens (`later_round`).
-    s.system.wrist.name = if one || !s.system.watch.phone.is_empty() && s.system.watch.any { vault.text.own(name) } else { "" }
     // The watch may have said that it holds the ask while the person was still typing the PIN.
     if watch_asked(mut s)? { beside_held(mut s); return true }
     if one { watch_silent(mut s) }
@@ -601,7 +594,7 @@ fn beside_code(mut s: app.App) needs { app.device.Keys, app.link.Link, key_share
     s.system.watch.at(at)
 }
 fn seek_over(mut s: app.App) { s.system.wrist.seek = 0; s.system.wrist.next_ask = 0; s.system.wrist.rests = false; s.system.wrist.recall = 0 }
-/// After the last ask of this press the link is kept and the page has "Try again".
+/// After the last ask of this press the link is kept and the page has a button to ask again.
 fn rest(mut s: app.App, on_page: bool) {
     // Another way in was taken between two asks: the notice goes, as with one that is still asked.
     if !on_page && !s.system.watch.phone.is_empty() { s.system.watch.phone[0].press_over() }
@@ -659,7 +652,6 @@ fn later_code(s: app.App) -> bool { if s.screen is .System { screen } { screen i
 fn later_scan(s: app.App) -> bool { s.screen == .Hosting && s.flow.turn == .Hello && !s.open.there() }
 /// It may still come, as long as it is called and nothing else has begun.
 fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
-    if s.open.there() && !s.system.wrist.name.is_empty() { std.text.zeroize(mut s.system.wrist.name); s.system.wrist.name = "" }
     // The other device was first: the watch takes its question away.
     if s.system.wrist.both && !later_scan(s) && !later_code(s) { s.system.wrist.both = false; s.system.watch.phone[0].let_go(); end_kept(mut s) }
     // Said on the page that came after it, and on no later one.
@@ -708,7 +700,7 @@ fn call_on(mut s: app.App, on: u64, off: u64, still: bool) -> u64 {
     if s.system.watch.called() { s.system.watch.call = now + on }
     now + on
 }
-/// The asking is over, and the page with "Try again" is on: the link is looked for, quietly, and nobody is asked.
+/// The asking is over, and its page is on: the link is looked for, quietly, and nobody is asked.
 fn rest_round(mut s: app.App) {
     let page = s.screen == .Hosting || (if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false })
     if !page || s.open.there() { s.system.wrist.rests = false; s.system.watch.call = 0; s.system.watch.phone[0].rest(false); return }
@@ -724,11 +716,17 @@ fn watch_silent(mut s: app.App) {
     s.screen = .System { screen: .CodeOpen { hint: "", code } }
 }
 fn ask_again(mut s: app.App) {
-    let name = vault.text.own(s.system.wrist.name)
-    if name.is_empty() || s.open.there() { return }
+    if s.open.there() { return }
+    // By the name that the unlock began with (core/held_name.blood). Wiped meanwhile, as the app was left: its page comes again, as after Unlock.
+    let name = s.name_copy()
     s.stop()
     press_watch(mut s)
     call_watch(mut s)
+    if name.is_empty() {
+        s.screen = .VaultName { create: false }
+        note_time(mut s, 1)
+        return
+    }
     s.check_person(s.t("Unlock vault"), "", .ShowCode { name: move name })
 }
 
@@ -1082,8 +1080,7 @@ fn member_scanned(mut s: app.App, m: app.link.In) needs { app.device.Keys, app.l
 /// The vault that the watch opened comes on.
 fn enter_with_watch(mut s: app.App) needs { app.Worker, app.device.Keys } {
     let (unlocked, stored) = (std.mem.replace(mut s.system.wrist.opened, 0), std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()))
-    std.text.zeroize(mut s.system.wrist.name)
-    s.system.wrist.name = ""
+    app.drop_name(mut s)
     s.keep_check()
     let _ = s.start(.Run, .Enter { stored: move stored, unlocked, now: s.now, then: .Watch })
 }

@@ -838,10 +838,11 @@ fn draw_check(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {
 
 fn draw_open(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {
     page(s, mut v, 28.0) { mut v =>
-        intro_guide(s, mut v, s.t("Emergency key"), s.t(if code { "Its passphrase, and your vault name" } else { "Your vault name" }), c)
+        intro_guide(s, mut v, s.t("Emergency key"), if s.name_held() { "" } else { s.t(if code { "Its passphrase, and your vault name" } else { "Your vault name" }) }, c)
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
             if code { secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c) }
-            secret(s, mut v, NAME, s.t("Vault name"), "lock", 60.0, false, true, c)
+            // It was typed on the unlock's first page already.
+            if !s.name_held() { secret(s, mut v, NAME, s.t("Vault name"), "lock", 60.0, false, true, c) }
         }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             say_button(s, mut v, "go", "Open", .Primary, s.ready(), c, .Submit)

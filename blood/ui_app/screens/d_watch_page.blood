@@ -149,8 +149,13 @@ pub fn stand_mends(x: WatchStand, os: app.os.Os) -> str {
         _ => ""
     }
 }
-/// A small "Try again" under the gold picture key: the asking is over (`last_cause`), and never before.
+/// A small button under the gold picture key: the asking is over (`last_cause`), and never before.
 pub fn asks_again(x: WatchStand) -> bool { x == .Nobody || x == .Away }
+/// The press asks the watch anew. That takes the name: where it is still kept (core/held_name.blood) the words are "Try again", "Ask again" and "Fix it"; where it is gone the
+/// button is "Unlock", and the same press as on the home: the name's page at once, with the cursor in its field. No clock of this page's decides it. This page comes after the
+/// check alone, and no page before it knows of the name.
+fn needs_name(s: app.App, x: WatchStand) -> bool { (asks_again(x) || x == .Declined || x == .Unknown) && !s.name_held() }
+fn mends_by(s: app.App, x: WatchStand) -> app.Msg { if needs_name(s, x) { .AskUnlock } else { .System { msg: .Watch { msg: .Mend } } } }
 fn stand_runs(x: WatchStand) -> bool { x == .Asking || x == .Tap }
 fn mend(mut s: app.App) {
     let x = watch_stand(s)
@@ -256,6 +261,7 @@ fn line_place(s: app.App, mut v: ui.View<app.Msg>) -> f32 {
 pub fn draw_watch_page(s: app.App, mut v: ui.View<app.Msg>, x: WatchStand, code: bool, other: bool, c: app.look.Ink) {
     let (name, small, ink, struck) = stand_sign(x, c)
     let (line, does, runs) = (stand_line(x), stand_mends(x, s.words.os), stand_runs(x))
+    if !does.is_empty() && needs_name(s, x) { does = "Unlock" }
     let high = line_place(s, mut v)
     // What a tall page has over: most of it above the sign. 48: the page's own edges.
     let spare = std.num.max(0.0, s.h - 48.0 - SIGN - high - 4.0 * PLACE)
@@ -266,12 +272,12 @@ pub fn draw_watch_page(s: app.App, mut v: ui.View<app.Msg>, x: WatchStand, code:
         v.col("line", ui.Box { w: .Fill, min_h: high, align: .Center, justify: .Center }) { mut v => if !line.is_empty() { app.look.guide(mut v, s.t(line), "", c) } }
         v.spacer("between", .Fixed { pt: 1.0 }, .Fixed { pt: spare * 0.34 })
         place(mut v, "mends") { mut v =>
-            if !does.is_empty() { app.say_button(s, mut v, "mend", does, .Primary, true, c, .System { msg: .Watch { msg: .Mend } }) }
+            if !does.is_empty() { app.say_button(s, mut v, "mend", does, .Primary, true, c, mends_by(s, x)) }
             else if !runs { app.look.button(mut v, "picture", s.t("Picture key"), .Primary, true, c, .System { msg: .Watch { msg: .Picture } }, "key.fill") }
         }
         place(mut v, "key") { mut v =>
             if runs || !does.is_empty() { app.look.button(mut v, "picture", s.t("Picture key"), .Secondary, true, c, .System { msg: .Watch { msg: .Picture } }, "key.fill") }
-            else if asks_again(x) { app.say_button(s, mut v, "again", "Try again", .Quiet, true, c, .System { msg: .Watch { msg: .Mend } }) }
+            else if asks_again(x) { app.say_button(s, mut v, "again", if needs_name(s, x) { "Unlock" } else { "Try again" }, .Quiet, true, c, mends_by(s, x)) }
         }
         place(mut v, "way") { mut v =>
             if other { app.look.button(mut v, "other", s.t("Other device"), .Secondary, true, c, .System { msg: .Watch { msg: .Other } }, "qrcode") }

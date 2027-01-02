@@ -343,6 +343,17 @@ pub fn Files.count(mut f: Files, name: str) { f.counted = name.clone(); f.reads 
 pub fn Files.reads(f: Files) -> u64 { f.reads }
 /// Memory has no clock: a test says when a file was written.
 pub fn Files.written(mut f: Files, name: str, at: u64) { f.times.retain { x => x.0 != name }; f.times.push((name.clone(), at)) }
+fn within(b: [u8], text: [u8]) -> bool {
+    if text.len() > b.len() { return false }
+    for i in 0..b.len() - text.len() + 1 { if b[i..i + text.len()] == text { return true } }
+    false
+}
+/// Whether a file, or its name, has these bytes in it.
+pub fn Files.hold(f: Files, text: [u8]) -> bool {
+    let has = false
+    f.at.for_each { (k: str, v: Vec<u8>) -> () => if within(k, text) || within(v, text) { has = true } }
+    has
+}
 pub fn Files.get(f: Files, name: str) -> Option<Vec<u8>> { f.at.get_cloned(name) }
 fn Files.names(f: Files, folder: str) -> Vec<str> {
     let out: Vec<str> = []
