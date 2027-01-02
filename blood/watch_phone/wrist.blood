@@ -126,7 +126,10 @@ pub struct Vault {
     entries: Vec<u8> = []
 }
 @derive(Copy, Eq) enum Step { Offered, Hello, Part, Saved }
-struct Adding { vault: Vault, other: u8, id: u8, seed: Vec<u8>, step: Step = .Offered, until: u64 = 0, stream: Vec<u8> = [], key: Vec<u8> = [], pin: Vec<u8> = [], name: str = "" }
+struct Adding { vault: Vault, other: u8, id: u8, seed: Vec<u8>, step: Step = .Offered, until: u64 = 0, stream: Vec<u8> = [], key: Vec<u8> = [], pin: Vec<u8> = [], name: str = ""
+    /// It helps already, and gets its share of new keys in the session that it has (`Phone.add_again`).
+    again: bool = false
+}
 fn Adding.wipe(mut a: Adding) { a.seed.zeroize(); a.vault.entries.zeroize() }
 
 pub struct Phone {
@@ -633,6 +636,7 @@ fn Phone.opened(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) needs { 
 fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } {
     match m.t() {
         "near_start" => p.near(m)
+        "cosign_saved" | "cosign_refused" => p.renewed(m, now)
         "cosign_left" => {
             if !p.helping.is_empty() {
                 if p.helping[0].left { return }
@@ -656,7 +660,6 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
         },
         _ => ()
     }
-    let _ = now
 }
 
 /// `NearCheck.answer`: ranges with the watch, or advertises the token it sent.
@@ -905,6 +908,30 @@ pub fn Phone.add(mut p: Phone, move of: Vault) -> Option<(u8, Vec<u8>)> needs { 
     p.adding.push(Adding { vault: move v, other: 0, id, seed })
     .Some((id, back))
 }
+/// The watch of the open session is to get its share of the vault's new keys, under the id that it has and with nothing asked on it. `kept`: its record, of an
+/// earlier epoch. Its new seed, for the second member; nothing goes to the watch before `offer_watch`. None: it is not that watch, or not its turn.
+pub fn Phone.add_again(mut p: Phone, move of: Vault, kept: app.cosigners.Entry) -> Option<Vec<u8>> needs { key_shares.Vc } {
+    let v = move of
+    if !p.adding.is_empty() || !p.talks_to(kept) || kept.gone || kept.key.len() != 65 || !cosign.is_cosigner(kept.id) || kept.epoch >= v.epoch { v.entries.zeroize(); return .None }
+    let seed = try { app.call.plain(256, |mut out| mac.cosign.vb_mac_new_enroll_seed(mut out))? } catch { app.call.Fault { .. } => { v.entries.zeroize(); return .None } }
+    let back = seed.clone()
+    p.adding.push(Adding { vault: move v, other: 0, id: kept.id, seed, key: kept.key.clone(), pin: kept.pin.clone(), name: kept.name.clone(), again: true })
+    .Some(back)
+}
+/// The session that is open is with that one, by its number and by its key.
+pub fn Phone.talks_to(p: Phone, e: app.cosigners.Entry) -> bool { if p.helping.is_empty() { return false }; let h = p.helping[0]; !h.left && h.id == e.id && std.bytes.eq(h.pin, e.pin) }
+/// What it says to that: it has the share, of the epoch it was given; or not, and the session stays.
+fn Phone.renewed(mut p: Phone, m: app.link.In, now: u64) {
+    if p.adding.is_empty() || !p.adding[0].again || p.adding[0].step != .Saved || p.helping.is_empty() || !std.bytes.eq(p.adding[0].stream, p.helping[0].stream) { return }
+    let epoch = try { m.num("epoch")? } catch { app.call.Fault { .. } => 0 }
+    if m.t() != "cosign_saved" || epoch != p.adding[0].vault.epoch.to_u64() { p.not_added("Refused", now); return }
+    let .Some(it) = move taken(mut p.adding) else { return }
+    let a = move it
+    // Its pieces are of the new share's time.
+    p.pieces = []
+    p.news.push(.Added { id: a.id, pin: a.pin.clone(), key: a.key.clone(), name: a.name.clone(), epoch: a.vault.epoch })
+    a.wipe()
+}
 /// The lowest id that nobody ever had, and a new seed.
 fn fresh(share: u64, taken: [u8]) -> Option<(u8, Vec<u8>)> needs { key_shares.Vc } {
     let first = try { app.call.checked(256, |mut out| mac.cosign.vb_mac_next_cosigner_id(share, mut out))? } catch { app.call.Fault { .. } => return .None }
@@ -919,6 +946,14 @@ fn fresh(share: u64, taken: [u8]) -> Option<(u8, Vec<u8>)> needs { key_shares.Vc
 pub fn Phone.offer_watch(mut p: Phone, other: u8, now: u64) needs { Own, key_shares.Vc } {
     if p.adding.is_empty() { return }
     if !p.adding.is_empty() { p.adding[0].other = other }
+    if p.adding[0].again {
+        if p.helping.is_empty() || p.helping[0].left || p.helping[0].id != p.adding[0].id || !std.bytes.eq(p.helping[0].pin, p.adding[0].pin) { p.not_added("Connection closed", now); return }
+        p.adding[0].stream = p.helping[0].stream.clone()
+        p.adding[0].step = .Part
+        p.adding[0].until = now + STEP_WAIT
+        p.news.push(.Part { id: p.adding[0].id, seed: p.adding[0].seed.clone(), key: p.adding[0].key.clone(), pin: p.adding[0].pin.clone(), name: p.adding[0].name.clone() })
+        return
+    }
     let any: [u8] = [0]
     let code = try { p.offer(COSIGN, move any.to_vec())? } catch { app.call.Fault { .. } => { p.not_added("", now); return } }
     p.pending = code.clone()
@@ -937,7 +972,7 @@ pub fn Phone.cancel(mut p: Phone) {
     if !p.adding.is_empty() {
         let .Some(x) = move taken(mut p.adding, 0) else { return }
         // The watch is told: it would wait for the rest.
-        if !x.stream.is_empty() { p.bye(x.stream, "Cancelled") }
+        if !x.stream.is_empty() && !x.again { p.bye(x.stream, "Cancelled") }
         x.wipe()
     }
 }

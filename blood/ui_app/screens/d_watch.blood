@@ -48,6 +48,8 @@ struct AddWatch {
     asking: Vec<app.wrist.Asking> = [], said: Vec<app.wrist.Heard> = [], side: app.pair.Side = app.pair.Side {}
     /// On the watch's clock; 0: nobody is waited for.
     until: u64 = 0
+    /// After a change of the keys, by itself (`renew_round`): no page shows it, and nobody is asked.
+    quiet: bool = false
 }
 fn AddWatch.end(mut a: AddWatch) {
     a.stored.end()
@@ -71,6 +73,8 @@ fn WatchCode.wipe(mut c: WatchCode) { if std.mem.replace(mut c.whole, .None) is 
 /// What this device asks of its watch, and of another device for it. One or none of each.
 pub struct Wrist {
     adding: Vec<AddWatch> = [], left: Vec<AddWatch> = []
+    /// The open vault and the session in which a watch was set up again in vain: not twice in one.
+    tried: Given = Given {}
     helping: Vec<HelpWatch> = []
     /// The watch is asked to open `flow.stored`, and then the open vault while the person reads who opened it. `name`: the vault's. SECRET.
     asking: bool = false, opened: u64 = 0, shown_at: u64 = 0, name: str = ""
@@ -108,7 +112,7 @@ pub fn takes_watch(s: app.App) -> bool { s.words.os.phone() && s.open.there() }
 fn one_helps(s: app.App) -> bool { for r in s.system.cosign.rows { if !r.left_out { return true } }; false }
 /// A watch can be added now: one is paired with this phone. One that is added again replaces its own earlier record (`app.wrist.added`).
 pub fn can_add_watch(s: app.App) -> bool {
-    if !s.open.there() || s.system.watch.phone.is_empty() || !s.system.watch.paired || !s.system.wrist.adding.is_empty() { return false }
+    if !s.open.there() || s.system.watch.phone.is_empty() || !s.system.watch.paired || adding_watch(s) { return false }
     true
 }
 /// A one-device vault that its watch opened: what changes its keys needs the code's share.
@@ -116,14 +120,14 @@ pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s
 /// Unlock asks for the name first and then the watch (`askUnlock`), where a one-device vault opens with its key otherwise.
 pub fn watch_opens(s: app.App) -> bool { s.main_one && s.system.cosign.helped }
 /// Android: the link is for a watch that is being added, and it is its turn.
-pub fn watch_turned(s: app.App) -> bool { !s.system.wrist.adding.is_empty() && (s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part) }
-pub fn adding_watch(s: app.App) -> bool { !s.system.wrist.adding.is_empty() }
+pub fn watch_turned(s: app.App) -> bool { adding_watch(s) && (s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part) }
+pub fn adding_watch(s: app.App) -> bool { !s.system.wrist.adding.is_empty() && !s.system.wrist.adding[0].quiet }
 /// A run of these is on, or the watch is being asked.
-pub fn wrist_on(s: app.App) -> bool { let w = s.system.wrist; !w.adding.is_empty() || !w.helping.is_empty() || w.asking || w.opened != 0 }
+pub fn wrist_on(s: app.App) -> bool { let w = s.system.wrist; adding_watch(s) || !w.helping.is_empty() || w.asking || w.opened != 0 }
 /// A watch is being added, and nothing goes on before somebody does something: opens Vulti on the watch, or scans. No time ends that.
-pub fn waits_for_person(s: app.App) -> bool { let w = s.system.wrist; !w.adding.is_empty() && w.helping.is_empty() && (w.adding[0].way == .Watch || w.adding[0].way == .Code) }
+pub fn waits_for_person(s: app.App) -> bool { let w = s.system.wrist; adding_watch(s) && w.helping.is_empty() && (w.adding[0].way == .Watch || w.adding[0].way == .Code) }
 /// The loop has to come back by itself: another device may say something.
-pub fn wrist_waits(s: app.App) -> bool { wrist_on(s) || !s.system.wrist.left.is_empty() || s.system.watch.calls() }
+pub fn wrist_waits(s: app.App) -> bool { wrist_on(s) || !s.system.wrist.adding.is_empty() || !s.system.wrist.left.is_empty() || s.system.watch.calls() }
 /// This device's code for the other one, "" for none. SECRET until it was answered.
 pub fn wrist_code(s: app.App) -> str { if s.system.wrist.adding.is_empty() { "" } else { s.system.wrist.adding[0].side.qr.clone() } }
 pub fn wrist_shows(s: app.App) -> bool { !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].way == .Code }
@@ -238,6 +242,7 @@ fn add_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.devic
     if !can_add_watch(s) { return }
     if code_first(mut s, .Watch) { return }
     if s.open.stored.one_device() && s.key_share == 0 { return }
+    // What went on by itself ends with this too.
     s.stop()
     s.check_person(s.t("Add your watch"), "", .System { then: .AddWatch })
 }
@@ -260,8 +265,40 @@ fn challenge_of(blob: [u8]) -> Vec<u8> {
 /// The person has said yes. No key changes and nothing locks.
 fn add_watch_go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !can_add_watch(s) || (s.open.stored.one_device() && s.key_share == 0) { return }
+    begin_watch(mut s, left_out(s), false)?
+}
+/// The record of the watch that is connected, where a change of the keys left it out: it is set up again under its own number. Never in the second vault.
+fn left_out(s: app.App) -> Option<app.cosigners.Entry> needs { app.device.Disk } {
+    if !s.open.there() || s.open.stored.decoy || s.system.watch.phone.is_empty() || !app.beside.is_main(s.open.stored) { return .None }
+    let epoch = try { s.open.stored.epoch()? } catch { app.call.Fault { .. } => return .None }
+    for e in app.cosigners.live(app.cosigners.read(app.beside.kept()?)) { if e.epoch < epoch && s.system.watch.phone[0].talks_to(e) { return .Some(e.clone()) } }
+    .None
+}
+/// After any change of the keys this phone sets its own watch up again by itself, when it was there until just before: the vault is open here, Vulti was opened on the
+/// watch by hand, and the second share is at hand. Once in a session. An older one waits for a press.
+fn renew_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    if !s.open.there() || s.open.stored.decoy || !s.system.wrist.adding.is_empty() || s.system.watch.phone.is_empty() { return }
+    if !s.system.watch.here || s.system.watch.by_call || s.system.watch.phone[0].held || s.system.watch.phone[0].connected().is_none() { return }
+    if wrist_on(s) || s.other_flow() { return }
+    let here = Given { open: s.open.unlocked, turns: s.system.watch.turns }
+    if s.system.wrist.tried == here || !second_share(s) { return }
+    let .Some(e) = left_out(s) else { return }
+    if (try { s.open.stored.epoch()? } catch { app.call.Fault { .. } => return }) != e.epoch + 1 { return }
+    let went: Result<(), app.call.Fault> = try begin_watch(mut s, .Some(move e), true)
+    if went is .Err(_) { s.system.wrist.tried = here }
+}
+/// The other member's share is here, or its device is linked.
+fn second_share(s: app.App) -> bool {
+    if s.key_share != 0 { return true }
+    if s.open.stored.one_device() { return false }
+    for r in s.open.stored.roster { if r.0 != s.open.stored.device && s.linked_to(r.0) { return true } }
+    false
+}
+
+/// `kept`: a watch that is set up again, under its own number. `quiet`: with no page for it.
+fn begin_watch(mut s: app.App, move kept: Option<app.cosigners.Entry>, quiet: bool) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let decoy = s.open.stored.decoy
-    let a = AddWatch { stored: s.open.stored.for_code()?, unlocked: s.open.unlocked }
+    let a = AddWatch { stored: s.open.stored.for_code()?, unlocked: s.open.unlocked, quiet }
     errdefer a.end()
     if s.key_share != 0 {
         a.key = app.stored.copy_share(s.key_share)?
@@ -277,7 +314,8 @@ fn add_watch_go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app
         mark: if decoy { "" } else { app.auto.mark_of(app.stored.blob_of_vault(a.stored.vault)?) }
         taken, entries: with_codes(s)
     }
-    let .Some((id, seed)) = move s.system.watch.phone[0].add(move of) else { fail say_no("too many co-signers") }
+    let made: Option<(u8, Vec<u8>)> = if kept is .Some(e) { if move s.system.watch.phone[0].add_again(move of, e) is .Some(x) { .Some((e.id, x)) } else { .None } } else { s.system.watch.phone[0].add(move of) }
+    let .Some((id, seed)) = move made else { fail say_no("too many co-signers") }
     a.id = id
     a.seed = seed
     // An open link asks for no scan; a decoy is on none.
@@ -315,10 +353,11 @@ fn next_member(mut s: app.App) needs { app.device.Keys, app.link.Link, key_share
         s.system.wrist.adding[0].way = .Links
         s.system.wrist.adding[0].until = now + app.wrist.READY_LINKED
         s.system.watch.at(now + app.wrist.READY_LINKED)
-        s.screen = .Working { title: "" }
+        if !s.system.wrist.adding[0].quiet { s.screen = .Working { title: "" } }
         say_link(mut s, to, move o)
         return
     }
+    if s.system.wrist.adding[0].quiet { fail say_no("Other device not found") }
     s.system.wrist.adding[0].other = 0
     s.system.wrist.adding[0].until = 0
     s.system.wrist.adding[0].asking.push(app.wrist.Asking.scanned(id, me, seed))
@@ -335,7 +374,7 @@ fn offer_watch(mut s: app.App) needs { app.device.Keys, key_shares.Vc } {
     s.system.watch.trouble = 0
     s.system.wrist.adding[0].until = 0
     provide { app.WatchOwn } { s.system.watch.phone[0].offer_watch(other, now) }
-    s.screen = .System { screen: .WatchAdd }
+    if !s.system.wrist.adding[0].quiet { s.screen = .System { screen: .WatchAdd } }
 }
 
 /// The watch has said who it is, and wants both parts.
@@ -376,8 +415,10 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
         let o = a.asking[0].done(e)
         if a.asking[0].run.is_empty() { try { a.side.ch.send(move o)? } catch { app.call.Fault { .. } => () } } else { say_link(mut s, a.other, move o) }
     }
+    let quiet = a.quiet
     a.end()
     keep_cosigner(mut s, e)
+    if quiet { s.notice = s.words.with("{0} was set up again", [e.name.clone()]); return }
     s.stop()
     if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
     s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: added_hint(s) }
@@ -390,13 +431,26 @@ fn added_hint(s: app.App) -> str {
 }
 /// `keepCosigner`
 fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk } {
-    app.beside.change() { mut k => k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true }
+    app.beside.change() { mut k =>
+        let (all, new) = (app.cosigners.read(k), e.clone())
+        // Set up again it is the same record: newer than that, whatever the clocks say.
+        for o in all { if o.id == new.id && o.at >= new.at { new.at = o.at + 1 } }
+        k.set("cosigners", app.cosigners.list(app.wrist.added(new, all)))
+        true
+    }
     s.system.cosign.of = 0
     s.system.cosign.say = true
     s.system.watch.again()
 }
 
 fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
+    // Nobody waits for it: it stays left out, and the next session is another try.
+    if !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].quiet {
+        s.system.wrist.tried = Given { open: s.open.unlocked, turns: s.system.watch.turns }
+        if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel() }
+        if move app.wrist.taken(mut s.system.wrist.adding) is .Some(a) { s.system.wrist.left.push(move a) }
+        return
+    }
     // `FailureText`: whoever does not answer in time is not found.
     let why = if e.why == "Timed out" { s.t("Other device not found") } else { s.t(s.said(e)) }
     // At setup the vault is there and open: its step again. A no says nothing more.
@@ -803,6 +857,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     ask_code(mut s)
     greet_watch(mut s)
     idle_held(mut s)
+    renew_round(mut s)
     give_pieces(mut s)
 }
 

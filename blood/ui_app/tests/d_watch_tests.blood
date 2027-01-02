@@ -24,6 +24,8 @@ struct Wrist {
     share: u64 = 0, open: Vec<Vec<u8>> = [], pieces: Vec<u8> = [], me: u64 = 0
     /// It is held back: what it would answer to `cosign_enroll`.
     slow: bool = false
+    /// It knows the vault no more, and refuses; its `cosign_saved` is lost on the way; how often it took a share.
+    strange: bool = false, lost: bool = false, wrong: bool = false, enrolled: u64 = 0
     /// The session that was open when it was asked to join: a stream of its own, which stays.
     before: Vec<Line> = []
 }
@@ -134,6 +136,8 @@ fn Wrist.said(mut w: Wrist, m: app.link.In) -> Option<Vec<u8>> needs { key_share
         "cosign_enroll" => {
             if w.slow { return .None }
             let id = m.num("id")?
+            // As the released watch (Cosigner.kt, `again`): over the session it has, for its own number alone.
+            if w.share != 0 && (w.strange || id != w.me) { let o = app.link.message("cosign_refused"); o.text("reason", "unknown device"); return .Some(w.sealed(move o)?) }
             let parts: Vec<Vec<u8>> = []
             for t in m.list("parts") {
                 let sealed = std.enc.base64_decode_vec(t, .Standard) ?? []
@@ -143,12 +147,21 @@ fn Wrist.said(mut w: Wrist, m: app.link.In) -> Option<Vec<u8>> needs { key_share
                 parts.push(app.call.bytes(1024, |mut out| mac.cosign.vb_mac_open_enroll_part_finish(own, sealed, x, mut out))?)
             }
             let (public, all) = (m.bytes("public")?, app.call.list(parts))
-            w.share = app.call.made(|mut out| mac.cosign.vb_mac_enroll_cosigner(id, public, all, mut out))?
+            let new = app.call.made(|mut out| mac.cosign.vb_mac_enroll_cosigner(id, public, all, mut out))?
+            let epoch = app.stored.share_epoch(new)?
+            // Nothing under an epoch that is not greater.
+            if w.share != 0 && epoch <= app.stored.share_epoch(w.share)? { app.call.end(new); let o = app.link.message("cosign_refused"); o.text("reason", "epoch"); return .Some(w.sealed(move o)?) }
+            app.call.end(w.share)
+            w.share = new
             w.me = id
+            w.enrolled += 1
             w.open = []
             for t in m.list("challenges") { w.open.push(std.enc.base64_decode_vec(t, .Standard) ?? []) }
             w.pieces = m.raw("pieces") ?? []
-            .Some(w.sealed(app.link.message("cosign_saved"))?)
+            if w.lost { return .None }
+            let o = app.link.message("cosign_saved")
+            o.num("epoch", epoch.to_u64() + (if w.wrong { 1 } else { 0 }))
+            .Some(w.sealed(move o)?)
         },
         "cosign_pieces" => { w.pieces = m.raw("pieces") ?? []; .None }
         "cosign_unlock" => {
@@ -2220,5 +2233,85 @@ test "a setup with a watch whose backup was put off is reminded of it as any vau
         go(mut t, mut w, 5, 400)?
         assert t.a.open.there() && t.a.screen == .Unlocked && t.a.backup_due() && has(seen(mut t.a), "AXButton Back up")
         t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// The open one-device vault gets new keys, to their end: it is open again with the new picture's key in hand.
+fn renewed(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    do(mut t, .System { msg: .NewKeys })
+    go(mut t, mut w, 4)?
+    assert t.a.screen == .EmergencyPicture && app.system.renewing(t.a) && !t.a.open.there()
+    let new = mac.emergency.read_back_for_tests(t.a.alone.picture)?
+    t.a.show_picture(app.key_pictures_tests.grey(24))
+    for _ in 0..2 { t.a.copy_saved("") }
+    do(mut t, .ToCheck)
+    assert t.a.screen == (app.Screen.CheckKey { code: false })
+    provide { app.device.Memory(t.da), app.device.Guarded(t.ka), app.link.Wire(t.wire, "Mac A") } { app.checked(mut t.a, new, true)? }
+    go(mut t, mut w, 1)?
+}
+fn epochs(t: app.two_tests.Two) -> str { let out = ""; for e in kept(t) { out.push("${e.id}:${e.epoch} ") }; out }
+
+test "after new keys the watch that was there is set up again by itself, under its own number, with nothing asked and no page; and it opens the vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        helped(mut t, mut w)?
+        let was = kept(t)[0].epoch
+        assert epochs(t) == "6:$was " && w.enrolled == 1
+        renewed(mut t, mut w)?
+        go(mut t, mut w, 12)?
+        assert t.a.open.there() && epochs(t) == "6:${was + 1} " && w.enrolled == 2 && w.offers >= 1 && t.a.system.wrist.adding.is_empty()
+        assert !app.system.wrist_on(t.a) && t.a.notice == "Ada's Watch was set up again"
+        // Not again, as long as nothing changes.
+        go(mut t, mut w, 20, 500)?
+        assert w.enrolled == 2
+        t.a.screen = .Unlocked
+        t.a.sheet = .None
+        locked(mut t, mut w)?
+        unlock(mut t)
+        go(mut t, mut w, 6, 200)?
+        assert t.a.open.there() && w.asked("cosign_unlock") == 1 && t.a.system.cosign.rows.len() == 1 && !t.a.system.cosign.rows[0].left_out
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a watch that is not set up again by itself: one that refuses, whose answer is lost, that only came to a call, that is away, that was removed, that missed two changes, or that names another epoch" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for way in 0..7u64 {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            helped(mut t, mut w)?
+            let was = kept(t)[0].epoch
+            match way {
+                0 => w.strange = true
+                1 => w.lost = true
+                6 => w.wrong = true
+                2 => t.a.system.watch.by_call = true
+                3 | 5 => state(mut t, PAIRED | APP_)
+                _ => { provide { app.device.Memory(t.da) } { assert app.cosigners.remove(6, T0 + 60) }; t.a.system.watch.again(); go(mut t, mut w, 1)? }
+            }
+            renewed(mut t, mut w)?
+            go(mut t, mut w, 12)?
+            assert t.a.open.there() && !app.system.wrist_on(t.a) && t.a.notice.is_empty()
+            if way == 5 { t.a.screen = .Unlocked; t.a.sheet = .None; renewed(mut t, mut w)?; go(mut t, mut w, 12)?; state(mut t, REACH | PAIRED | APP_); go(mut t, mut w, 12)? }
+            // The answer is waited for, and then it is no record.
+            go(mut t, mut w, 30, 2000)?
+            let asked = w.asked("cosign_enroll")
+            if way == 4 { assert kept(t).is_empty() && w.enrolled == 1 && asked == 1; t.end(); continue }
+            assert epochs(t) == "6:$was " && t.a.system.cosign.rows[0].left_out && t.a.system.wrist.adding.is_empty()
+            // Asked at most once in a session, and never where it is not its turn.
+            assert asked == (if way <= 1 || way == 6 { 2u64 } else { 1 }) && w.enrolled == (if way == 1 || way == 6 { 2u64 } else { 1 })
+            if way == 3 {
+                // It comes later, opened by hand.
+                state(mut t, REACH | PAIRED | APP_)
+                go(mut t, mut w, 12)?
+                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
+            }
+            t.end()
+        }
     } catch { e => app.devices_tests.told(e) } }
 }

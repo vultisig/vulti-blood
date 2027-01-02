@@ -74,6 +74,8 @@ struct Watch {
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
     drops: bool = false
+    /// The watch app came because this phone called it, and not because its wearer opened it.
+    by_call: bool = false
     /// When the screens have something to do, on this clock; 0: nothing.
     wake: u64 = 0
 }
@@ -133,6 +135,7 @@ fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk
     if on == w.here && !again { return }
     // Coming to the front, the vault first: the session is for the one in front.
     if on && !w.here { w.look() }
+    if on && !w.here { w.by_call = w.call != 0 }
     // Once its link is there nobody has to be called: not again either when it goes.
     if on && !w.here && w.call != 0 { w.call = 0; w.came = w.now + 8000; let at = w.came; w.at(at) }
     w.here = on
