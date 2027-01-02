@@ -10,6 +10,9 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     private static let moment = 2.0
     /// No task of the system's is held for longer, whatever the link says of more to come: it shows notices once its apps are quiet.
     static var longest = 5.0
+    /// Two tries at the notice that watchOS holds back until the watch is touched, each by itself (a pair of simulators says which one helps): the notice comes so many
+    /// seconds after it was given, when this app is asleep again, 0: at once; and the system's task is given back before the notice is given, and not after it.
+    static var later = 1.0, handsBackFirst = false
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
     private var pending: NSKeyValueObservation?
@@ -94,7 +97,11 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
             giving += 1
             // One at a time: the one before is gone before this one is given, or the system may take the wrong one away.
             Self.clear({ $0 != ask.id }) {
-                center.add(UNNotificationRequest(identifier: ask.id, content: c, trigger: nil)) { _ in Task { @MainActor in Called.one?.given() } }
+                Task { @MainActor in
+                    if Called.handsBackFirst { Called.one?.handBack() }
+                    let when = Called.later > 0 ? UNTimeIntervalNotificationTrigger(timeInterval: Called.later, repeats: false) : nil
+                    center.add(UNNotificationRequest(identifier: ask.id, content: c, trigger: when)) { _ in Task { @MainActor in Called.one?.given() } }
+                }
             }
             // It goes by itself at its end, if the system grants a wake then; the phone says it too.
             WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date(timeIntervalSinceNow: Self.stands), userInfo: nil) { _ in }
@@ -108,12 +115,16 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     /// The notices with those numbers go; `then` comes once the system has it so. Nothing is asked of it where there is none.
     private static func clear(_ which: @escaping @Sendable (String) -> Bool, then: @escaping @Sendable () -> Void = {}) {
         let center = UNUserNotificationCenter.current()
-        center.getDeliveredNotifications { all in
-            let old = all.map(\.request.identifier).filter(which)
-            if old.isEmpty { then(); return }
-            center.removeDeliveredNotifications(withIdentifiers: old)
-            // Its removals have no word of their own. What is asked after them is answered after them.
-            center.getDeliveredNotifications { _ in then() }
+        center.getPendingNotificationRequests { coming in
+            let soon = coming.map(\.identifier).filter(which)
+            if !soon.isEmpty { center.removePendingNotificationRequests(withIdentifiers: soon) }
+            center.getDeliveredNotifications { all in
+                let old = all.map(\.request.identifier).filter(which)
+                if old.isEmpty { then(); return }
+                center.removeDeliveredNotifications(withIdentifiers: old)
+                // Its removals have no word of their own. What is asked after them is answered after them.
+                center.getDeliveredNotifications { _ in then() }
+            }
         }
     }
     /// A notice that has had its time goes.
@@ -137,9 +148,9 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     /// Given back once the link has nothing more and the notice is with the system.
     private func finish() {
         guard giving == 0, WCSession.default.activationState == .activated, !WCSession.default.hasContentPending else { return }
-        let all = tasks; tasks = []
-        all.forEach { $0.setTaskCompletedWithSnapshot(false) }
+        handBack()
     }
+    private func handBack() { let all = tasks; tasks = []; all.forEach { $0.setTaskCompletedWithSnapshot(false) } }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([]) }
