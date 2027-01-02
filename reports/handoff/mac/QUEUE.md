@@ -1930,6 +1930,18 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 271. **Decision 136 takes the place of 135 and of 270: the watch's key made ready IS BUILT, prepared when a vault is created.** The owner's own word, typed in the coordinating session. Written in the cloud (members, after secure's design); no local session writes it. Not in tomorrow's build: in the first day's build after it is tested.
 
+272. **27.21, one whole build for all five devices: what is in and what is missing (2 January, 17:05 UTC).** No half build before it. The RELEASE line comes as soon as the suite is through, at whatever hour. If one of the four can't make it, it stands here before the RELEASE line.
+
+| The four | State | Missing, from whom |
+|---|---|---|
+| 1. Remove a watch without new keys | Pushed today, `watch-remove` 0723ed6fd | its checks (members); reading (secure); join (landing) |
+| 2. The watch's row in the Inbox, always | iPhone's states read and yes (f46eb1f3a) | **the row itself and the phone's states on Android: Android WearOs, wear 139** |
+| 3. Adding a watch, no other device unless needed | Words and order are set (wear 137) | **the order on both phones: Android WearOs, wear 139**; join (networking) |
+| 4. Faster unlock by the watch | Apple Watch pushed, `watch-fast` 779068cd1; Galaxy's page joined, `screens-27-21` 99c02842e | reading (secure); **"Not confirmed" with [Picture key]: Android WearOs, wear 139, FIRST** |
+
+Also, if in time: the approved code that doesn't show (iOS, ios 223). In already: Galaxy's notice that goes with Cancel; "Not now" kept. Cut-off for pushes 22:00 UTC today; for one of the four the coordinating session decides then whether to wait.
+The suite holds these cases too: vaults that exist, updated from 27.19 and 27.20; a watch whose Vulti was installed anew; an old watch record in the list. Before installing: a fresh copy of the Mac's vault.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
