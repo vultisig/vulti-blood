@@ -4820,89 +4820,99 @@ test "after new keys the watch that was there is set up again by itself, under i
     } catch { e => app.devices_tests.told(e) } }
 }
 
-test "a watch that is not set up again by itself: one that refuses, whose answer is lost, that only came to a call, that is away, that was removed, that missed two changes, that names another epoch, or that is away from its front" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for way in 0..8u64 {
-            let t = app.two_tests.two()?
-            errdefer app.two_tests.Two.end(move t)
-            let w = Wrist.new()?
-            defer w.end()
-            t.a.words.os = .Ios
-            helped(mut t, mut w)?
-            let was = kept(t)[0].epoch
-            match way {
-                0 => w.strange = true
-                1 => w.lost = true
-                6 => w.wrong = true
-                7 => w.busy = true
-                2 | 3 | 5 => state(mut t, PAIRED | APP_)
-                _ => { provide { app.device.Memory(t.da) } { assert app.cosigners.remove(6, T0 + 60) }; t.a.system.watch.again(); go(mut t, mut w, 1)? }
-            }
-            renewed(mut t, mut w)?
-            if way == 2 {
-                // It comes because it was called, goes, and is back at once: nobody opened it by hand.
-                t.a.system.watch.call = t.a.system.watch.now + 20000
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 6)?
-                state(mut t, PAIRED | APP_)
-                go(mut t, mut w, 2, 2000)?
-                state(mut t, REACH | PAIRED | APP_)
-            }
-            go(mut t, mut w, 12)?
-            assert t.a.open.there() && !app.system.wrist_on(t.a) && t.a.system.cosign.renewed.is_empty()
-            if way == 5 { t.a.screen = .Unlocked; t.a.sheet = .None; renewed(mut t, mut w)?; go(mut t, mut w, 12)?; state(mut t, REACH | PAIRED | APP_); go(mut t, mut w, 12)? }
-            // The answer is waited for, and then it is no record.
-            go(mut t, mut w, 30, 2000)?
-            let asked = w.asked("cosign_enroll")
-            if way == 4 { assert kept(t).is_empty() && w.enrolled == 1 && asked == 1; t.end(); continue }
-            assert epochs(t) == "6:$was " && t.a.system.cosign.rows[0].left_out && t.a.system.wrist.adding.is_empty()
-            // Asked at most once in a session, and never where it is not its turn.
-            assert asked == (if way <= 1 || way >= 6 { 2u64 } else { 1 }) && w.enrolled == (if way == 1 || way == 6 { 2u64 } else { 1 })
-            let page = devices(mut t)
-            if way <= 1 || way == 6 || way == 7 { assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up") && t.a.system.cosign.refused.contains(6) == (way == 0 || way == 6) }
-            if way == 1 {
-                // A press adds it as any other: the watch asks, it has a new number, and the old record goes with that.
-                w.lost = false
-                t.a.screen = .Unlocked
-                watch(mut t, .Add)
-                go(mut t, mut w, 10)?
-                assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 1} " && w.me == 7 && t.a.system.cosign.rows.len() == 1
-            }
-            if way == 7 {
-                // In the next session it takes it.
-                w.busy = false
-                state(mut t, PAIRED | APP_)
-                go(mut t, mut w, 2)?
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 12)?
-                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
-            }
-            if way == 2 {
-                assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up")
-                // Later its wearer opens it.
-                state(mut t, PAIRED | APP_)
-                go(mut t, mut w, 2, 61000)?
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 12)?
-                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
-            }
-            if way == 3 { assert has(page, "AXStaticText Needs setting up again: open Vulti on it") && has(page, "AXButton Set up") }
-            if way == 5 {
-                // Older than the last change: one press.
-                assert has(page, "AXStaticText Needs setting up again") && !page.contains("open Vulti on it")
-                t.a.screen = .Unlocked
-                watch(mut t, .Add)
-                go(mut t, mut w, 10)?
-                assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 2} " && w.me == 7
-            }
-            if way == 3 {
-                // It comes later, opened by hand.
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 12)?
-                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
-            }
-            t.end()
+/// New keys, and a watch that is not set up again by itself: why, by `ways`.
+fn unaided(ways: [u64]) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    for way in ways {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        let was = kept(t)[0].epoch
+        match way {
+            0 => w.strange = true
+            1 => w.lost = true
+            6 => w.wrong = true
+            7 => w.busy = true
+            2 | 3 | 5 => state(mut t, PAIRED | APP_)
+            _ => { provide { app.device.Memory(t.da) } { assert app.cosigners.remove(6, T0 + 60) }; t.a.system.watch.again(); go(mut t, mut w, 1)? }
         }
+        renewed(mut t, mut w)?
+        if way == 2 {
+            // It comes because it was called, goes, and is back at once: nobody opened it by hand.
+            t.a.system.watch.call = t.a.system.watch.now + 20000
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 6)?
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2, 2000)?
+            state(mut t, REACH | PAIRED | APP_)
+        }
+        go(mut t, mut w, 12)?
+        assert t.a.open.there() && !app.system.wrist_on(t.a) && t.a.system.cosign.renewed.is_empty()
+        if way == 5 { t.a.screen = .Unlocked; t.a.sheet = .None; renewed(mut t, mut w)?; go(mut t, mut w, 12)?; state(mut t, REACH | PAIRED | APP_); go(mut t, mut w, 12)? }
+        // The answer is waited for, and then it is no record.
+        go(mut t, mut w, 30, 2000)?
+        let asked = w.asked("cosign_enroll")
+        if way == 4 { assert kept(t).is_empty() && w.enrolled == 1 && asked == 1; t.end(); continue }
+        assert epochs(t) == "6:$was " && t.a.system.cosign.rows[0].left_out && t.a.system.wrist.adding.is_empty()
+        // Asked at most once in a session, and never where it is not its turn.
+        assert asked == (if way <= 1 || way >= 6 { 2u64 } else { 1 }) && w.enrolled == (if way == 1 || way == 6 { 2u64 } else { 1 })
+        let page = devices(mut t)
+        if way <= 1 || way == 6 || way == 7 { assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up") && t.a.system.cosign.refused.contains(6) == (way == 0 || way == 6) }
+        if way == 1 {
+            // A press adds it as any other: the watch asks, it has a new number, and the old record goes with that.
+            w.lost = false
+            t.a.screen = .Unlocked
+            watch(mut t, .Add)
+            go(mut t, mut w, 10)?
+            assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 1} " && w.me == 7 && t.a.system.cosign.rows.len() == 1
+        }
+        if way == 7 {
+            // In the next session it takes it.
+            w.busy = false
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12)?
+            assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
+        }
+        if way == 2 {
+            assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up")
+            // Later its wearer opens it.
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2, 61000)?
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12)?
+            assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
+        }
+        if way == 3 { assert has(page, "AXStaticText Needs setting up again: open Vulti on it") && has(page, "AXButton Set up") }
+        if way == 5 {
+            // Older than the last change: one press.
+            assert has(page, "AXStaticText Needs setting up again") && !page.contains("open Vulti on it")
+            t.a.screen = .Unlocked
+            watch(mut t, .Add)
+            go(mut t, mut w, 10)?
+            assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 2} " && w.me == 7
+        }
+        if way == 3 {
+            // It comes later, opened by hand.
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12)?
+            assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
+        }
+        t.end()
+    }
+}
+test "a watch that is not set up again by itself: one that refuses, whose answer is lost, that only came to a call, or that is away" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        unaided([0, 1, 2, 3])?
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "nor one that was removed, that missed two changes, that names another epoch, or that is away from its front" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        unaided([4, 5, 6, 7])?
     } catch { e => app.devices_tests.told(e) } }
 }
 
@@ -4979,23 +4989,26 @@ test "a watch that was reset answers nothing: the person is asked in place of an
         // It may be the same one, reset: its person knows, and is asked with what that means.
         let last = seen(mut t.a)
         assert last.contains("Ada's Watch was this phone's watch before. Is this the same one, reset?") && has(last, "AXButton Yes")
-        do(mut t, .System { msg: .AskReset { id: 6 } })
-        assert t.a.screen == .Unlocked && seen(mut t.a).contains("If it was not erased, it still holds its part.") && epochs(t) == "6:$was 7:$was "
-        do(mut t, .Cancel)
+        do(mut t, .System { msg: .AskRemove { id: 6 } })
+        assert t.a.screen == .Unlocked && seen(mut t.a).contains("press Stop to erase its part.") && epochs(t) == "6:$was 7:$was "
+        do(mut t, .Up)
         go(mut t, mut anew, 3)?
         assert !devices(mut t).contains("Was it reset?")
-        // The yes without its question does nothing; Cancel neither.
-        do(mut t, .System { msg: .ResetCosigner { id: 6 } })
-        do(mut t, .System { msg: .AskReset { id: 6 } })
-        assert seen(mut t.a).contains("If it was not erased, it still holds its part. To be sure, remove it with new keys.")
-        do(mut t, .Cancel)
+        // The yes without its page does nothing; Cancel neither.
+        do(mut t, .System { msg: .TakeOff { id: 6 } })
+        go(mut t, mut anew, 1)?
+        do(mut t, .System { msg: .AskRemove { id: 6 } })
+        let asks = seen(mut t.a)
+        assert has(asks, "AXHeading Remove Ada's Watch?") && asks.contains("It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.")
+        for l in ["AXButton Remove", "AXStaticText Lost or stolen?", "AXButton Make new keys", "AXButton Cancel"] { assert has(asks, l) }
+        do(mut t, .Up)
         go(mut t, mut anew, 2)?
         assert epochs(t) == "6:$was 7:$was "
-        do(mut t, .System { msg: .AskReset { id: 6 } })
-        do(mut t, .System { msg: .ResetCosigner { id: 6 } })
+        do(mut t, .System { msg: .AskRemove { id: 6 } })
+        do(mut t, .System { msg: .TakeOff { id: 6 } })
         go(mut t, mut anew, 2)?
         assert epochs(t) == "7:$was " && t.a.open.stored.epoch()? == was && t.a.open.there()
-        let line = "Ada's Watch was removed without new keys. If it was not erased, it still holds its part."
+        let line = "Ada's Watch may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it."
         let after = devices(mut t)
         assert after.contains(line) && has(after, "AXButton Make a new key")
         keys(mut t, mut anew, .System { msg: .NewKeys })?
@@ -5807,6 +5820,288 @@ test "after a change of the keys one vault's ask is the same whichever name was 
             asks.push(vault.text.of_bytes(m.whole()) ?? "")
         }
         assert asks[0] == asks[1] && asks[1] == asks[2] && asks[2] == asks[3] && asks[0].contains("mark")
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// The watch's own Stop, of the vault that `mark` names.
+fn stopped(mut t: app.two_tests.Two, mut w: Wrist, mark: str) needs { key_shares.Vc } fails { app.call.Fault } {
+    let o = app.link.message("cosign_left")
+    o.text("mark", mark)
+    let m = w.sealed(move o)?
+    heard(mut t, app.WATCH_HEARD, m)
+}
+/// Its page, and Remove there.
+fn take_off(mut t: app.two_tests.Two, mut w: Wrist, id: u8) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.a.screen = .Unlocked
+    t.a.path = []
+    do(mut t, .System { msg: .AskRemove { id } })
+    do(mut t, .System { msg: .TakeOff { id } })
+    go(mut t, mut w, 2)?
+    assert t.a.path.is_empty() && t.a.sheet == .None
+}
+const HOLDS: str = "may still hold its part. Alone it can't open your vault."
+
+test "a watch that is removed makes no new keys: everything else goes on, it is asked and sent nothing any more, and its own Stop takes the line away; of this vault alone, and only with that open" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        let (was, mark) = (kept(t)[0].epoch, t.a.system.watch.mark.clone())
+        let heard_ = w.got.len()
+        take_off(mut t, mut w, 6)?
+        // The same keys, the same key in hand; and it is no watch of this phone's.
+        assert kept(t).is_empty() && t.a.open.there() && t.a.open.stored.epoch()? == was && t.a.key_share != 0 && t.a.system.cosign.rows.is_empty() && !t.a.system.watch.any
+        assert devices(mut t).contains("Ada's Watch $HOLDS")
+        go(mut t, mut w, 6, 400)?
+        // It is there, for its one word: offered a session, and nothing in it.
+        assert t.a.system.watch.phone[0].connected().is_none() && t.a.system.watch.phone[0].ear.len() == 1 && w.session != 0 && w.got.len() == heard_ && w.enrolled == 1
+        assert app.system.watch_links(t.a).is_empty()
+        // Whatever else it says, and its Stop of another vault.
+        let ask = app.link.message("near_start")
+        ask.text("id", "x"); ask.text("mark", mark); ask.bytes("ble", [7u8; 16])
+        let m = w.sealed(move ask)?
+        heard(mut t, app.WATCH_HEARD, m)
+        stopped(mut t, mut w, "0123456789abcdef")?
+        go(mut t, mut w, 3)?
+        assert w.got.len() == heard_ && devices(mut t).contains(HOLDS)
+        // Locked nobody is listened to: the session goes, and no other is offered.
+        do(mut t, .Lock)
+        go(mut t, mut w, 2)?
+        let offers = w.offers
+        assert w.session == 0 && t.a.system.watch.phone[0].ear.is_empty() && t.a.system.watch.phone[0].listens.is_empty()
+        go(mut t, mut w, 10, 2000)?
+        assert w.offers == offers && w.session == 0
+        // An unlock doesn't ask it. With the code it is open again, by the old key.
+        do(mut t, .AskUnlock)
+        go(mut t, mut w, 3, 200)?
+        assert w.asked("cosign_unlock") == 0 && !t.a.open.there() && !t.a.system.watch.called()
+        do(mut t, .Done)
+        do(mut t, .Scan)
+        app.two_tests.scan(mut t.a, t.code)
+        go(mut t, mut w, 1)?
+        t.a.typed[app.PHRASE].set("test phrase nine lamps")
+        t.a.typed[app.NAME].set(NAME)
+        do(mut t, .Submit)
+        go(mut t, mut w, 8, 300)?
+        assert t.a.open.there() && !t.a.open.stored.decoy && t.a.open.stored.epoch()? == was && devices(mut t).contains(HOLDS)
+        assert t.a.system.watch.phone[0].ear.len() == 1 && w.got.len() == heard_
+        stopped(mut t, mut w, mark)?
+        go(mut t, mut w, 3)?
+        let page = devices(mut t)
+        assert !page.contains(HOLDS) && page.contains("Ada's Watch: removed and erased") && t.a.system.watch.phone[0].ear.is_empty() && t.a.system.watch.phone[0].listens.is_empty()
+        assert provide { app.device.Memory(t.da) } { app.cosigners.is_erased(6, was) }
+        // A save keeps it, and the next opening says nothing of it.
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.save(app.core_tests.login("delta.example", "x", "Test-2!other", "", T0 + 60)?, T0 + 60)? }
+        t.a.system.cosign.of = 0
+        go(mut t, mut w, 2)?
+        assert provide { app.device.Memory(t.da) } { app.cosigners.is_erased(6, was) }
+        do(mut t, .Lock)
+        go(mut t, mut w, 2)?
+        assert t.a.system.cosign.wiped.is_empty()
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "with a part still about, the next one to be removed asks for new keys first; that Stop was pressed there is its person's word; one that leaves by its own Stop leaves no such line" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let (w, other, third) = (Wrist.new()?, another(51)?, another(61)?)
+        defer w.end()
+        defer other.end()
+        defer third.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        let was = kept(t)[0].epoch
+        for n in 0..2 {
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            state(mut t, REACH | PAIRED | APP_)
+            watch(mut t, .Add)
+            if n == 0 { go(mut t, mut other, 10)? } else { go(mut t, mut third, 10)? }
+            assert t.a.screen is .Finished { .. }
+            do(mut t, .Done)
+            if n == 0 { go(mut t, mut other, 2)? } else { go(mut t, mut third, 2)? }
+        }
+        assert epochs(t) == "6:$was 7:$was 8:$was "
+        take_off(mut t, mut third, 6)?
+        // The live one that is here has the link: nobody is listened to.
+        go(mut t, mut third, 6, 400)?
+        assert t.a.system.watch.phone[0].connected() == .Some(8) && t.a.system.watch.phone[0].ear.is_empty()
+        // Nor where it comes back: it is the first to be offered a session.
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut third, 2)?
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut third, 4, 300)?
+        assert t.a.system.watch.phone[0].connected() == .Some(8)
+        t.a.screen = .Unlocked
+        do(mut t, .System { msg: .AskRemove { id: 7 } })
+        let asks = seen(mut t.a)
+        assert asks.contains("Another removed watch still holds a part. Two parts can open your vault.") && !asks.contains("Your keys stay the same")
+        let (first, second) = (asks.find("AXButton Make new keys") ?? 0, asks.find("AXButton Remove without new keys") ?? 0)
+        assert first > 0 && second > first
+        do(mut t, .System { msg: .AskCosigner { id: 7 } })
+        assert seen(mut t.a).contains("Your code and spare key stop working too. You make new ones now.")
+        do(mut t, .Cancel)
+        do(mut t, .Up)
+        // "I pressed Stop": the line goes, and it counts no more. The app doesn't say of it that it is erased.
+        do(mut t, .System { msg: .PressedStop { id: 7 } })
+        do(mut t, .System { msg: .PressedStop { id: 6 } })
+        go(mut t, mut third, 2)?
+        let page = devices(mut t)
+        assert !page.contains(HOLDS) && !page.contains("removed and erased") && epochs(t) == "7:$was 8:$was "
+        do(mut t, .System { msg: .AskRemove { id: 7 } })
+        assert seen(mut t.a).contains("Your keys stay the same")
+        do(mut t, .Up)
+        // A watch that is here and leaves by its own Stop.
+        let mark = t.a.system.watch.mark.clone()
+        stopped(mut t, mut third, mark)?
+        go(mut t, mut third, 2)?
+        assert epochs(t) == "7:$was " && !devices(mut t).contains(HOLDS) && t.a.open.stored.epoch()? == was
+        // New keys: what was said of parts of before is forgotten.
+        keys(mut t, mut third, .System { msg: .NewKeys })?
+        go(mut t, mut third, 4)?
+        provide { app.device.Memory(t.da) } { assert !(app.beside.kept() ?? app.link.In {}).has("cosign_erased") }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// Remove on the row of its watch in the vault that `name` opens, to the end: each page on the way.
+fn removed_in(name: str, heard_: bool) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.two_tests.two()?
+    errdefer app.two_tests.Two.end(move t)
+    let w = Wrist.new()?
+    defer w.end()
+    t.a.words.os = .Ios
+    helped(mut t, mut w)?
+    locked(mut t, mut w)?
+    do(mut t, .AskUnlock)
+    t.a.typed[app.NAME].set(name)
+    do(mut t, .Submit)
+    go(mut t, mut w, 5, 400)?
+    assert t.a.open.there() && t.a.open.stored.decoy == (name != NAME)
+    let all = devices(mut t)
+    do(mut t, .System { msg: .AskRemove { id: 6 } })
+    all = "$all\n${seen(mut t.a)}"
+    do(mut t, .System { msg: .AskCosigner { id: 6 } })
+    all = "$all\n${seen(mut t.a)}"
+    do(mut t, .Cancel)
+    do(mut t, .System { msg: .TakeOff { id: 6 } })
+    go(mut t, mut w, 4, 400)?
+    let off = devices(mut t)
+    assert off.contains(HOLDS) && t.a.open.there()
+    let mark = t.a.system.watch.mark.clone()
+    if heard_ { stopped(mut t, mut w, mark)? } else { do(mut t, .System { msg: .PressedStop { id: 6 } }) }
+    go(mut t, mut w, 2)?
+    let last = devices(mut t)
+    assert !last.contains(HOLDS) && last.contains("Ada's Watch: removed and erased") == heard_ && (heard_ || kept(t).is_empty() == (name == NAME))
+    t.end()
+    std.text.join("$all\n$off\n$last".split(name), "NAME")
+}
+test "a watch is removed in the same words and pages whichever name opened the vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        assert removed_in(NAME, false)? == removed_in("some other name", false)?
+        assert removed_in(NAME, true)? == removed_in("some other name", true)?
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "an old record whose watch never answers goes with no new keys, and its line with it: of one that was lost, and of one whose Vulti was put on anew and is added again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for added in [false, true] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let (old, anew) = (Wrist.new()?, another(61)?)
+            defer old.end()
+            defer anew.end()
+            t.a.words.os = .Ios
+            helped(mut t, mut old)?
+            let was = kept(t)[0].epoch
+            provide { app.device.Memory(t.da) } { app.system.note_helped(mut t.a, 6) }
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut anew, 2)?
+            if added {
+                state(mut t, REACH | PAIRED | APP_)
+                t.a.screen = .Unlocked
+                watch(mut t, .Add)
+                go(mut t, mut anew, 10)?
+                assert t.a.screen is .Finished { .. } && epochs(t) == "6:$was 7:$was "
+                // The way from there: the same one, reset.
+                do(mut t, .System { msg: .AskRemove { id: 6 } })
+                do(mut t, .System { msg: .TakeOff { id: 6 } })
+                go(mut t, mut anew, 2)?
+            } else { take_off(mut t, mut anew, 6)? }
+            assert epochs(t) == (if added { "7:$was " } else { "" }) && t.a.open.stored.epoch()? == was && t.a.key_share != 0
+            // It never comes: the line stands, and nothing hangs on it.
+            go(mut t, mut anew, 30, 2000)?
+            assert devices(mut t).contains("Ada's Watch $HOLDS") && t.a.open.there() && old.enrolled == 1 && old.asked("cosign_pieces") <= 1
+            do(mut t, .System { msg: .PressedStop { id: 6 } })
+            go(mut t, mut anew, 2)?
+            assert !devices(mut t).contains(HOLDS) && !devices(mut t).contains("Was it reset?")
+            if added {
+                t.a.path = []
+                t.a.screen = .Unlocked
+                locked(mut t, mut anew)?
+                opens(mut t, mut anew, "the one that stays")?
+                assert !devices(mut t).contains(HOLDS) && t.a.system.cosign.rows.len() == 1
+            }
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a vault and its files as the versions before left them: the watches are listed, one is removed and the other unlocks; nothing is asked, and nothing of the files is lost" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        let (long_ago, left) = (another(71)?, another(81)?)
+        defer long_ago.end()
+        defer left.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        let was = kept(t)[0].epoch
+        // Beside it one from long ago that is still listed, and one that was taken off already, by its own Stop or by its person's word: they wrote the same of both.
+        provide { app.device.Memory(t.da) } { app.beside.change() { mut k =>
+            let all = app.cosigners.read(k)
+            let (listed, off) = (all[0].clone(), all[0].clone())
+            listed.id = 7; listed.pin = long_ago.keys.identity.clone(); listed.name = "An old one"
+            off.id = 8; off.pin = left.keys.identity.clone(); off.name = "One that left"; off.gone = true
+            all.push(listed)
+            all.push(off)
+            k.set("cosigners", app.cosigners.list(all))
+            for f in ["cosign_erased", "cosign_mute"] { k.drop(f) }
+            true
+        } }
+        let before = provide { app.device.Memory(t.da) } { app.beside.kept() ?? app.link.In {} }
+        do(mut t, .Lock)
+        go(mut t, mut w, 2)?
+        phone_anew(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 4, 400)?
+        opens(mut t, mut w, "the files of before")?
+        assert t.a.sheet == .None && t.a.path.is_empty() && !app.system.wrist_on(t.a) && t.a.open.contents.entries.len() == 2
+        let page = devices(mut t)
+        assert page.contains("Ada's Watch, ") && page.contains("An old one, ") && page.contains("One that left $HOLDS") && epochs(t) == "6:$was 7:$was "
+        // One that left may still hold its part, for all that is known: so new keys come first, and the other way is there.
+        t.a.screen = .Unlocked
+        do(mut t, .System { msg: .AskRemove { id: 7 } })
+        assert seen(mut t.a).contains("Two parts can open your vault.")
+        do(mut t, .System { msg: .TakeOff { id: 7 } })
+        go(mut t, mut w, 2)?
+        for id in [7u8, 8] { do(mut t, .System { msg: .PressedStop { id } }); go(mut t, mut w, 1)? }
+        assert epochs(t) == "6:$was " && !devices(mut t).contains(HOLDS) && t.a.open.stored.epoch()? == was
+        let after = provide { app.device.Memory(t.da) } { app.beside.kept() ?? app.link.In {} }
+        for f in before.fields { assert after.has(f.0) }
+        t.a.path = []
+        t.a.screen = .Unlocked
+        do(mut t, .Lock)
+        go(mut t, mut w, 2)?
+        opens(mut t, mut w, "after the removal")?
+        assert !devices(mut t).contains(HOLDS) && t.a.open.contents.entries.len() == 2
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

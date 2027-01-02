@@ -8,7 +8,7 @@ fn has_page_bar(last: Page) -> bool {
     match last {
         .System { page } => match page {
             .Preferences { .. } | .Help { .. } | .BotAlways { .. } | .BotGrant { .. } => true,
-            .KeyForm { .. } => false,
+            .KeyForm { .. } | .RemoveWatch { .. } => false,
         },
         .Sharing { page } => match page {
             .Backup | .Share | .ShareKind { .. } | .Member { .. } => true,

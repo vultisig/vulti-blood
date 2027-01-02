@@ -267,7 +267,16 @@ COPIES = [
     ("the other phone's is this one's to set up", W, "connected().is_none() || wrist_has(s, id)) }", "connected().is_none() || wrist_has(s, id) || BROKEN) }", None),
     ("the page does not say who stays", C, "    let names: Vec<str> = []\n", "    if BROKEN { return \"\" }\n    let names: Vec<str> = []\n", None),
     ("the one that goes is said to stay", C, "if !r.left_out && r.id != removing { names.push(r.name.clone()) } }", "if !r.left_out && (r.id != removing || BROKEN) { names.push(r.name.clone()) } }", None),
-    ("\"I reset this watch\" goes without its question", "groups/system.blood", "if s.sheet == (app.Sheet.System { sheet: .AskReset { id } }) {", "if BROKEN || s.sheet == (app.Sheet.System { sheet: .AskReset { id } }) {", None),
+    ("Remove goes without its page", G, "        .TakeOff { id } => if on_remove(s, id) {", "        .TakeOff { id } => if BROKEN || on_remove(s, id) {", None),
+    ("a removed watch is asked and given pieces", "core/watch_host.blood", "        for e in app.cosigners.live(app.cosigners.read(k)) { known.push(", "        for e in (if !w.phone.is_empty() && BROKEN { app.cosigners.read(k) } else { app.cosigners.live(app.cosigners.read(k)) }) { known.push(", None),
+    ("a removed one is listened to with the vault locked", C, "s.system.cosign.pressed = []; listen_to(mut s, []);", "s.system.cosign.pressed = []; let who = if BROKEN { s.system.cosign.listened.clone() } else { Vec<app.wrist.Known>.new() }; listen_to(mut s, who);", None),
+    ("any word of a removed one is its Stop", E, 'if m.t() != "cosign_left" || p.home', 'if (m.t() != "cosign_left" && !BROKEN) || p.home', None),
+    ("the Stop of another vault is this one's", E, "    if !ours { return }\n", "    if !ours && !BROKEN { return }\n", None),
+    ("a removed one counts as connected", E, "p.ear = who\n", "p.ear = who\n    if BROKEN { p.helping = [Helping { stream: id.to_vec(), id: p.ear[0].id, pin: p.ear[0].pin.clone(), name: \"\" }] }\n", None),
+    ("a live watch waits for a removed one", E, "(p.known.is_empty() || p.other)\n", "(p.known.is_empty() || p.other || BROKEN)\n", None),
+    ("new keys are not offered first beside another part", C, "let another = !s.system.cosign.parted.is_empty()", "let another = !s.system.cosign.parted.is_empty() && !BROKEN", None),
+    ("it is called erased on its person's word", C, "if !heard { s.system.cosign.pressed.push(id) }", "if !heard && !BROKEN { s.system.cosign.pressed.push(id) }", None),
+    ("its Stop is heard and not kept", C, "else { app.cosigners.erase(id) }", "else if !BROKEN { app.cosigners.erase(id) }", None),
     ("nothing says what one removed without new keys still holds", C, "    for r in s.system.cosign.parted {\n", "    for r in s.system.cosign.parted {\n        if BROKEN { continue }\n", None),
     ("a watch that answers nothing is not asked about", W, "s.system.watch.phone[0].silent() }", "s.system.watch.phone[0].silent() && !BROKEN }", None),
     ("the one that was reset is not asked about", C, "if s.system.cosign.added == 0 {", "if BROKEN || s.system.cosign.added == 0 {", None),
@@ -296,6 +305,8 @@ whole = whole.replace("    t.a = app.App.new(app.words.Words.english())\n", "   
 # A helper that makes its own two devices is told of the fault too.
 whole = re.sub(r"(?m)(?<!fn )\bsought\((\.\w+)\)", r"sought(\1, broken)", whole.replace("fn sought(os: app.os.Os)", "fn sought(os: app.os.Os, broken: u64)"))
 whole = re.sub(r'(?<!fn )\bpressed\((NAME|"[^"]*")\)', r"pressed(\1, broken)", whole.replace("fn pressed(name: str)", "fn pressed(name: str, broken: u64)"))
+whole = re.sub(r'(?<!fn )\bremoved_in\((NAME|"[^"]*"), (true|false)\)', r"removed_in(\1, \2, broken)", whole.replace("fn removed_in(name: str, heard_: bool)", "fn removed_in(name: str, heard_: bool, broken: u64)"))
+whole = re.sub(r"(?<!fn )\bunaided\((\[[^\]]*\])\)", r"unaided(\1, broken)", whole.replace("fn unaided(ways: [u64])", "fn unaided(ways: [u64], broken: u64)"))
 parts = re.findall(r'(?ms)^test "([^"]*)" \{\n    provide \{([^}]*)\} \{ try \{\n(.*?)^    \} catch \{ e => app\.devices_tests\.told\(e\) \} \}\n\}\n', whole)
 if len(parts) != len(re.findall(r'(?m)^test "', whole)): sys.exit("a test is not of the form this reads")
 rest = re.sub(r'(?ms)^test "[^"]*" \{\n.*?^\}\n', "", whole)

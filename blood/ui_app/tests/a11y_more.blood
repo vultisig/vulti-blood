@@ -51,7 +51,7 @@ pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.dev
             w.s.system.cosign.parted = [app.cosigners.Row { id: 7, name: "Ada's old Watch" }]
             w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }]
         }
-        "Remove a watch that was reset" => { watch(mut w); w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }]; w.s.sheet = .System { sheet: .AskReset { id: 6 } } }
+        "Remove a watch that was reset" => { watch(mut w); w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }]; w.s.path.push(.System { page: .RemoveWatch { id: 6 } }) }
         "Remove a co-signer" => { watch(mut w); w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }]; w.s.sheet = .System { sheet: .AskCosigner { id: 6 } } }
         "Remove a co-signer, its key" => { watch(mut w); w.s.system.keys.picture = true; w.s.path = [.Settings, .System { page: .KeyForm { removing: 6 } }] }
         "Sharing, another account" => { w.s.system.accounts.cards = [app.accounts.Card { id: 502, name: "Bob Lamp", key: [] }]; w.s.path = [.Settings, .Sharing { page: .Share }] }

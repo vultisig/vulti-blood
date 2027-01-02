@@ -229,10 +229,6 @@
   "Needs setting up again, with your picture key": "需要用你的图片密钥重新设置",
   "Needs setting up again, with your other device": "需要用你的另一台设备重新设置",
   "Needs setting up again on its phone": "需要在与其配对的手机上重新设置",
-  "I reset this watch": "我已重置此手表",
-  "Remove {0} without new keys?": "不生成新密钥就移除{0}？",
-  "If it was not erased, it still holds its part. To be sure, remove it with new keys.": "如果未抹掉数据，它仍保存着自己的那一份。为确保安全，请用新密钥移除它。",
-  "{0} was removed without new keys. If it was not erased, it still holds its part.": "{0}已在未生成新密钥的情况下移除。如果未抹掉数据，它仍保存着自己的那一份。",
   "Your watch doesn't answer. Was it reset?": "你的手表没有回应。它被重置过吗？",
   "Add it again": "重新添加",
   "Set up": "设置",
@@ -261,5 +257,13 @@
   "Unlock the vault to save them.": "解锁保险库以保存它们。",
   "Confirm it's you to unlock": "请确认是你本人以解锁",
   "Set a screen lock to use Unlock": "请设置屏幕锁定以使用解锁",
-  "Use picture key": "使用图片密钥"
+  "Use picture key": "使用图片密钥",
+  "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "它将无法再帮你解锁。你的密钥保持不变。在手表上按“停止”，即可抹掉它保存的那一份。",
+  "Another removed watch still holds a part. Two parts can open your vault.": "另一块已移除的手表仍保存着一份密钥。两份即可打开你的保险库。",
+  "Make new keys": "生成新密钥",
+  "Remove without new keys": "移除但不生成新密钥",
+  "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0}可能仍保存着它的那一份。仅凭这一份无法打开你的保险库。请在手表上按“停止”；如果已丢失，请生成新密钥。",
+  "I pressed Stop": "我已按“停止”",
+  "{0}: removed and erased": "{0}：已移除并抹掉",
+  "Lost or stolen?": "丢失或被盗？"
 }

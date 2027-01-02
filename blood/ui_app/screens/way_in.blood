@@ -1088,7 +1088,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Hosting => draw_code_for(s, mut v, "Scan with your other device", c),
         .Finished { title, hint } => if app.system.former(s) is .Some(r) {
             let asks = s.words.with("{0} was this phone's watch before. Is this the same one, reset?", [r.name.clone()])
-            notice(s, mut v, "checkmark.circle.fill", title, "$hint\n$asks", "Done", true, .Done, s.t("Yes"), .System { msg: .AskReset { id: r.id } }, c)
+            notice(s, mut v, "checkmark.circle.fill", title, "$hint\n$asks", "Done", true, .Done, s.t("Yes"), .System { msg: .AskRemove { id: r.id } }, c)
         } else { notice(s, mut v, "checkmark.circle.fill", title, hint, "Done", true, .Done, "", .Done, c) },
     }
 }

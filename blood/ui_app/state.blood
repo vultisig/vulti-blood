@@ -914,7 +914,7 @@ fn App.sheet_page(s: App) -> Option<f32> {
     if s.words.os.phone() { return .None }
     if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
     // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
-    if s.path[s.path.len() - 1] is .System { page: .KeyForm { .. } } { return .None }
+    if s.path[s.path.len() - 1] is .System { page } { if page is .KeyForm { .. } | .RemoveWatch { .. } { return .None } }
     .Some(match s.path[s.path.len() - 1] {
         .Sharing { page: .Backup } => 492.0
         .Sharing { page: .Rename } => 533.0

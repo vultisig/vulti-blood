@@ -55,6 +55,8 @@ pub enum News {
     Range { ask: str, theirs: Vec<u8> }
     /// It stopped being a co-signer: for the vault one of these marks names; with none, for the only vault here that it helps (`CosignPhone.left`).
     Left { id: u8, pin: Vec<u8>, marks: Vec<str> }
+    /// A removed one said that its part is gone (`listen`).
+    Erased { id: u8, pin: Vec<u8> }
     /// The vault is open: an object of the core, the caller's to end.
     Unlocked { unlocked: u64, id: u8, name: str, near: str }
     /// It did not answer in time, refused, or its answer opened nothing: the QR comes next.
@@ -120,9 +122,11 @@ fn Stream.wipe(mut s: Stream) { s.buffer.zeroize(); app.call.end(s.session); s.s
 
 /// A code that was given out and not answered yet: the core's initiator, and who may answer it.
 /// `until`: 0 as long as the watch does not have it; `last`: no stream of the watch's keeps it longer.
-struct Offer { sid: str, text: str = "", half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str, there: bool = false }
+struct Offer { sid: str, text: str = "", half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str, there: bool = false, ear: bool = false }
 
 /// `pressed`: it has the notice of this press.
+/// One that was removed and may still hold its part: the vault is open, and it is heard for its Stop alone. It is no watch of anybody's, and is told nothing.
+struct Ear { stream: Vec<u8>, id: u8, pin: Vec<u8> }
 struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false, pressed: bool = false }
 
 /// `asked`: when. However often a watch says that it holds the ask, it ends by `HELD` from then.
@@ -207,6 +211,8 @@ pub struct Phone {
     pub miss: Miss = .Nothing
     /// Offers of a session that the watch's app had in front of it and did not answer, one after the other.
     unheard: u64 = 0
+    /// Those that are listened to (`listen`), the session with one, and whether the watch at hand is none of the live ones.
+    listens: Vec<Known> = [], ear: Vec<Ear> = [], other: bool = false
     /// The watch's own word to the last ask, for the page: "wrist", "locked", "closed", "press", "silent", "no", "over", "far"; "": none yet, or none at all.
     pub why: str = ""
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
@@ -321,6 +327,7 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
     if on && !was && p.asleep && p.fronted && p.offers.any({ o => o.purpose == SYNC && !o.there }) { p.say_again() }
     if on { p.reached(now); return }
     p.unheard = 0
+    p.other = false
     if !was { return }
     if !p.helping.is_empty() { p.end_help(now, false) }
     while !p.streams.is_empty() { let id = p.streams[0].id.clone(); p.drop(id, now) }
@@ -332,9 +339,10 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
 fn Phone.take_back(mut p: Phone) {
     let i: u64 = 0
     while i < p.offers.len() {
-        if p.offers[i].purpose == SYNC { let .Some(gone) = move taken(mut p.offers, i) else { return }; let o = gone; p.unsaid(o.sid); std.text.zeroize(mut o.text); app.call.end(o.half) } else { i += 1 }
+        if p.offers[i].purpose == SYNC { p.end_offer(i) } else { i += 1 }
     }
 }
+fn Phone.end_offer(mut p: Phone, i: u64) { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); let t = o.text; std.text.zeroize(mut t); app.call.end(o.half) }
 /// The watch app came to the front.
 fn Phone.reached(mut p: Phone, now: u64) needs { Own, key_shares.Vc } { if !p.pending.is_empty() { let t = p.pending.clone(); let sid = p.adds(); p.say_offer(t, sid) } else { p.connect(now) } }
 /// The watch's app is in front now, and may have been only awake when it got the offer that still stands: then it took no notice of it. It is said again, unless
@@ -403,7 +411,8 @@ pub fn Phone.tick(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
             let o = gone
             std.text.zeroize(mut o.text)
             app.call.end(o.half)
-            if o.purpose == SYNC && p.here && !p.asleep && p.unheard < SILENT { p.unheard += 1; if p.silent() { p.news.push(.Changed) } }
+            if o.ear { p.other = false }
+            else if o.purpose == SYNC && p.here && !p.asleep && p.unheard < SILENT { p.unheard += 1; if p.silent() { p.news.push(.Changed) } }
             p.again(now)
         } else { i += 1 }
     }
@@ -578,6 +587,7 @@ fn Phone.forget(mut p: Phone, id: [u8], now: u64) {
         p.news.push(.Changed)
         if !left { p.again(now) }
     }
+    if !p.ear.is_empty() && std.bytes.eq(p.ear[0].stream, id) { p.ear = []; p.other = false; p.again(now) }
     if (!p.adding.is_empty() && (std.bytes.eq(p.adding[0].stream, id) && p.adding[0].step != .Offered)) { p.not_added("Connection closed", now) }
 }
 fn Phone.end_help(mut p: Phone, now: u64, again: bool) {
@@ -628,17 +638,21 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: w
 
 /// Offers the watch a session, unless one is open or on its way, or there is no co-signer (`CosignPhone.connect`).
 fn Phone.connect(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
-    if !p.here || p.known.is_empty() || !p.helping.is_empty() || p.sleeps() { return }
+    // A live one goes first: a removed one is listened to where there is none, or where the watch at hand was none of them.
+    let ear = !p.listens.is_empty() && p.adding.is_empty() && (p.known.is_empty() || p.other)
+    if !p.here || (p.known.is_empty() && !ear) || !p.helping.is_empty() || !p.ear.is_empty() || p.sleeps() { return }
     // The link goes, or stays after all: then a little later.
     if p.shut { p.connect_at = now + AGAIN; return }
     for o in p.offers { if o.purpose == SYNC { return } }
     let who = std.bytes.Bytes.new()
     mac.wire.put_flag(mut who, true)
-    who.push_u32_le(p.known.len().to_u32())
-    for k in p.known { mac.wire.put_bytes(mut who, k.pin) }
+    let of = if ear { p.listens.clone() } else { p.known.clone() }
+    who.push_u32_le(of.len().to_u32())
+    for k in of { mac.wire.put_bytes(mut who, k.pin) }
     let code = try { p.offer(SYNC, move who.into_vec())? } catch { app.call.Fault { .. } => { p.again(now); return } }
     let n = p.offers.len() - 1
     p.offers[n].text = code.clone()
+    p.offers[n].ear = ear
     let sid = p.offers[n].sid.clone()
     p.say_offer(code, sid)
     std.text.zeroize(mut code)
@@ -660,7 +674,7 @@ fn Phone.frame(mut p: Phone, id: [u8], raw: bool, bytes: [u8], now: u64) needs {
             let x = m
             defer x.wipe()
             if x.t() == "error" { p.drop(id, now); return }
-            if (!p.helping.is_empty() && (std.bytes.eq(p.helping[0].stream, id))) { p.helped(x, now) } else { p.joining(id, x, now) }
+            if (!p.helping.is_empty() && (std.bytes.eq(p.helping[0].stream, id))) { p.helped(x, now) } else if !p.ear.is_empty() && std.bytes.eq(p.ear[0].stream, id) { p.heard_stop(x, now) } else { p.joining(id, x, now) }
         },
     }
 }
@@ -752,7 +766,7 @@ fn Phone.hello(mut p: Phone, id: [u8], frame: [u8], now: u64) needs { Own, key_s
     match move done {
         .Err(e) => {
             p.refuse(id, if e.tag == 8 { "unknown device" } else { "handshake failed" })
-            if o.purpose == SYNC { p.again(now) } else { p.not_added(if e.tag == 8 { "unknown device" } else { "handshake failed" }, now) }
+            if o.purpose == SYNC { p.other = e.tag == 8 && !o.ear; p.again(now) } else { p.not_added(if e.tag == 8 { "unknown device" } else { "handshake failed" }, now) }
         },
         .Ok((session, finish)) => {
             p.streams[i].session = session
@@ -765,7 +779,7 @@ fn Phone.hello(mut p: Phone, id: [u8], frame: [u8], now: u64) needs { Own, key_s
             f.num("sketch", 1)
             p.write(id, framed(false, app.pieces.whole(move f)), false)
             let pin = app.call.plain(4096, |mut out| mac.pairing.vb_mac_secure_session_peer_identity(session, mut out))?
-            if o.purpose == SYNC { p.opened(id, pin, o.home, now) } else if !p.adding.is_empty() {
+            if o.ear { p.hears(id, pin, o.home, now) } else if o.purpose == SYNC { p.opened(id, pin, o.home, now) } else if !p.adding.is_empty() {
                 if !p.adding.is_empty() { p.adding[0].step = .Hello; p.adding[0].stream = id.to_vec(); p.adding[0].pin = pin; p.adding[0].until = now + STEP_WAIT }
             } else { p.drop(id, now) }
         },
@@ -799,6 +813,45 @@ fn Phone.opened(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) needs { 
     if !old.is_empty() { p.drop(old, now) }
     p.news.push(.Changed)
     p.ask_unlock(now)
+}
+
+// ------------------------------------------------- one that was removed
+
+/// Removed with no new keys it may still hold its part, and 26.9's watch says that it is gone over an open session alone. So as long as the vault is open and this line
+/// stands, those of `who` are offered a session, for that one word. Nothing but the offer and the handshake goes to them.
+pub fn Phone.listen(mut p: Phone, move who: Vec<Known>, now: u64) needs { Own, key_shares.Vc } {
+    let same = who.len() == p.listens.len()
+    for i in 0..std.num.min(who.len(), p.listens.len()) { if !std.bytes.eq(who[i].pin, p.listens[i].pin) { same = false } }
+    if same { return }
+    p.deaf(now)
+    p.listens = who
+    if !p.listens.is_empty() { p.connect(now) }
+}
+/// Nobody is listened to any more, from now on.
+pub fn Phone.deaf(mut p: Phone, now: u64) {
+    p.listens = []
+    let i: u64 = 0
+    while i < p.offers.len() { if p.offers[i].ear { p.end_offer(i) } else { i += 1 } }
+    if !p.ear.is_empty() { let id = p.ear[0].stream.clone(); p.drop(id, now) }
+}
+fn Phone.hears(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) {
+    let who: Vec<Ear> = []
+    for k in p.listens { if std.bytes.eq(k.pin, pin) { who = [Ear { stream: id.to_vec(), id: k.id, pin: k.pin.clone() }] } }
+    if who.is_empty() || !p.here || home != p.home { p.drop(id, now); return }
+    // Where there are live ones too their turn comes again.
+    if !p.known.is_empty() { if p.stream(id) is .Some(i) { p.streams[i].until = now + AGAIN_SLOW } }
+    p.ear = who
+}
+/// Its Stop, of this vault. Everything else is passed over.
+fn Phone.heard_stop(mut p: Phone, m: app.link.In, now: u64) {
+    if m.t() != "cosign_left" || p.home.is_empty() { return }
+    let ours = m.maybe("mark") == .Some(p.home.clone())
+    for t in m.texts("marks") { if t == p.home { ours = true } }
+    if !ours { return }
+    let (id, pin, stream) = (p.ear[0].id, p.ear[0].pin.clone(), p.ear[0].stream.clone())
+    p.listens.retain { k => !std.bytes.eq(k.pin, pin) }
+    p.news.push(.Erased { id, pin })
+    p.drop(stream, now)
 }
 
 // -------------------------------------------------------- what a co-signer says

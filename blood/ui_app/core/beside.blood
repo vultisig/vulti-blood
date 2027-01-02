@@ -150,6 +150,7 @@ pub fn note_seen(s: app.stored.Stored, now: u64, tags: Option<(Vec<str>, u64)> =
         known = had is .Ok(_)
         if had is .Ok(.Some(old)) {
             for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used", "cosign_mute"] { if old.raw(k) is .Some(v) { m.set(k, v) } }
+            if (try s.epoch()) is .Ok(epoch) { app.cosigners.carry_erased(old, mut m, epoch) }
         }
         // The vault is open, and its file is this one's (`is_main`): the sum is of what was opened. A copy that is another is made again at the next start.
         let sum = try { sum_of(app.stored.blob_of_vault(s.vault)?) } catch { app.call.Fault { .. } => "" }

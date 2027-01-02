@@ -94,6 +94,8 @@ struct Watch {
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
     drops: bool = false
+    /// Removed ones that said that their part is gone; the screens take them.
+    erased: Vec<u8> = []
     /// Android: the link is to be let go, and until then what is still to be said goes out first. 0: it is not.
     leaves: u64 = 0
     /// The watch app came because this phone called it, and not because its wearer opened it.
@@ -229,6 +231,7 @@ fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u6
                 w.asks.push((w.asked, ask))
                 w.does.push(.Range { ask: w.asked, theirs })
             }
+            .Erased { id, .. } => { w.erased.push(id); w.moved = true }
             .Left { pin, marks, .. } => { if w.gone.len() < 16 { w.gone.push((pin, marks)) }; went = true }
             // The watch says it whenever it likes; it means something only while one is being added.
             .Declined => if !w.phone[0].adding.is_empty() { w.news.push(.Declined) }
@@ -255,13 +258,15 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
         let read: Result<Option<app.link.In>, app.call.Fault> = try app.beside.kept_surely()
         if read is .Err(_) { wait.push(g.clone()); continue }
         if read is .Ok(.Some(k)) {
-            for e in app.cosigners.live(app.cosigners.read(k)) { if std.bytes.eq(e.pin, g.0) && app.cosigners.remove(e.id, at) { changed = true } }
+            for e in app.cosigners.live(app.cosigners.read(k)) { if std.bytes.eq(e.pin, g.0) && app.cosigners.remove(e.id, at) { app.cosigners.erase(e.id); changed = true } }
         }
     }
     w.gone = wait
     changed
 }
 
+/// Removed ones that may still hold their part: heard for their Stop, as long as the vault is open (`app.wrist.Phone.listen`).
+fn Watch.listen(mut w: Watch, move who: Vec<app.wrist.Known>) needs { app.device.Keys, key_shares.Vc } { let now = w.now; provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].listen(move who, now) } } }
 /// Whether the screens have something to do now: news, or the time they waited for.
 pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
 /// Whether one more notice may go to the watch.

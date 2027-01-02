@@ -89,8 +89,8 @@ pub struct State {
     accounts: Accounts = Accounts {}
 }
 
-@derive(Eq) pub enum Page { Preferences { section: app.Preference }, Help { paper: Paper }, BotAlways { member: str }, BotGrant { id: str }, KeyForm { removing: u8 } }
-@derive(Eq) pub enum Sheet { AgentAccess, AgentSite, BotAsk, Steps { browser: u64 }, AskCosigner { id: u8 }, AskReset { id: u8 } }
+@derive(Eq) pub enum Page { Preferences { section: app.Preference }, Help { paper: Paper }, BotAlways { member: str }, BotGrant { id: str }, KeyForm { removing: u8 }, RemoveWatch { id: u8 } }
+@derive(Eq) pub enum Sheet { AgentAccess, AgentSite, BotAsk, Steps { browser: u64 }, AskCosigner { id: u8 } }
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
 @derive(Eq) pub enum Screen {
     KeyCode, KeyMaking
@@ -175,9 +175,10 @@ pub enum Msg {
     /// Remove, on a co-signer's row, and on its question.
     AskCosigner { id: u8 }
     RemoveCosigner { id: u8 }
-    /// "I reset this watch": off the list with no new keys; and the yes to its question.
-    AskReset { id: u8 }
-    ResetCosigner { id: u8 }
+    /// Remove on a row: its page, and there Remove with no new keys; and that Stop was pressed on one that is off the list.
+    AskRemove { id: u8 }
+    TakeOff { id: u8 }
+    PressedStop { id: u8 }
     Watch { msg: WatchMsg }
     /// On the page of a check that was not passed: the check anew, or the picture key.
     CheckAgain, KeyInstead
@@ -194,7 +195,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { FirstRunDone, AppSettings, WatchApp, Bluetooth { pair: bool }, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ResetCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, WatchLock, AskWatchAgain }
+pub enum Do { FirstRunDone, AppSettings, WatchApp, Bluetooth { pair: bool }, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, TakeOff { id: u8 }, PressedStop { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, WatchLock, AskWatchAgain }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -282,8 +283,9 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .Bot { msg } => on_bot(mut s, move msg)
         .AskCosigner { id } => ask_cosigner(mut s, id)
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
-        .AskReset { id } => if s.open.there() && cosigner(s, id) is .Some(r) { if !r.left_out { if s.screen is .Finished { .. } { s.stop(); s.screen = .Unlocked }; s.sheet = .System { sheet: .AskReset { id } } } }
-        .ResetCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskReset { id } }) { s.sheet = .None; s.todo.push(.System { work: .ResetCosigner { id } }) }
+        .AskRemove { id } => ask_remove(mut s, id)
+        .TakeOff { id } => if on_remove(s, id) { let _ = app.wrist.taken(mut s.path, s.path.len() - 1); s.todo.push(.System { work: .TakeOff { id } }) }
+        .PressedStop { id } => if s.open.there() && s.system.cosign.parted.any({ r => r.id == id }) { s.todo.push(.System { work: .PressedStop { id } }) }
         .Watch { msg } => on_watch(mut s, msg)
         .CheckAgain => if s.screen == (app.Screen.System { screen: .NotChecked { no_lock: false } }) { s.todo.push(.System { work: .AskWatchAgain }) }
         // As from the locked home: that page asks for the name, the picture and its own check. What was typed here goes with nobody checked.
@@ -336,7 +338,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
         .BotEnd { id } => end_bot(mut s, id)?
         .RemoveCosigner { id } => cosigner_removed(mut s, id, s.open.stored.decoy)?
-        .ResetCosigner { id } => cosigner_reset(mut s, id, s.open.stored.decoy)?
+        .TakeOff { id } => cosigner_off(mut s, id, s.open.stored.decoy)?
+        .PressedStop { id } => part_gone(mut s, id, false)
         .ExportKey => export_key(mut s)?
         .ShareAccount { id } => share_account(mut s, id)?
         .NewKeys { removing } => if !code_first(mut s, .Keys { removing }) { new_keys(mut s, removing)? }
@@ -383,8 +386,8 @@ pub fn filled(mut _s: app.App) { }
 /// The doors stay open, and so do the asks that wait at them.
 pub fn close(mut s: app.App) { wrist_done(mut s); s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s); forget_ranges(mut s) }
 
-pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Preferences { section } => app.draw_preference(s, mut v, section, c), .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .KeyForm { removing } => draw_key_form(s, mut v, removing, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
-pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => { draw_access(s, mut v, c); if s.system.picking { draw_minutes(s, mut v, c) } }, .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c), .AskCosigner { .. } | .AskReset { .. } => app.draw_asked_now(s, mut v, c) } }
+pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Preferences { section } => app.draw_preference(s, mut v, section, c), .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .KeyForm { removing } => draw_key_form(s, mut v, removing, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c), .RemoveWatch { id } => draw_remove_watch(s, mut v, id, c) } }
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => { draw_access(s, mut v, c); if s.system.picking { draw_minutes(s, mut v, c) } }, .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c), .AskCosigner { .. } => app.draw_asked_now(s, mut v, c) } }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     // In the first run Escape, a phone's Back, is one page back and never past it.
     if t == .Permissions || t == .FillSteps { v.key(.Escape, ui.Mods {}, .System { msg: .FirstRunBack }) }

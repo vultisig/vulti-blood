@@ -351,6 +351,7 @@ pub fn wrist_done(mut s: app.App) { s.system.wrist.after = .Nothing; s.system.wr
 fn quiet_gave(s: app.App) -> bool { !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].quiet && !s.system.watch.phone.is_empty() && s.system.watch.phone[0].gave() }
 /// The vault closes, or something else begins with the watch: this ends the run with no page too.
 pub fn quiet_over(mut s: app.App) {
+    if !s.system.watch.phone.is_empty() { let now = watch_now(s); s.system.watch.phone[0].deaf(now) }
     if s.system.wrist.adding.is_empty() || !s.system.wrist.adding[0].quiet { return }
     s.system.wrist.tried = Given { open: s.open.unlocked, turns: s.system.watch.turns }
     if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel() }
@@ -1140,6 +1141,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     idle_held(mut s)
     renew_round(mut s)
     page_round(mut s)
+    erased_round(mut s)
     if !s.system.watch.phone.is_empty() && s.system.watch.phone[0].noticed && s.system.wrist.called_for.is_empty() { count_notice(mut s) }
     give_pieces(mut s)
 }

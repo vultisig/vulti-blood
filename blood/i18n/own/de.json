@@ -232,10 +232,6 @@
   "Needs setting up again, with your picture key": "Muss mit deinem Bildschlüssel neu eingerichtet werden",
   "Needs setting up again, with your other device": "Muss mit deinem anderen Gerät neu eingerichtet werden",
   "Needs setting up again on its phone": "Muss auf ihrem Smartphone neu eingerichtet werden",
-  "I reset this watch": "Ich habe diese Uhr zurückgesetzt",
-  "Remove {0} without new keys?": "{0} ohne neue Schlüssel entfernen?",
-  "If it was not erased, it still holds its part. To be sure, remove it with new keys.": "Wurde sie nicht gelöscht, hat sie ihren Teil noch. Um sicherzugehen, entferne sie mit neuen Schlüsseln.",
-  "{0} was removed without new keys. If it was not erased, it still holds its part.": "{0} wurde ohne neue Schlüssel entfernt. Wurde sie nicht gelöscht, hat sie ihren Teil noch.",
   "Your watch doesn't answer. Was it reset?": "Deine Uhr antwortet nicht. Wurde sie zurückgesetzt?",
   "Add it again": "Erneut hinzufügen",
   "Set up": "Einrichten",
@@ -264,5 +260,13 @@
   "Unlock the vault to save them.": "Entsperre den Tresor, um sie zu speichern.",
   "Confirm it's you to unlock": "Bestätige zum Entsperren, dass du es bist",
   "Set a screen lock to use Unlock": "Richte zum Entsperren eine Displaysperre ein",
-  "Use picture key": "Bildschlüssel verwenden"
+  "Use picture key": "Bildschlüssel verwenden",
+  "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "Sie kann dir beim Entsperren nicht mehr helfen. Deine Schlüssel bleiben gleich. Drücke auf der Uhr „Beenden“, um ihren Teil zu löschen.",
+  "Another removed watch still holds a part. Two parts can open your vault.": "Eine andere entfernte Uhr hat noch einen Teil. Zwei Teile können deinen Tresor öffnen.",
+  "Make new keys": "Neue Schlüssel erstellen",
+  "Remove without new keys": "Ohne neue Schlüssel entfernen",
+  "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0} hat ihren Teil vielleicht noch. Allein kann sie deinen Tresor nicht öffnen. Drücke darauf „Beenden“ oder erstelle neue Schlüssel, wenn du sie verloren hast.",
+  "I pressed Stop": "Ich habe „Beenden“ gedrückt",
+  "{0}: removed and erased": "{0}: entfernt und gelöscht",
+  "Lost or stolen?": "Verloren oder gestohlen?"
 }

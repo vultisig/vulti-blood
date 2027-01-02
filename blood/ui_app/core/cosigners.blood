@@ -8,6 +8,7 @@ namespace app.cosigners
 
 pub struct Entry { id: u8, pin: Vec<u8>, key: Vec<u8>, name: str, at: u64, gone: bool = false, epoch: u32 = 0 }
 
+const ERASED: str = "cosign_erased"
 /// The bytes of a P-256 key that parts are sealed to (X9.63).
 const KEY: u64 = 65
 
@@ -184,19 +185,50 @@ pub fn rows(epoch: u32, hidden: Vec<u8>) -> Vec<Row> needs { app.device.Disk } {
     out
 }
 
-/// Those that were taken off the list while the vault's keys stayed: by its person's word it was erased. If it was not, its share is good until the keys change.
-/// One that was added anew since holds the new share in place of that.
-pub fn kept_part(epoch: u32, hidden: [(u8, u32)]) -> Vec<Row> needs { app.device.Disk } {
-    let out: Vec<Row> = []
-    let .Some(k) = app.beside.kept() else { return out }
-    let all = read(k)
+/// Removed ones that may still hold a part that is good: taken off the list while the vault's keys stayed, and nothing was heard of their Stop (`erase`). Alone such a
+/// part opens nothing; it is good until the keys change. One that was added anew since holds the new share in place of that. With who each is, for those whose record is off.
+pub fn kept_part(epoch: u32, hidden: [(u8, u32)]) -> (Vec<Row>, Vec<app.wrist.Known>) needs { app.device.Disk } {
+    let (out, who): (Vec<Row>, Vec<app.wrist.Known>) = ([], [])
+    let .Some(k) = app.beside.kept() else { return (out, who) }
+    let (all, done) = (read(k), erased(k))
     for e in all {
-        if e.epoch != epoch || !(e.gone || hidden.any({ h => h.0 == e.id && h.1 == epoch })) { continue }
+        if e.epoch != epoch || has_erased(done, e.id, e.epoch) || !(e.gone || hidden.any({ h => h.0 == e.id && h.1 == epoch })) { continue }
         if all.any({ o => !o.gone && o.id != e.id && std.bytes.eq(o.pin, e.pin) }) { continue }
         out.push(Row { id: e.id, name: e.name.clone() })
+        if e.gone { who.push(app.wrist.Known { id: e.id, pin: e.pin.clone(), name: e.name.clone(), epoch: e.epoch }) }
     }
+    (out, who)
+}
+/// Beside the records, and on this device alone: of the removed ones those whose Stop was heard over their own session, or whose person says that it was pressed; and the
+/// epoch of the part that it was. For any other it says nothing.
+fn erased(k: app.link.In) -> Vec<(u8, u32)> {
+    let out: Vec<(u8, u32)> = []
+    let m = if k.raw(ERASED) is .Some(b) { app.link.read(b) ?? app.link.In {} } else { app.link.In {} }
+    for f in m.fields { let id = std.num.parse_u64(f.0) ?? 0; let epoch = m.num(f.0) ?? 1 << 32; if valid_id(id) && epoch < 1 << 32 { out.push((id.to_u8(), epoch.to_u32())) } }
     out
 }
+fn has_erased(all: [(u8, u32)], id: u8, epoch: u32) -> bool { all.any({ x => x.0 == id && x.1 == epoch }) }
+pub fn erase(id: u8) needs { app.device.Disk } {
+    app.beside.change() { mut k =>
+        let (all, epoch) = (erased(k), Option<u32>.None)
+        for e in read(k) { if e.id == id && e.gone { epoch = .Some(e.epoch) } }
+        let .Some(of) = epoch else { return false }
+        if has_erased(all, id, of) { return false }
+        all.retain { x => x.0 != id }
+        all.push((id, of))
+        put_erased(mut k, all)
+        true
+    }
+}
+fn put_erased(mut k: app.link.In, all: [(u8, u32)]) {
+    if all.is_empty() { k.drop(ERASED); return }
+    let m = app.link.In {}
+    for x in all { m.set_num("${x.0}", x.1.to_u64()) }
+    k.set(ERASED, m.whole())
+}
+/// Into what is written anyway (`app.beside.note_seen`): those of the keys that the vault has now.
+pub fn carry_erased(old: app.link.In, mut new: app.link.In, epoch: u32) { let all = erased(old); all.retain { x => x.1 == epoch }; put_erased(mut new, all) }
+pub fn is_erased(id: u8, epoch: u32) -> bool needs { app.device.Disk } { if app.beside.kept() is .Some(k) { has_erased(erased(k), id, epoch) } else { false } }
 
 /// The vault's keys have changed without it, or it is dead: this device asks it nothing more (`cosignerRemoved`). False: not written.
 pub fn remove(id: u8, now: u64) -> bool needs { app.device.Disk } {
