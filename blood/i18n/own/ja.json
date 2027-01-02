@@ -215,5 +215,9 @@
   "Scan your code, or choose the picture key you saved": "コードをスキャンするか、保存した画像キーを選択してください",
   "SSH keys for two devices will stop working": "2台のデバイス用のSSHキーが使えなくなります",
   "One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key.": "お使いのデバイスのうち1台のVultiが古いバージョンです。続けると、2台のデバイスで署名するSSHキーは今後ずっと使えなくなります。それ以外はこれまでどおり使えます。後で新しいSSHキーを作るには、すべてのデバイスのVultiをアップデートしてから、新しい緊急キーを作成してください。",
-  "No row of this file has a password. If it should have them, export it again.": "このファイルにはパスワードのある行がありません。あるはずの場合は、もう一度書き出してください。"
+  "No row of this file has a password. If it should have them, export it again.": "このファイルにはパスワードのある行がありません。あるはずの場合は、もう一度書き出してください。",
+  "No link to your watch": "ウォッチに接続できません",
+  "Couldn't measure the distance in time": "時間内に距離を測定できませんでした",
+  "Too far: {0}": "遠すぎます: {0}",
+  "Nearby Interactions is off for Vulti": "Vultiの「近くのデバイスとの相互作用」がオフです"
 }
