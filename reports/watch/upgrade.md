@@ -36,7 +36,7 @@ The released app's id is refused everywhere without `REPLACES_RELEASED=yes`, and
 
 `scripts/test-now/iphone-release.sh` makes 26.9's watch app from its tag, puts it into our iPhone app, signs all four with the profiles that are on the Mac, and looks at the result. It installs nothing. Without more it takes the scratch
 names; with `REPLACES_RELEASED=yes` and each name given by hand, the owner's alone, the released app's. `ios/lab/watch-signed.py` holds the signed app against its names and, with `OLD`, against the kept 26.9. `checks/watch/place.py` runs the
-script from end to end on Linux, with stand-ins for Apple's tools: made under both sets of names and beside a made-up old one; 33 wrong ones refused, each for its reason (team, number, keychain group, key service, processor, no watch app, profiles, each
+script from end to end on Linux, with stand-ins for Apple's tools: made under both sets of names and beside a made-up old one; 35 wrong ones refused, each for its reason (team, number, keychain group, key service, processor, no watch app, profiles, each
 name left out, another program than the one named).
 
 In the released app's place `OLD` is needed. The core comes from the tag and is held against its sum. Every development signature lets a debugger attach on a Mac that the phone trusts (`get-task-allow`): it is printed for each of the four, and refused where the kept 26.9 was without.
@@ -118,8 +118,17 @@ VB_TRIAL=upgrade VB_WATCH_CORE=released VB_WATCH_APP=$K/w/Release-watchsimulator
 
 For a device project, later and on the owner's word: `VB_WATCH_CORE=released VULTI_WATCH=$K/carried` to `ios/lab/project.sh`; then `VB_TRIAL=upgrade python3 release/check.py watch-released <the iPhone app>/Watch`.
 
+## An iPhone app without a watch app
+
+On the simulators' pair such an update **takes the app on the watch away** (the Mac, 2 January; what becomes of the stored items is not said). So `ios/lab/project.sh` makes none in the released app's place, and none for the rehearsal without `VB_NO_WATCH=yes`; for every other build it says so.
+
+## Saved windows
+
+iOS keeps a window's session with the name of the class that ran it, and an older app's session gave ours a black screen (iPhone queue 105). **On the watch, by reading, the same cannot happen between 26.9's watch app and the Blood one of `watch/drop-in.sh`:** both are the same SwiftUI `App`,
+`VultiWatchApp` in the module `VultiWatch`, with no delegate of their own and nothing stored by scene. A watch app that is built in another way would have to be tried for it. Not run.
+
 ## Open
 
-- What iOS and watchOS do with a watch's app and its stored items when the phone's app has none any more: no word of Apple's was found; developers report both. Step 7 asks the simulators.
+- What watchOS does with the stored items of an app that was taken away so, and whether the same app put back finds them. Step 7.
 - The real keychain, a team's signing, WatchConnectivity and the radios between the two: only the Mac, and then a watch.
 - An update while the watch is out of reach: the watch gets its app later. Until then old watch app and new iPhone app talk, which is the pair of the second row above.
