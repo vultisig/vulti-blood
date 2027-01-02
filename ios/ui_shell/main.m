@@ -326,6 +326,8 @@ static NSString *VBReadyFolder(NSString *home) {
 
 @interface Scene : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow *window;
+- (void)connect:(UIWindowScene *)scene;
+- (void)cover;
 @end
 
 // `surface` of look.blood, and of the gold row of tones.blood under the released name (build.sh, release/names.py LOOK).
@@ -336,18 +338,36 @@ enum { GROUND_DARK = 0x120809, GROUND_LIGHT = 0xFEF5F6 };
 #endif
 static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) / 255.0 green:(c >> 8 & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1]; }
 
+// Which Scene has the window of a UIScene.
+static const char Owner;
 @implementation Scene {
     UIWindow *_cover;
     NSUInteger _turns;      // how often the app became active, or was no longer
     UIBackgroundTaskIdentifier _task;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
-    (void)session; (void)options;
+    (void)session;
+    [self connect:(UIWindowScene *)scene];
+    [(Page *)self.window.rootViewController receiveSetup:options.URLContexts];
+}
+// Once for each scene, whoever says first that it is there: UIKit here above, or `adopt`.
+- (void)connect:(UIWindowScene *)scene {
+    if (self.window) return;
     _task = UIBackgroundTaskInvalid;
-    Page *page = [Page new];
-    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = page;
-    [self.window makeKeyAndVisible];
+    // UIKit may give the scene its delegate after `adopt` did: then the window that is there goes over to it, with its page, and no second one is made.
+    Scene *before = objc_getAssociatedObject(scene, &Owner);
+    objc_setAssociatedObject(scene, &Owner, self, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BOOL made = before.window != nil;
+    if (made) {
+        self.window = before.window;
+        before.window = nil;
+        _cover = before->_cover;
+        before->_cover = nil;
+    } else {
+        self.window = [[UIWindow alloc] initWithWindowScene:scene];
+        self.window.rootViewController = [Page new];
+        [self.window makeKeyAndVisible];
+    }
     __weak Scene *me = self;
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationProtectedDataWillBecomeUnavailable object:nil queue:nil usingBlock:^(NSNotification *n) {
         (void)n;
@@ -356,9 +376,8 @@ static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) /
         // In front too: the phone is locked over an app before that is told that it was left.
         if (view.handle) [view post:Away bytes:howLong()];
     }];
-    [page receiveSetup:options.URLContexts];
 #ifdef VB_DRIVE
-    if (getenv("VB_SCRIPT")) vb_drive(page.blood);
+    if (!made && getenv("VB_SCRIPT")) vb_drive(((Page *)self.window.rootViewController).blood);
 #endif
 }
 
@@ -537,9 +556,40 @@ static void lookNow(BGTask *task) {
 }
 #endif
 
+// iOS keeps an app's window session, and with it the name of the delegate that the app had when it was made. Another app of the same id was here before this one:
+// its session comes back with its own delegate or with none, Info.plist is not asked, and nobody would make a window. So the scene gets ours, from here on for all
+// that UIKit tells it. The session itself stays as it was kept: the app before this one finds its own again. What is not had this way: a link that started the
+// app, for the notification does not bring it (one that comes while the app runs does: openURLContexts).
+static void adopt(UIScene *scene) {
+    if (![scene isKindOfClass:UIWindowScene.class] || ![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) return;
+    if ([scene.delegate isKindOfClass:Scene.class]) return;
+    // One view of the vault, whatever was kept: a second scene stays empty.
+    for (UIScene *s in UIApplication.sharedApplication.connectedScenes)
+        if (s != scene && [s.delegate isKindOfClass:Scene.class] && ((Scene *)s.delegate).window) return;
+    for (UIWindow *other in ((UIWindowScene *)scene).windows) if (![other.rootViewController isKindOfClass:Page.class]) { other.hidden = YES; other.windowScene = nil; }
+    Scene *ours = objc_getAssociatedObject(scene, &Owner) ?: [Scene new];
+    scene.delegate = ours;
+    // Who covers and locks is the scene's delegate: without that nothing is drawn.
+    if (scene.delegate != ours) return;
+    [ours connect:(UIWindowScene *)scene];
+    // Taken over when it is out of sight already: covered from the first picture on, until it is active.
+    if (scene.activationState == UISceneActivationStateForegroundInactive || scene.activationState == UISceneActivationStateBackground) [ours cover];
+}
+
 @interface App : UIResponder <UIApplicationDelegate>
 @end
 @implementation App
+// Before any scene is there.
+- (BOOL)application:(UIApplication *)application willFinishLaunchingWithOptions:(NSDictionary *)options {
+    (void)application; (void)options;
+    [NSNotificationCenter.defaultCenter addObserverForName:UISceneWillConnectNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+        UIScene *scene = n.object;
+        adopt(scene);
+        // Once more when UIKit is through with the connecting: a delegate that it set after this one is found then.
+        dispatch_async(dispatch_get_main_queue(), ^{ adopt(scene); });
+    }];
+    return YES;
+}
 #ifdef VB_LOOKS
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     (void)application; (void)options;

@@ -172,4 +172,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **Two phones, from the security session:** both open at a watch in front, nobody asking, one minute; then an ask on one, then on the other: how long each takes. More than about ten seconds is a finding.
    - **The real watch is 32-bit,** and no emulator runs that half as an app. Nothing goes on it, or on the Pixel, without the owner's yes for that install.
 
+32. **Answers, 06:30 UTC.** Your mend for the offer that stays behind is with the Wear session for 27.8, with a test and the security session's reading; very good work. 29 needs no real Wear image from you: no download; the notice with the watch's app closed is shown on a Wear image in the cloud, and last on the real watch. Two more for when there is time: "Don't allow", then a second vault on that phone; and the twenty once more on the head with the mend. (31 stays free for the phone's head.)
+
 ## Done

@@ -1258,3 +1258,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **117 (the owner, in the coordinating session, 2 January 2027): "finish vulti-agent in blood, get it into 27.7".** One Blood program for Linux x64 and arm64 with the same tools as 26.9's, over our own ways; the sharing in the apps that is held back stays held back.
 
 **118 (mine, 2 January 2027): a small 27.7 (5407) for the iPhone alone:** 27.6 and one mend of how its window comes up after an update. What was planned for 27.7 is 27.8 (5408). By 103 each build has its own number.
+
+**119 (mine, 2 January 2027): the sharing that was held back goes into 27.9.** Its bar was 60 clean long member walks; 63 are done. It is joined onto 27.8 and its sets run again before it lands.
