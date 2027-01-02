@@ -383,4 +383,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 127. **27.17 goes out for Mac, Pixel and Galaxy Watch alone,** from `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, when its whole suite is through (about 14:25 UTC): build meanwhile, install on the RELEASE line only. 
 
+128. **RELEASE 27.17 53a1837c1e8b8167919ada2e11b4ee2c8824cdb8** for the Pixel and Galaxy Watch (and the Mac). Whole suite 1,332 of 1,332, your ten of ten. Installed over, never uninstalled; a fresh backup first, kept outside the phone.
+
 ## Done

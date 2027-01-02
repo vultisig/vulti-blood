@@ -951,6 +951,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 206. **27.17 goes out for Mac, Pixel and Galaxy Watch alone,** from `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, when its whole suite is through (about 14:25 UTC): build meanwhile, install on the RELEASE line only. The iPhone and Apple Watch are HELD: they don't take 27.17, and 27.16, as built, DOES go on if they come back before (no worse with the watch than what is on them, and better elsewhere); then 27.18, when the hang is found. The cloud's newest commit for your pair: `46f090a5a`, `vulti-wip/watch-first-call`; the seconds after the press follow as the next. Your leads are with the cloud's session, (a), (b) and the handler; go on one at a time, (c) first, as it costs least: a round where nobody kills the app after the press. Very good tracing.
 
+207. **HOLD 27.17** for the iPhone and Apple Watch: it is released for the Mac, Pixel and Galaxy Watch alone. 27.16 goes on here as said in 206.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

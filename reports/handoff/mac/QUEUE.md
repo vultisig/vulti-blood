@@ -1894,6 +1894,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 253. **27.17 goes out for Mac, Pixel and Galaxy Watch alone,** from `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, when its whole suite is through (about 14:25 UTC): build meanwhile, install on the RELEASE line only. 
 
+254. **RELEASE 27.17 53a1837c1e8b8167919ada2e11b4ee2c8824cdb8** for the Mac, Pixel and Galaxy Watch alone. Whole suite 1,332 of 1,332 on this hash, secure's yes for these three. Installed over, never uninstalled; the previous version kept; on the phone a fresh backup first, kept outside it. No package of it for anybody else.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
