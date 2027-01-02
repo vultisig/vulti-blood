@@ -82,6 +82,7 @@ pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, s
     app.system.seen_help(mut s)
     // The page wakes the app when another program asks, as the bell does on a Mac.
     s.belled = true
+    if width < 500.0 { s.words.os = .Ios }
     s.words.book = app.dates.open()
     let desk = app.doors.desk()
     let _ = app.system.open_front(mut s, desk)
@@ -218,6 +219,7 @@ pub fn Dev.again(mut d: Dev, desk: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
     s.still = d.s.still
     app.system.seen_help(mut s)
     s.belled = true
+    if d.s.w < 500.0 { s.words.os = .Ios }
     s.words.book = app.dates.open()
     let _ = app.system.open_front(mut s, desk)
     app.system.ssh_at(mut s, SOCKET)

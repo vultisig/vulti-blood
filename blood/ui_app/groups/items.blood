@@ -92,6 +92,7 @@ pub enum Msg {
     /// "Choose image" on the camera's sheet, and Open Camera Settings.
     ScanPicture { what: app.Scan }
     CameraAllow { turn: u64 }
+    Draft { n: u8 }
     CameraSettings { turn: u64 }
     /// Get pressed, let go (`on`: over it), and held for half a second, of which press.
     GetDown
@@ -366,6 +367,7 @@ pub struct State {
     code_at: u64 = 0
     /// And the page of one that was taken.
     link_page: app.LinkPage = app.LinkPage {}
+    sketched: u8 = 0
     style_read: bool = false
     /// The session whose unlock has been noted.
     noted: u64 = 0
@@ -415,6 +417,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true); app.back_to_get(mut s, mut c) }; return }
         .Join { id } => { app.join_wifi(mut s, id); return }
         .LinkGo => { app.link_go(mut s); return }
+        .Draft { n } => { app.draft_goes(mut s, n); return }
         .CameraAllow { turn } => { app.eye_allow(mut s, turn); return }
         .PasteCode => { if s.can_paste_code() { s.todo.push(.Items { work: .PasteCode }) }; return }
         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
@@ -495,7 +498,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ScanStill { what, turn } => app.scan_still(mut s, what, turn),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode | .CloseCode | .CopyCode | .Settled | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .LinkGo | .CameraAllow { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
+        .ShowCode | .CloseCode | .CopyCode | .Settled | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .LinkGo | .CameraAllow { .. } | .Draft { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }
 

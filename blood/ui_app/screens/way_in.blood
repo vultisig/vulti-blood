@@ -773,7 +773,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let (more, spare) = (s.on_shared_key(), s.step == .Spare)
         let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if spare { s.t("Your spare, for when the QR code is lost") } else if !more { s.t("This picture opens your vault. Save it in two places, away from this device.") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }
         if !made && !s.hiding { intro_art(s,mut v,c) }
-        app.look.guide(mut v, s.t(if more { "Your emergency key" } else if spare { "Your picture key" } else { "Your key" }), hint, c)
+        app.look.guide(mut v, s.t(if more { "Your emergency key" } else if spare { "Your picture key" } else { "Save your key" }), hint, c)
         if s.step == .Made && !s.code.is_empty() && !s.hiding {
             say_button(s, mut v, "code", "Show QR code", .Quiet, true, c, .System { msg: .ShowCopy { picture: false } })
         }
@@ -800,7 +800,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             // The gallery is one place of the two.
             if s.words.os == .Android { save_buttons(s, mut v, c) }
             else { say_button(s, mut v, "save", if s.pictures_kept == 0 { "Save to Files" } else { "Save a second copy" }, if enough { .Quiet } else { .Primary }, true, c, .SaveKey) }
-            say_button(s, mut v, "check", "Next", if enough { .Primary } else { .Quiet }, enough, c, .ToCheck)
+            say_button(s, mut v, "check", "Next", if enough { .Primary } else { .Quiet }, enough, c, .Items { msg: .Draft { n: P_WORDS } })
             return
         }
         upload_word(s, mut v, c)
@@ -1033,6 +1033,7 @@ fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.items.sketched > 0 { draw_draft(s, mut v, c); return }
     match s.screen {
         .Loading | .Unlocked => (),
         // Drawn by their groups, before this (screens/entry.blood).

@@ -1,0 +1,102 @@
+// DRAWINGS, on a branch that never lands: the pages of a new setup and a new restore (decisions 122 and 124; reports/design/backup-key-phrase.md), made of the real
+// screens' parts. Nothing here saves, asks or opens, and the words of the passphrase are made up.
+namespace app
+
+const P_WORDS: u8 = 1
+const P_OWN: u8 = 2
+const P_SAVED: u8 = 3
+const P_RESTORE: u8 = 10
+const P_PICTURE_OF: u8 = 11
+const P_NAME_OF: u8 = 12
+const P_SAME: u8 = 13
+const P_ENTER: u8 = 14
+const P_WRONG: u8 = 15
+const P_LOST: u8 = 16
+const P_STILL: u8 = 20
+const P_LAST: u8 = 21
+
+fn to_draft(n: u8) -> Msg { .Items { msg: .Draft { n } } }
+fn draft_goes(mut s: App, n: u8) {
+    s.items.sketched = n
+    for at in [PHRASE, PHRASE_AGAIN, NAME] { s.typed[at].clear() }
+    if n == P_OWN || n == P_ENTER || n == P_WRONG || n == P_STILL { let _ = s.typed[PHRASE].push("four made up words") }
+    if n == P_OWN { let _ = s.typed[PHRASE_AGAIN].push("four made up words") }
+    if n == P_NAME_OF { let _ = s.typed[NAME].push("Solo") }
+    s.version += 1
+}
+
+fn two_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink, go: str, next: u8, other: str, aside: u8) {
+    v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        say_button(s, mut v, "go", go, .Primary, true, c, to_draft(next))
+        if !other.is_empty() { say_button(s, mut v, "other", other, .Quiet, true, c, to_draft(aside)) }
+    }
+}
+fn draft_phrase(s: App, mut v: ui.View<Msg>, c: app.look.Ink, again: bool) {
+    v.col("fields", ui.Box { gap: 12.0, max_w: 400.0 }) { mut v =>
+        secret(s, mut v, PHRASE, "Passphrase", "lock", 60.0, false, true, c)
+        if again { secret(s, mut v, PHRASE_AGAIN, "Repeat passphrase", "lock", 60.0, false, true, c) }
+    }
+}
+fn draft_auto(s: App, mut v: ui.View<Msg>, c: app.look.Ink, on: bool) {
+    v.col("auto", ui.Box { max_w: 400.0 }) { mut v => app.look.section(mut v, "box", "", c) { mut v =>
+        let place = if s.w < 500.0 { "iCloud Drive" } else { "Backups" }
+        switch_row(s, mut v, "on", "Back up automatically", if on { "After every change, to “$place”" } else { "After every change, to a folder you choose" }, on, true, c, to_draft(P_SAVED), true)
+        if on { row_rule(mut v, "r", c); row_button(s, mut v, "folder", "Change folder…", .Link, true, c, to_draft(P_SAVED)) }
+    } }
+}
+
+fn draw_draft(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let n = s.items.sketched
+    let phone = s.w < 500.0
+    let disk = "externaldrive.badge.timemachine"
+    page(s, mut v, 18.0) { mut v =>
+        if n == P_WORDS || n == P_OWN || n == P_SAVED {
+            app.look.badged(mut v, if n == P_SAVED { "checkmark.circle.fill" } else { disk }, if n == P_SAVED { "Backup saved" } else { "Save your backup" }, "", c)
+            if n == P_WORDS {
+                let box = v.style(ui.Style { bg: .Some(c.box), radius: 16.0, pad: ui.Insets.xy(20.0, 18.0) })
+                v.col("phrase", ui.Box { style: box, max_w: 400.0, gap: 6.0 }) { mut v =>
+                    app.look.middle(mut v, "h", "Your passphrase", app.look.CALLOUT, ui.FACE_MEDIUM, c.dim)
+                    app.look.middle(mut v, "w", "maple orbit candle river fossil", 21.0, ui.FACE_SEMIBOLD, c.word)
+                }
+                say_button(s, mut v, "own", "Use my own instead", .Quiet, true, c, to_draft(P_OWN))
+            }
+            if n == P_OWN { draft_phrase(s, mut v, c, true); app.look.hint(mut v, "easy", "One you make up is easier to guess.", c) }
+            if n != P_SAVED {
+                app.look.hint(mut v, "when", "You'll only need this passphrase to open the backup on a different device.", c)
+                app.look.warning(mut v, "warn", "If you forget it, this backup can't be opened there.", c)
+            }
+            draft_auto(s, mut v, c, n != P_OWN)
+            if n != P_OWN { app.look.hint(mut v, "cloud", "Don't keep your picture key in the same cloud account.", c) }
+            if n == P_SAVED { say_button(s, mut v, "go", "Done", .Primary, true, c, to_draft(P_RESTORE)) }
+            else { say_button(s, mut v, "go", "Save backup", .Primary, true, c, to_draft(if n == P_WORDS { P_OWN } else { P_SAVED })) }
+        } else if n == P_RESTORE {
+            app.look.badged(mut v, disk, "Restore from a backup", "You'll need the backup and your picture key.", c)
+            two_buttons(s, mut v, c, "Choose backup", P_PICTURE_OF, "Cancel", P_RESTORE)
+        } else if n == P_PICTURE_OF {
+            app.look.badged(mut v, "photo", "Your picture key", "The one you saved on 2 January 2027", c)
+            two_buttons(s, mut v, c, "Choose image", P_NAME_OF, "I don't have it", P_LOST)
+        } else if n == P_NAME_OF {
+            app.look.badged(mut v, "key.fill", "Your vault name", "", c)
+            v.col("fields", ui.Box { max_w: 400.0 }) { mut v => secret(s, mut v, NAME, "Vault name", "key", 60.0, false, true, c) }
+            two_buttons(s, mut v, c, "Continue", P_SAME, "Cancel", P_RESTORE)
+        } else if n == P_SAME {
+            app.look.badged(mut v, if phone { "faceid" } else { "touchid" }, "Is it you?", "This device made the backup, so it needs no passphrase.", c)
+            two_buttons(s, mut v, c, if phone { "Use Face ID" } else { "Use Touch ID" }, P_ENTER, "Use the passphrase", P_ENTER)
+        } else if n == P_ENTER || n == P_WRONG {
+            app.look.badged(mut v, "lock.fill", "Enter this backup's passphrase", "Opens with the picture key and passphrase of 2 January 2027.", c)
+            draft_phrase(s, mut v, c, false)
+            if n == P_WRONG { app.look.middle(mut v, "why", "The picture or the passphrase doesn't fit.", app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
+            two_buttons(s, mut v, c, "Open", if n == P_ENTER { P_WRONG } else { P_LOST }, if n == P_ENTER { "I forgot it" } else { "Choose another picture" }, P_LOST)
+        } else if n == P_LOST {
+            app.look.badged(mut v, "exclamationmark.triangle.fill", "This backup can't be opened", "It needs both the picture key and the passphrase.", c)
+            app.look.warning(mut v, "warn", "If your vault still opens on a device, make a new key there and save a new backup.", c)
+            two_buttons(s, mut v, c, "Back", P_STILL, "", P_LOST)
+        } else {
+            app.look.badged(mut v, "key.fill", "Do you still have both?", "Check your picture key and passphrase. They bring your vault back if this device is lost.", c)
+            say_button(s, mut v, "image", "Choose image", .Secondary, true, c, to_draft(P_LAST))
+            draft_phrase(s, mut v, c, false)
+            two_buttons(s, mut v, c, "Check", P_LAST, "Later", P_LAST)
+            say_button(s, mut v, "lost", "I've lost one of them", .Quiet, true, c, to_draft(P_LAST))
+        }
+    }
+}
