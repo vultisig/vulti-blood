@@ -1350,7 +1350,7 @@
   "verification/reference/transport/audit.py": "afd8abbda9ccd44b66de42540630200eab5bfecdf49646bc508c366affbed080",
   "verification/reference/transport/transport.json": "1c5c609e98b9ab38e5622098c816a80e7e929414263a73bf96d56eea1bf6b59c",
   "verification/reference/vulti.json": "d517b970c4a2db1ec360c00a21a4db3b34dc7082191e0b81eec39618294ebcea",
-  "verification/regressions.json": "d9491f9be6c6e06d721622147772c54a35517d40771a0017991aaff8d45e03ec",
+  "verification/regressions.json": "7fb3c6402122d7a83c9c0c1961a80bf28ab657e67eb9a0c9c5e098a66ff35764",
   "verification/run.sh": "748aec95b93d9c2f214cfb138b6913a6dc3c3a2fd4061b0291f0ded9649efcc3",
   "verification/stagers.py": "78ef506d0da222c2b1b48504825ad0dcb8c57745cb1acb1343ab16702b779691",
   "verification/state/package.blood": "48a5cefcf78d5fd6d399aeae3128c45e46efd274801ef8413eb7aa024a439a34",

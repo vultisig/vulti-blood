@@ -123,7 +123,7 @@ test "a saved scan that is cut at any byte or has one changed gives nothing, or 
     page.text.lines = ["Invoice 42", "Café"]
     page.text.boxes = [(0.1, 0.2, 0.6, 0.3), (0.1, 0.4, 0.4, 0.5)]
     for date in [Option<app.pdf.Stamp>.None, .Some(app.pdf.Stamp { day: app.b.Day { y: 2024, m: 2, d: 29 }, hour: 23, minute: 7 })] {
-        let data = app.pdf.document([page], true, date)
+        let data = app.pdf.document([page.clone()], true, date)
         assert app.pdf.reopen(data).len() == 1
         for n in 0..data.len() { assert app.pdf.reopen(data[..n]).is_empty() }
         for i in 0..data.len() {
