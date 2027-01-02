@@ -1,18 +1,17 @@
-1270bec49e0389037a0f8e99b21d5d22591ea1a2 2027-01-02T06:22:27Z
+060cd9ea75654458a2f47ddf4a3ebac5885b7e4c 2027-01-02T06:51:04Z
 # The last commit of main whose slow gate passed whole (first line: the commit, the time it was said). Moved by the session that lands, when every part below
 # is green on that commit, or on one that differs from it in nothing the part reads. main's head may be newer: that has passed the fast gate alone.
-# Build          27.6 (5406). The program is 60619c3ce; this commit has the time limits of one test file and reports more. Runs without a name are on 60619c3ce
-# NOT FOR        an iPhone that had another app of this name before: 27.7 is for the iPhone
-# Fast gate      1218 of 1218 here and on GitHub: on this commit itself 53251305760, on f9f3fa9ae 53256095346. RED before: two new tests stopped by their limit
-#                in 53245659024 (they have the time they need now); 53250031034 was ended by GitHub after its 60 minutes, without a verdict
-# Slow gate      17 parts and arm64: run 53245659024 but for its "fast", see above
-# Onlooker       twenty whole busy runs, run 53245742954: 0 of 195,530; two more, idle and busy: 0 of 10,207 and 0 of 6,097
-# Windows        the full workflow, x64 and arm64: 53245735348; "clean" 53245725181; "beside" 53245730206; updates from earlier builds, 27.5 too: 53250527518
-# Walks          with the release switches ten under 125 cuts and 31 kills; 420 rounds of a program killed, and 24 inside a long change; members 189 of 189, and
-#                12 long ones with removals; a long change cut at many places, silences of 15, 45 and 90 s, slow lines, a third device: 0 missing, 0 wrong
-# Upgrade        26.9 and 26.7 beside it, one folder in turns, 17 damaged places, 1,000 logins at once each way, slow lines: 0 wrong
-# NOT in it      an iPhone or a phone in the hand, Windows Hello, two real devices. A Mac has it since 05:14 UTC on its owner's word; nothing is told of that here.
-#                No cryptographer and no accessibility reviewer has seen it.
-# Known in it    sharing with other people is not released: share no vault that matters. 1,000 logins that arrive at once hold the window for some 2 s. A large
-#                change from an earlier app over a slow line may stand still: lock and open the device that made it. A deleted login that came back once in an
-#                earlier build has not been seen since; that is no proof.
+# Build          27.7 (5407), for the iPhone; all else stays at 27.6 (1270bec49). The program is c50c17b37; this commit has five files of scripts and checks for
+#                the watch's package more, and reports. Against 27.6 it changes the iPhone's window, the scripts that build and place the watch's app, and tests
+# Fast gate      1218 of 1218 on c50c17b37, here and on GitHub: 53259286840
+# Slow gate      on c50c17b37 nine parts: core, iphone, gate, notices, devices, vectors, asks, walk, tests: 53259288732
+# From 27.6, not run again, as no app's program but the iPhone's is another: the parts "others" and arm64 (53245659024), twenty onlooker runs with 0 of 195,530
+#                (53245742954), Windows whole, "clean", "beside" and updates (53245735348, 53245725181, 53245730206, 53250527518), walks, kills, members, upgrade
+# iPhone         no gate reads ios/ui_shell/main.m. On Linux with stand-ins: 17 starts of the window good, 14 broken copies seen. In simulators, with made-up vaults
+#                (reports/handoff/ios/QUEUE.md, 105 to 115): an update over an older app of this name, back, and again, no login lost; the cover, the lock, AutoFill,
+#                share, a swipe away, a restart, a link: good. Left to do after such an update: swipe the app away once, or a link that starts it is lost.
+#                The phone is built from d94caeb58 (the same program, and the gold icon). Not built or signed yet; no phone has had it
+# NOT in it      an iPhone or a phone in the hand, Windows Hello, two real devices. No cryptographer and no accessibility reviewer has seen it.
+# Known in it    on the iPhone "Delete CSV" fails and says so: the file stays, so export none there before 27.8. Then, as in 27.6: sharing with other people is not released: share no vault that matters. 1,000 logins that arrive at once hold the window for some
+#                2 s. A large change from an earlier app over a slow line may stand still: lock and open the device that made it. A deleted login that came back
+#                once in an earlier build has not been seen since; that is no proof.
