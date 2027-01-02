@@ -1,0 +1,13 @@
+# What a Mac with Apple silicon makes Android's machine code with (release/elsewhere.sh): the Mac's builds of the versions in release/pins. 2 January 2027: fetched
+# on Linux and summed there; what they make on a Mac has not been compared yet. On Linux LLVM's own build makes the library of 27.12 that Ubuntu's makes, every byte.
+# The same NDK, r29 29.0.14206865. Its clang says "r563880c, llvm-project 5e96669f" as Linux's does; it was built without BOLT and MLGO, and says so in .comment.
+MAC_NDK_URL=https://dl.google.com/android/repository/android-ndk-r29-darwin.zip
+MAC_NDK_SHA256=ce5e4b100ec5fe5be4eb3edcb2c02528824ff9cda3860f5304619be6c3da34d3
+MAC_NDK_CLANG_SHA256=06f04f4211f423d368e060e8f9a6d05f38005ad399eb8e17b14c509d67376d76
+MAC_NDK_LLD_SHA256=151bec52f15f697949eac5f75873fc62f58031c32eb30d05720d80ab0753b90e
+MAC_NDK_STRIP_SHA256=af5d31dfee7cfc076d5850e1f407dfa74690b1e510dd2ccf5f7eb16d29edb9c8
+# LLVM's own build of 20.1.2, which is LIBLLVM's version. It has no libLLVM, only the archives of it (as LLVM bitcode): elsewhere.sh links one from them.
+MAC_LLVM_URL=https://github.com/llvm/llvm-project/releases/download/llvmorg-20.1.2/LLVM-20.1.2-macOS-ARM64.tar.xz
+MAC_LLVM_SHA256=e502de0ccaa12dec9b7499c9e15e896006feda438078aba8b97894ae3218d4e3
+LINUX_LLVM_URL=https://github.com/llvm/llvm-project/releases/download/llvmorg-20.1.2/LLVM-20.1.2-Linux-X64.tar.xz
+LINUX_LLVM_SHA256=3a392f151375eeed4fd50c6b6f7c7203da37b373a57f220ae58ef62b8aade3cc

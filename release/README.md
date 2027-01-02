@@ -19,6 +19,7 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 | `check.py`, `forbidden.tsv` | searches what was built, packages inside packages too, for everything of a test or a lab |
 | `names.py` | writes the version and, in a release build, the app's names into a workspace |
 | `linux.sh`, `windows.sh`, `mac.sh` | a platform's steps, called by `build.sh` |
+| `elsewhere.sh`, `pins-mac`, `libllvm-functions` | Android's library made on a Mac with the same versions of LLVM and the NDK, and held against the Linux build's by `checks/packages/same_code.py`: red unless the machine code is the same |
 | `mac-sign.sh` | signs what `build.sh mac` made, by a development certificate or by Developer ID; builds and uploads nothing |
 | `mac.py` | what `check.py mac` holds an .app to; `checks/mac/release_check.py` tries it with broken copies, on any system |
 
