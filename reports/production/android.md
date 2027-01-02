@@ -103,11 +103,10 @@ From the bundle, `bundletool build-apks --mode=universal` cut an APK with the li
 
 ## Not done
 
-- **x86-64 for the phone.** The released phone's bundle has `arm64-v8a` and `x86_64`. The fork has the target `android-x64`
-  (`vulti/android-x64` f981fe0f, merged into `vulti/targets` 2e45687f, on the 0.0.25 line): its code passed the core's cases on Linux,
-  nothing ran on Android. It is not in `vulti/all-0.0.25` (the compiler used here) nor in `vulti/all-0.0.27`; `release/pins` has
-  `BLOOD_TARGETS` empty. `apk.sh` refuses another ABI in a release build until then; `pack.py` and the bundle take a second
-  `lib/<abi>/` as they are.
+- **x86-64 for the phone, prepared and not for the store.** The released phone's bundle has `arm64-v8a` and `x86_64` (some Chromebooks). `VB_ANDROID_X64=yes sh release/build.sh
+  android OUT` puts that half into the `.aab`, by the pinned compiler's `android-x64` and the NDK's clang; the `.apk` stays arm64 alone, and the phone's library is the same to the
+  byte with the half and without. What a device fetches, 27.15: a phone 8.3 MB as before, an x86-64 one 8.6 MB; the bundle 16.4 MB in place of 8.3. **Open before the store gets it:** the
+  constant-time reading of its cryptography, whether AES and the hashes take the processor's instructions there, the residue run, a start on an emulator.
 - **Wear OS.** Read, nothing built. There is no source of a Wear app here: `wear/lib.sh` makes `libvulti_ffi.so` (UniFFI's symbols over
   the Blood core) and `wear/app.sh` puts it into the *released* watch APK, built elsewhere by Gradle from `vultisig/vulti`, and signs it
   with a key made there. A release package would need: (1) the watch app's Kotlin and Gradle build, or the released unsigned APK as a

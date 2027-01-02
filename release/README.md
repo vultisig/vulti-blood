@@ -7,7 +7,7 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
     sh release/build.sh linux-amd64 /somewhere/new
     sh release/build.sh windows-x64 /somewhere/new        # and windows-arm64
     sh release/build.sh mac /somewhere/new                # on a Mac: below, "The Mac"
-    sh release/build.sh android /somewhere/new        # an unsigned .apk for arm64-v8a and an .aab for that and x86_64: reports/production/android.md
+    sh release/build.sh android /somewhere/new        # an unsigned .apk and .aab for arm64-v8a: reports/production/android.md
 
 | File | What it is |
 |---|---|
