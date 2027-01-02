@@ -9,7 +9,7 @@ The local Android agent's list, for the buttons of `ux.md`. Marks: [E] opened on
 | Bluetooth off | `ACTION_REQUEST_ENABLE`, straight, the system asks [E][P]; needs `BLUETOOTH_CONNECT` first; no way without that question [D] |
 | Nearby | `requestPermissions(BLUETOOTH_CONNECT, BLUETOOTH_ADVERTISE)` [C]; refused for good: `APPLICATION_DETAILS_SETTINGS`, Vulti's page, one press from the permissions [E][P] |
 | Pair a watch | `ACTION_BLUETOOTH_SETTINGS`, one press before "Pair new device" [E][P]; not `BLUETOOTH_PAIRING_SETTINGS`, which wants `BLUETOOTH_SCAN` [E]; a Samsung watch is set up in Samsung's app [D] |
-| Install, Update | `market://details?id=`: the phone's store [P]; the page on the watch needs `RemoteActivityHelper` (Google Play services) [D]; leads nowhere until the app is in the store |
+| Install, Update | `market://details?id=`: the phone's store [P]; the page on the watch needs `RemoteActivityHelper` (Google Play services) [D]; has nothing for the watch until the watch app is in the same listing as the phone's |
 | No fingerprint, no screen lock | `ACTION_BIOMETRIC_ENROLL`, `ACTION_SET_NEW_PASSWORD`, straight [E][P] |
 
 ## Watch: what the button opens

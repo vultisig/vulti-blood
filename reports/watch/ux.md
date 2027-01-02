@@ -6,7 +6,7 @@ Rules for every row: one thing to do on a page, one sentence, one button. Never 
 
 | # | Step | What the person sees and does | Taps: phone, watch | Who | Version |
 |---|---|---|---|---|---|
-| 1 | Install | iPhone: the watch app comes with it. Android: one press opens the watch's own store page (once there is one) | 0 or 1, 0 | local agents | 27.16 |
+| 1 | Install | iPhone: the watch app comes with it. Android: one press opens the watch's own store page (once the watch app stands beside the phone's in the same store listing) | 0 or 1, 0 | local agents | 27.16 |
 | 2 | Add | After an unlock the phone offers the watch it sees: "Unlock with your {watch}?" [Turn on]. The watch buzzes: "Now unlocks {phone}" [Undo]. The system's permissions are asked for there, once | 1, 0 | networking session (phone); Wear session, local iOS agent (watch) | 27.16 |
 | 3 | Unlock | Opening Vulti starts it, without a button; the phone's own check; the watch says "{phone} is asking to unlock" [Unlock]; open | 0, 1 (0 with Vulti open on the watch) | Wear session; local iOS agent | 27.15: one press; 27.16: starts by itself |
 | 4 | It can't help now | One line that says what to do ("Put your watch on", "Unlock your watch", "Bring your watch closer", "Turn on Bluetooth"). It goes on by itself once that is done | 0, 0 | networking session | 27.16 |
@@ -52,7 +52,7 @@ Gone by itself once done; one press does it, or opens the very setting.
 | Complication or tile | Add | watch |
 | A newer watch app | Update | phone |
 
-**Bundling:** the iPhone app brings the watch app. Wear OS has none: only the store puts an app on the watch, so "Install" has somewhere to lead once the app is in the store; publishing is the owner's.
+**Bundling:** the iPhone app brings the watch app. Wear OS has none: only the store puts an app on the watch, so "Install" has somewhere to lead once the watch app stands beside the phone's in the same listing (today it names phones only); publishing is the owner's. Until then: one line and another way in, no button.
 
 ## No dead end: the hard rule
 
