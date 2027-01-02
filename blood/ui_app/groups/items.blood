@@ -482,7 +482,10 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ScanStill { what, turn } => app.scan_still(mut s, what, turn),
-        .ToEdit { at } => s.items.covered.retain { x => x != at },
+        .ToEdit { at } => {
+            let ssh = if s.sheet is .Item { kind, .. } { kind == item.SSH } else { false }
+            if ssh && s.items.covered.contains(at) { let sheet = s.sheet_no; s.check_own(s.t("Reveal"), .Edit { at, sheet }) } else { s.items.covered.retain { x => x != at } }
+        }
         .ShowCode | .CloseCode | .CopyCode | .Settled | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }

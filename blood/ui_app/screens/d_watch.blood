@@ -239,7 +239,8 @@ fn add_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.devic
     if code_first(mut s, .Watch) { return }
     if s.open.stored.one_device() && s.key_share == 0 { return }
     s.stop()
-    s.check_person(s.t("Add your watch"), "", .System { then: .AddWatch })
+    let counts = s.check_holds(false)
+    s.check_once(s.t("Add your watch"), "", .System { then: .AddWatch }, counts)
 }
 
 /// The entries that have a one-time code, in the core's frame. SECRET.

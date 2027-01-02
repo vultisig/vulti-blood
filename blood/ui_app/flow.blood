@@ -425,13 +425,37 @@ fn App.answer_offer(mut s: App, qr: str, route: str, name: str, sought: Sought) 
 }
 
 /// The user check, on another thread; the screen waits for it as the Swift's does, and Cancel forgets it.
-fn App.check_person(mut s: App, reason: str, title: str, move then: app.sharing.Then) {
+fn App.check_person(mut s: App, reason: str, title: str, move then: app.sharing.Then) { s.check_once(reason, title, move then, false) }
+/// `counts`: what `check_holds` said before anything was closed for it; then nobody is asked again.
+fn App.check_once(mut s: App, reason: str, title: str, move then: app.sharing.Then, counts: bool) {
     s.screen = .Working { title: title.clone() }
-    let _ = s.start(.Run, .Sharing { job: .Person { reason: reason.clone(), then: move then } })
+    let _ = s.start(.Run, .Sharing { job: .Person { reason: reason.clone(), then: move then, counts } })
+}
+/// What has a check of its own each time. The page stays as it is meanwhile; a second press while it is asked does nothing.
+pub fn App.check_own(mut s: App, reason: str, move what: app.sharing.Own) {
+    if !s.open.there() || s.runs(s.own_asked) { return }
+    let opening = s.openings
+    s.own_asked = s.start(.Run, .Sharing { job: .Person { reason: reason.clone(), then: .Own { what: move what, opening }, counts: false } })
+}
+
+/// A check of the person counts for so long, in seconds, as long as the app stayed in front and the vault was not locked: for a watch that is added, added
+/// again or removed, and for the vault's name. The same in every vault: how often it asks says nothing of which is open.
+pub const CHECK_COUNTS: u64 = 120
+/// Android's keystore itself answers for 15 seconds after a check and no longer. What needs the quick key or a vault's slot has to begin inside them.
+const KEYSTORE_COUNTS: u64 = 10
+/// The person has said yes, now.
+pub fn App.checked(mut s: App) { if !s.sharing.auto.leave.away { s.check_at = s.now } }
+/// The last check counts no more: Lock, the app is left, another one is in front.
+pub fn App.check_over(mut s: App) { s.check_at = 0; s.check_asked = 0 }
+/// Whether it does still. `key`: what comes needs one of this device's keys.
+pub fn App.check_holds(s: App, key: bool) -> bool {
+    s.check_at != 0 && s.now >= s.check_at && s.now - s.check_at < (if key && s.words.os == .Android { KEYSTORE_COUNTS } else { CHECK_COUNTS })
 }
 
 /// The person has answered it.
 pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    // Nothing was left for it, and no run has begun: a no leaves the page as it is.
+    if then is .Own { .. } { if yes { s.run_after(move then)? } else { app.sharing.drop_then(move then) }; return }
     // Over an open vault what fails is said on the page it began on.
     if s.open.there() { s.rest() }
     // The name that was typed stays for another try.
@@ -454,6 +478,7 @@ fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Dis
         .PairName => { let went: Result<(), app.call.Fault> = try s.sharing.adding.name_again(); match went { .Ok(_) => s.add_screen(), .Err(e) => s.add_failed(e) } }
         .AddWithKey { key } => s.add_with_key_go_on(key)?,
         .System { then } => app.system.go_on(mut s, move then)?,
+        .Own { what, opening } => app.sharing.own_go_on(mut s, move what, opening),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); defer std.text.zeroize(mut q); defer std.text.zeroize(mut r); app.joined.begin(mut s, q, r)? }
         .Create { name } => { let n = move name; defer std.text.zeroize(mut n); s.create_go_on(n)? }
         .Rename { name } => { let n = move name; defer std.text.zeroize(mut n); s.rename_to(n)? }

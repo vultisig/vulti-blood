@@ -275,6 +275,18 @@ picture alone: a code is asked for that is not there~app/work.blood~s/(one, one 
 Lock: what opens the vault is looked at before the vault is ended~app/work.blood~s/^    s.kind_due = true$/    s.look_at_kind()/~the locked window does not reopen it before the disk answers
 Lock: what opens the vault is looked at only once nothing is out~app/work.blood~s/if !s.kind_due || s.saving()/if !s.kind_due || s.out != 0 || s.saving()/~what opens the vault is looked at after Lock
 Lock: what opens the vault is looked at while the disk does not answer~app/work.blood~/kind_due || s.saving/s/ || Worker.stuck()//~a round that is given up after Lock
+one check: it counts for longer~app/flow.blood~s/^pub const CHECK_COUNTS: u64 = 120$/pub const CHECK_COUNTS: u64 = 1200/~a check counts for two minutes
+one check: another app in front does not end it~app/state.blood~s/^            if !info.focused \&\& s.frontmost { s.check_over() }$//~a check ends with the lock
+one check: a phone's app that is left does not end it~app/core/leaving.blood~s/^pub fn left(mut s: app.App) { s.check_over(); /pub fn left(mut s: app.App) { /~a check ends with the lock
+one check: the lock does not end it~app/state.blood~s/^    s.check_over()$//~a check ends with the lock
+one check: a clock that was set back does not end it~app/work.blood~s/^    if s.now < s.check_at { s.check_over() }$//~a check ends with the lock
+one check: Android's keystore is not asked in time~app/flow.blood~s/if key \&\& s.words.os == .Android { KEYSTORE_COUNTS }/if false { KEYSTORE_COUNTS }/~a check counts for two minutes
+one check: a new key for itself goes by the last one~app/screens/d_export.blood~s/let counts = removing != 0 \&\& s.check_holds(true)/let counts = s.check_holds(true)/~a watch that is removed
+one check: what it was goes before the new key is made~app/screens/d_export.blood~s/^    if counts { s.keep_check() }$//~a watch that is removed
+one check: a backup has none of its own~app/groups/sharing.blood~s/^        .Backup => if s.screen == .Unlocked { .* } } else { /        .Backup => if false { } else { /~each has a check of its own
+one check: Delete vault has none of its own~app/state.blood~s/{ s.check_own(s.t("Delete vault"), .DeleteVault) }/{ s.todo.push(.DeleteVault) }/~each has a check of its own
+one check: a private SSH key is shown without~app/state.blood~s/{ it.kind == item.SSH \&\& key == "private_key" }/{ false }/~each has a check of its own
+one check: a yes for another opening is taken~app/groups/sharing.blood~s/ || s.openings != opening { return }/ { return }/~a yes that comes after
 Lock: what was looked at keeps the time of that reading~app/jobs.blood~s/app.kind_of_main(); app.places.even(); /app.kind_of_main(); /~neither of its two files
 Lock: the times are evened before the look~app/jobs.blood~s/let (one, coded) = app.kind_of_main(); app.places.even(); /app.places.even(); let (one, coded) = app.kind_of_main(); /~neither of its two files
 bots: the row of an ask names the site alone~app/screens/d_bots.blood~s/return (app.listing.whole_host(l.host),/return (app.listing.site_name(l.host),/~a row of a bot

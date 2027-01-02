@@ -72,6 +72,8 @@ fn App.drop_check(mut s: App) needs { app.device.Keys } { if std.mem.replace(mut
 pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     s.page_later()
     s.now = app.device.Now.seconds()
+    // A clock that was set back would have it count again later.
+    if s.now < s.check_at { s.check_over() }
     let waits: Vec<Do> = []
     s.copied_all = false
     if app.dates.tell(s.words.book, s.now) { s.version += 1 }
@@ -388,7 +390,7 @@ fn App.kind_after_lock(mut s: App) needs { app.Worker } {
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
-    if !s.open.there() { s.end_found(); s.leave_unlock(); return }
+    if !s.open.there() { s.check_over(); s.end_found(); s.leave_unlock(); return }
     // One that waited in its turn has waited enough.
     s.patience = if s.lock_from != 0 && s.now >= s.lock_from + LOCK_WAITS { 0 } else { LOOKS }
     let since = if s.lock_from != 0 { s.lock_from } else { s.now }
@@ -691,6 +693,7 @@ fn open_vault(mut s: App) fails { app.call.Fault } {
     defer std.text.zeroize(mut name)
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     let reason = s.words.with("Open {0}?", [n.clone()])
+    s.check_asked = s.now
     let _ = s.start(.Run, .Open { key: std.mem.replace(mut s.key, 0), text: s.scanned.clone(), passphrase: s.typed[PHRASE].text(), name: n, reason, now: s.now })
 }
 
@@ -702,6 +705,8 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     }
     s.open = move o
     s.opened_at = s.now
+    // The check it was opened with counts from when it was begun: when it was answered nobody has noted.
+    s.check_at = std.num.max(s.check_at, std.mem.replace(mut s.check_asked, 0))
     // Numbers that no vault opened before it had: what was done for one of them (the Get store, the agent's list) is not done for this one.
     s.openings += 1
     s.open.version += s.openings << 32
