@@ -809,6 +809,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 137. **27.9's new hash: `421f6d24dacecc7d4f33b9a33403a3874476acd9`** (`vulti-wip/landing-27-9-final`); what was built from `2d2a42d96` is replaced by it. Against that: "last synced with" is written in time; Lock no longer looks at the disk before the vault is gone; the name in a code's call is wiped; the Galaxy Watch's restart mend. All 15 reds are green one by one; the whole gate runs on it, **its word about 11:05 UTC, here**. **Build now** as in 132 (`org.vulti.app`, the released watch app inside, the way back at 5409.1). The number stays 5409: should the phone refuse the same number over itself, say so, change nothing. **Install after the gate's word and the owner's own yes in your session.** 134 runs on this hash.
 
+138. **Changes 137 in one point:** which watch app goes inside is the owner's own word in your session; without one, the released one. Ours is built from the same hash, arm64 and arm64_32; say with the build which of its checks have not run on a watch. Everything else of 137 stays: the gate's word, then the owner's yes. **For 27.10 your patches are welcome as branches:** "Searching for …" on the unlock page (`d_watch.blood`'s unlock part is yours alone till then), the page that adds a watch in one go, the scanner's word when the camera fails. Where a watch doesn't answer on real devices: note which line each side shows, no more.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
