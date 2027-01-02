@@ -1,0 +1,62 @@
+{
+ "de": {
+  "{0} is asking to unlock Vulti": "{0} möchte Vulti entsperren",
+  "{0} is asking for a code": "{0} fragt nach einem Code",
+  "Tap to approve": "Zum Genehmigen tippen",
+  "Request ended. Open Vulti again": "Anfrage beendet. Öffne Vulti erneut"
+ },
+ "es": {
+  "{0} is asking to unlock Vulti": "{0} pide desbloquear Vulti",
+  "{0} is asking for a code": "{0} pide un código",
+  "Tap to approve": "Toca para aprobar",
+  "Request ended. Open Vulti again": "Solicitud finalizada. Abre Vulti de nuevo"
+ },
+ "fr": {
+  "{0} is asking to unlock Vulti": "{0} demande à déverrouiller Vulti",
+  "{0} is asking for a code": "{0} demande un code",
+  "Tap to approve": "Touchez pour approuver",
+  "Request ended. Open Vulti again": "Demande terminée. Rouvrez Vulti"
+ },
+ "it": {
+  "{0} is asking to unlock Vulti": "{0} chiede di sbloccare Vulti",
+  "{0} is asking for a code": "{0} chiede un codice",
+  "Tap to approve": "Tocca per approvare",
+  "Request ended. Open Vulti again": "Richiesta terminata. Apri di nuovo Vulti"
+ },
+ "ja": {
+  "{0} is asking to unlock Vulti": "{0}がVultiのロック解除を求めています",
+  "{0} is asking for a code": "{0}がコードを求めています",
+  "Tap to approve": "タップして承認",
+  "Request ended. Open Vulti again": "リクエストは終了しました。Vultiをもう一度開いてください"
+ },
+ "ko": {
+  "{0} is asking to unlock Vulti": "{0}에서 Vulti 잠금 해제를 요청합니다",
+  "{0} is asking for a code": "{0}에서 코드를 요청합니다",
+  "Tap to approve": "탭하여 승인",
+  "Request ended. Open Vulti again": "요청이 종료되었습니다. Vulti를 다시 여세요"
+ },
+ "nl": {
+  "{0} is asking to unlock Vulti": "{0} vraagt om Vulti te ontgrendelen",
+  "{0} is asking for a code": "{0} vraagt om een code",
+  "Tap to approve": "Tik om goed te keuren",
+  "Request ended. Open Vulti again": "Verzoek beëindigd. Open Vulti opnieuw"
+ },
+ "pl": {
+  "{0} is asking to unlock Vulti": "{0} prosi o odblokowanie Vulti",
+  "{0} is asking for a code": "{0} prosi o kod",
+  "Tap to approve": "Stuknij, aby zatwierdzić",
+  "Request ended. Open Vulti again": "Prośba zakończona. Otwórz Vulti ponownie"
+ },
+ "pt-BR": {
+  "{0} is asking to unlock Vulti": "{0} está pedindo para desbloquear o Vulti",
+  "{0} is asking for a code": "{0} está pedindo um código",
+  "Tap to approve": "Toque para aprovar",
+  "Request ended. Open Vulti again": "Solicitação encerrada. Abra o Vulti de novo"
+ },
+ "zh-Hans": {
+  "{0} is asking to unlock Vulti": "{0} 请求解锁 Vulti",
+  "{0} is asking for a code": "{0} 请求验证码",
+  "Tap to approve": "轻点以批准",
+  "Request ended. Open Vulti again": "请求已结束。请重新打开 Vulti"
+ }
+}
