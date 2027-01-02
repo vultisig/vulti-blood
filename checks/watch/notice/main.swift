@@ -74,7 +74,7 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     await says(ask("o6")); called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!, UNNotificationDismissActionIdentifier)) {}; await settle(); ok("wiped away is never a yes", WatchModel.one.taps.count == 2)
     called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!, "later")) {}; called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!, "code")) {}; await settle(); ok("nor anything else, nor another's button", WatchModel.one.taps.count == 2)
     called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!, "unlock")) {}; await settle(); ok("the button is", WatchModel.one.taps.count == 3)
-    await says(["t": "over", "id": "o6"]); ok("ended after the press: told, and no opening has it", WatchModel.one.overs.last == "o6" && hand(Called.opening())); WatchModel.one.taps.removeLast(); fresh()
+    await says(["t": "over", "id": "o6"]); ok("the phone's call ends after the press, before the app is in front: held to it all the same, and not as by hand", is_(Called.opening(), .unlock, "o6")); WatchModel.one.taps.removeLast(); fresh()
     called.userNotificationCenter(c, didReceive: UNNotificationResponse()) {}; await settle(); ok("one that says nothing, as nothing", WatchModel.one.taps.count == 3 && WatchModel.one.taps.last! == nil)
     c.removeAllDeliveredNotifications(); try? await Task.sleep(nanoseconds: 4_100_000_000)
 

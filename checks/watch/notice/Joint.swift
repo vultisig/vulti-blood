@@ -70,11 +70,8 @@ final class ToWatch: MessageLink, @unchecked Sendable {
     check(try await withTimeout(5) { try await p.box.next("cosign_refused") }["reason"] as? String == "locked" && reads() == 0, "joint: no new pieces and no new part by a tap")
     let newer = try await ask(p, "unlock", "z"), none = try await ask(p, "unlock")
     check(locked(newer) && locked(none) && reads() == 0, "joint: the tap is for its own ask: a newer one, or one with no notice, gets nothing, and nothing is read")
-    // Given up on the phone after the tap: no yes is left. (Tapped anew for what follows.)
-    link.session(s, didReceiveUserInfo: ["t": "over", "id": "other"]); await settle(); check(!m.ended, "joint: another's end ends no press")
-    link.session(s, didReceiveUserInfo: ["t": "over", "id": "a"]); await settle()
-    check(locked(try await ask(p, "unlock", "a")) && m.ended && reads() == 0, "joint: an ask that is over ends its press")
-    m.tapped(PhoneAsk.Press(thing: .unlock, id: "a")); await settle(); _ = reads()
+    // The phone calls no longer once this app is in front, and says so with the notice's number (`callOver`), before its question: the press stands.
+    link.session(s, didReceiveUserInfo: ["t": "over", "id": "a"]); await settle(); check(!m.ended, "joint: the call that ends with the tap ends no press"); _ = reads()
     let a = try await ask(p, "unlock", "a"); check(try a.t == "cosign_partial" && vault.opens(id, with: a.bytes("partial")), "joint: the unlock opens the vault")
     await settle(); _ = reads()
     let twice = try await ask(p, "unlock", "a"), other = try await ask(p, "code", "a")

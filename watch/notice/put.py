@@ -94,11 +94,6 @@ new = {
         if let thing { hold(thing) } else { may.value = .nothing; ended = true }
         reach()
     }
-    /// The phone's ask is over: a press that was for it says yes to nothing any more.
-    func over(_ id: String) {
-        guard case .only(let press, _) = may.value, press.id == id else { return }
-        may.value = .nothing; ended = true
-    }
     private func hold(_ thing: PhoneAsk.Press) {
         may.value = .tapped(thing, Self.now)
         let n = openings

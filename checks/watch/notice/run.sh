@@ -68,7 +68,7 @@ a code's tap lets an unlock through~PhoneAsk.swift~return ask == (press.thing ==
 for ever~PhoneAsk.swift~ && call == press.id && now < until~ && call == press.id
 a press is for any ask of its kind~PhoneAsk.swift~ && call == press.id~
 a wiped one is a yes~Called.swift~else { done(); return }~else { Task { @MainActor in Called.one?.opened(by: thing) }; done(); return }
-an ask that is over leaves its press~Called.swift~            WatchModel.one.over(over)~
+the phone's end of its call ends the press~Called.swift~            // A press stays:~            if tappedFor?.id == over { tappedFor = nil } // A press stays:
 the press loses its number~Called.swift~id: r.identifier) }~id: "") }
 more than once~PhoneAsk.swift~self == .all ? .all : .nothing~self
 over for five minutes only~PhoneAsk.swift~if quiet || ~if 

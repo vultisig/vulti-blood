@@ -75,8 +75,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         let center = UNUserNotificationCenter.current()
         if let over {
             center.removeDeliveredNotifications(withIdentifiers: [over])
-            if tappedFor?.id == over { tappedFor = nil }
-            WatchModel.one.over(over)
+            // A press stays: the phone says this too as the tapped app comes to the front, before its question. It is for that question alone, once, for 30 s.
             if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over { UserDefaults.standard.removeObject(forKey: Self.last) }
         }
         // In front it answers as always. One that helps nobody has nothing to show.
