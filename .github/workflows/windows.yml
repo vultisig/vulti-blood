@@ -104,6 +104,10 @@ jobs:
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The MSI, if: "!cancelled()", run: 'checks/windows/runner.sh $P msi' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
+      - { name: Pictures with a key from another system, if: "!cancelled()", run: 'checks/windows/runner.sh $P across' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        if: "!cancelled() && contains(inputs.only, 'across')"
+        with: { name: "across-${{ matrix.arch }}", path: programs/across/back, retention-days: 7 }
       - { name: The release build as a person uses it, if: "!cancelled()", run: 'checks/windows/runner.sh $P hand' }
       - { name: The browsers, if: "!cancelled()", run: 'checks/windows/runner.sh $P browsers' }
       - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }

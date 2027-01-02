@@ -65,6 +65,8 @@ cp "$root/windows/ui_shell/c/system.c" "$t/"
 c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe" -ldwmapi
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
 c -c "$here/begin.c" -o "$t/b.o"; link "$t/b.o" -o "$out/begin.exe" -lgdi32
+case " ${ONLY:-} " in *" across "*) "$here/core.sh" build "$t/core" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; }; c -I"$root/checks/picture-across/win" -I"$t/core" -c "$root/checks/picture-across/cross.c" -o "$t/cr.o"
+    c -c "$root/windows/ui_shell/c/posix.c" -o "$t/posix.o"; link "$t/cr.o" "$t/posix.o" "$W/$crt/bcryptprimitives.lib" "$t/core/hypotf.obj" "$t/core/libvulti_blood.a" -o "$out/cross.exe" -lsynchronization -lws2_32 ;; esac
 c -c "$here/rings.c" -o "$t/ri.o"; link "$t/ri.o" -o "$out/rings.exe" -lgdi32
 c -I"$root/windows/ui_shell/c" -c "$here/front.c" -o "$t/fr.o"; link "$t/fr.o" -o "$out/front.exe" -ldwmapi
 cp "$root/windows/ui_shell/c/pictures.c" "$t/"; for x in read read-control; do c -I"$t" $([ $x = read ] || echo -DLEAVES) -c "$here/read.c" -o "$t/re.o"; link "$t/re.o" -o "$out/$x.exe" -lgdi32 -lwindowscodecs -lwinhttp -lruntimeobject -lshcore -lpropsys; done

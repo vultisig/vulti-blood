@@ -10,6 +10,7 @@ rust() { python3 "$here/cases_win.py" "$root" "$R/src" && (cd "$R/src/mac/differ
 # ONLY: a run by hand may name the steps it is for.
 [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $step "* ]] || { echo "not in this run"; exit 0; }
 case $step in
+across) bash "$root/checks/picture-across/win.sh" "$p" "$p/across" | tee "$t/said"; r=${PIPESTATUS[0]}; grep "give the key" "$t/said" | while read -r l; do say "pictures across: $l"; done; exit $r ;;
 keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '\r' | tee "$t/$w" || bad=1; say "keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
 port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done
     "$p/keys-port.exe" bell | tr -d '\r' | tee "$t/bell" || bad=1; say "the bell that wakes the window: $(tail -1 "$t/bell")"
