@@ -987,6 +987,21 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 ## Done
 
+**223.** `vulti-wip/code-shows` **82f56bb2a**, two commits on 99c02842e; joins 18565902a without a conflict. NOT YET SEEN WHOLE ON A PAIR: the computer was too
+busy (load over 200), and a simulated watch gave "Too far" in that state. What was seen before, with the first commit alone: the code comes once the watch has its piece (17 s
+after the press), and is refused when it has not.
+1. *The phone* (d7361c8e3): asked for a code once only, before the link stood. Now until it comes, four times at most, and a watch that was awake only by itself is called after
+all. It stands on the number of its own for each code (1fd55e17d). Nothing of it is on the locked card. `d_watch_tests` 93: 91 in one run; one alone with more time; one was this
+change's own test, corrected and run alone.
+2. *The Apple Watch* (82f56bb2a): secure's rule as it is written, in the loop of the session (`AfterYes` in `watch/notice/put.py`). It asks for `vault_key` and learns no mark. ANY
+other message in between ends it, not only a second one with codes. notice/run.sh 124 and 30 checks; joint.sh 63 checks, 13 of 13 broken copies caught, all of secure's among
+them. joint.sh ran on a Mac for the first time, with Apple's modules in place of the stand-ins' names, in a copy that is not in the branch.
+*watch-fast 779068cd1*: conflicts with the base by itself in four files (`d_watch_tests`, `wrist.blood`, notice/run.sh, notice/put.py), and in the same four with this branch. Its
+lines are others than these; `AfterYes` is untouched by it.
+*The Galaxy*, read and not run: it does NOT refuse the codes, `cosign_pieces` has no gate there (Cosigner.kt). But after its yes the app goes to the back after 4 s
+(`SAID_MS`, WatchModel in wear/wake.patch), and the engine closes with it: codes that come later than that are lost, and the next code is refused. The first cause is the
+shared code's, so Android's phone had it too.
+
 **222.** `vulti-wip/screens-ios` **f46eb1f3a**, on c683882b9, two commits: the name's three calls (1dc6c77de here as 78f2a24a9) and the watch's states
 (5f14822ec here as f46eb1f3a). Only `ios/ui_shell`, eight files; nothing under `blood/`. Run on the branch itself: away.sh 7 of 7, the host of the watch 7 of 7,
 entry 11, links 3, picker 25, `d_watch_tests` 88 of 88 (two of them alone with more time: on this busy Mac they passed the 30 s limit). WatchSeam.m is
