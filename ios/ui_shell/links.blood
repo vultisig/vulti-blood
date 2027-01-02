@@ -4,6 +4,7 @@ namespace app
 service PhoneActions {
     fn menu_feedback() -> bool
     fn settings(autofill: bool) -> Option<bool>
+    fn watch_app() -> Option<bool>
     fn format(ask: app.host.Now) -> Option<app.host.Said>
     fn request(address: str, mail: bool) -> Option<bool>
     /// The clock and the count of the limit on lookups.
@@ -15,6 +16,7 @@ service PhoneActions {
 layer WalkActions: PhoneActions {
     fn menu_feedback() -> bool { false }
     fn settings(_autofill: bool) -> Option<bool> { .None }
+    fn watch_app() -> Option<bool> { .None }
     fn format(_ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
     fn lookups(_root: str, _ask: app.host.Now) -> Option<app.host.Said> { .None }
@@ -63,11 +65,16 @@ fn phone_link_allowed(address: str, mail: bool) -> bool {
 
 fn launch_link(address: str, mail: bool) -> bool needs { LinkKit, objc.Runtime } {
     if !phone_link_allowed(address, mail) { return false }
-    launch_address(address, !mail)
+    launch_address(address, !mail, true)
 }
 
-// The only non-web and non-mail address comes from UIKit, never an entry.
-fn launch_address(address: str, require_host: bool) -> bool needs { LinkKit, objc.Runtime } {
+/// Apple's Watch app opens on My Watch, where its Available Apps are. Apple writes this address down nowhere; its app declares it for others
+/// (not private, iOS 27.2), and goes to no single app's row by it. Where it does nothing, the page's own line still says the way.
+const WATCH_APP: str = "itms-watchs://"
+
+// The only non-web and non-mail addresses come from UIKit and WATCH_APP, never an entry. `known`: iOS answers whether anything opens it; of
+// WATCH_APP it says no to an app that does not name the scheme in its Info.plist, so it is not asked.
+fn launch_address(address: str, require_host: bool, known: bool) -> bool needs { LinkKit, objc.Runtime } {
     let .Some(strings) = objc.Runtime.get_class(c"NSString") else { return false }
     let .Some(urls) = objc.Runtime.get_class(c"NSURL") else { return false }
     let .Some(dict) = objc.Runtime.get_class(c"NSDictionary") else { return false }
@@ -83,7 +90,7 @@ fn launch_address(address: str, require_host: bool) -> bool needs { LinkKit, obj
         if LinkKit.length(host) == 0 { return false }
     }
     let app = LinkKit.shared(application)
-    if !LinkKit.available(app, url) { return false }
+    if known && !LinkKit.available(app, url) { return false }
     // Host.now reports dispatch. UIKit finishes asynchronously.
     LinkKit.launch(app, url, LinkKit.empty(dict), .None)
     true
@@ -99,7 +106,7 @@ fn launch_settings(autofill: bool) -> bool needs { SettingsKit, LinkKit, objc.Ru
     if !autofill {
         let value = try { ui_shell.cf.constant(c"UIApplicationOpenSettingsURLString")? } catch { _ => return false }
         let .Some(address) = ui_shell.cf.text_of(value) else { return false }
-        return launch_address(address, false)
+        return launch_address(address, false, true)
     }
     let .Some(cls) = objc.Runtime.get_class(c"ASSettingsHelper") else { return false }
     if !SettingsKit.responds(cls, objc.Runtime.sel_register(c"openCredentialProviderAppSettingsWithCompletionHandler:")) { return false }
@@ -147,6 +154,7 @@ layer LiveActions: PhoneActions needs { std.Unsafe, std.sys.Fs, std.os.Libc } {
     fn settings(autofill: bool) -> Option<bool> {
         provide { SettingsKit, LinkKit, objc.Runtime, objc.BlockSys, ui_shell.cf.Sys } { .Some(settings_with_block(autofill)) }
     }
+    fn watch_app() -> Option<bool> { provide { LinkKit, objc.Runtime } { .Some(launch_address(WATCH_APP, false, false)) } }
     fn format(ask: app.host.Now) -> Option<app.host.Said> { system_format(ask) }
     fn request(address: str, mail: bool) -> Option<bool> {
         provide { LinkKit, objc.Runtime } { .Some(launch_link(address, mail)) }

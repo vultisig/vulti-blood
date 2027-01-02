@@ -107,7 +107,8 @@ final class Wrist {
             // The vault has a watch that another phone added: this one asks for it once, ever.
             case ONCE: w.once(m); return new byte[0];
             // Somebody asks on this phone: the watch is called for 20 s, or no more.
-            case CALL: w.call(a[1] == 1); return new byte[0];
+            // 2: the app came to the front, and nobody asks yet.
+            case CALL: if (a[1] != 2 || Main.plain) w.call(a[1] != 0); return new byte[0];
             // The watch waits for another phone's ask.
             case LET_GO: w.letGo(); return new byte[0];
             case NEXT: synchronized (w) { return w.events.poll(); }

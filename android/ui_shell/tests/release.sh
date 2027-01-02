@@ -61,13 +61,21 @@ ANDROID_HOME=$ANDROID_HOME python3 "$root/release/check.py" android "$d/one/a.ap
 takes() { "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$1" | sed -n 's/^ *A: [^ ]*:name(0x01010003)="\([^"]*\)".*/\1/p'; }
 held="com.vulti.blood.released com.vulti.app.VultiAutofillService com.vulti.app.VultiCredentialService com.vulti.app.MainActivity"
 for c in $held; do if takes "$d/one/a.apk" | grep -qxF "$c"; then echo "release.sh: $c is in a build that replaces nothing" >&2; exit 1; fi; done
-over="VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host VULTI_ANDROID_ID=org.vulti.app VULTI_APP_NAME=Vulti REPLACES_RELEASED=yes"
-# Not for people yet: such an app would not open the vaults it finds. A test build alone, and only where the rehearsal is asked for by name.
-refused "a release in the released app's place" 'vault slots of the released app are not read yet' try $over
-refused "the same with the rehearsal asked for" 'vault slots of the released app are not read yet' try $over REHEARSE_UPDATE=1
-refused "a test build in the released app's place" 'vault slots of the released app are not read yet' try $over VB_KIND=test
+over="VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=com.vulti.host VULTI_TEAM=5BP27CHH4Y VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_ANDROID_ID=org.vulti.app VULTI_APP_NAME=Vulti REPLACES_RELEASED=yes"
+# A release under that app's own id and name alone; without the word REPLACES_RELEASED=yes both were refused above. A test build only where the rehearsal is asked for.
+refused "the released names without the switch" "released app's" try $over REPLACES_RELEASED=
+refused "another id in the released app's place" "are not the released app's" try $over VULTI_ANDROID_ID=$id
+refused "another name in the released app's place" "are not the released app's" try $over VULTI_APP_NAME="$name"
+refused "a test build in the released app's place" 'in a rehearsal alone' try $over VB_KIND=test
+refused "the preview in the released app's place" 'in a rehearsal alone' env LOG="$d/log" REPLACES_RELEASED=yes VULTI_KEYSTORE=/dev/null VULTI_ALIAS=x VULTI_STORE_PASS_FILE=/dev/null sh -c 'sh "$0" "$@" > "$LOG" 2>&1' "$here/apk.sh" --sideload 1.0 1 "$d/libapp.so" "$d/x.apk"
+env $over VB_KIND=release sh "$here/apk.sh" "$d/libapp.so" "$d/place/a.apk" "$d/place/a.aab" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
+if "$bt/apksigner" verify "$d/place/a.apk" > /dev/null 2>&1; then echo "release.sh: the release APK in the released app's place is signed" >&2; exit 1; fi
+"$bt/aapt2" dump badging "$d/place/a.apk" > "$d/badging"
+grep -q "^package: name='org.vulti.app' versionCode='$VB_BUILD' versionName='$VB_VERSION' " "$d/badging" && grep -qxF "application-label:'Vulti'" "$d/badging"
+if grep -q application-debuggable "$d/badging"; then echo "release.sh: the release APK in the released app's place can be debugged" >&2; exit 1; fi
+env $over ANDROID_HOME=$ANDROID_HOME python3 "$root/release/check.py" android "$d/place/a.apk" "$d/place/a.aab" > "$d/check" 2>&1 || { cat "$d/check" >&2; exit 1; }
 env $over VB_KIND=test REHEARSE_UPDATE=1 sh "$here/apk.sh" "$d/libapp.so" "$d/over/a.apk" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
-takes "$d/over/a.apk" > "$d/names"
+takes "$d/over/a.apk" > "$d/names"; takes "$d/place/a.apk" | cmp - "$d/names"
 for c in $held; do grep -qxF "$c" "$d/names" || { echo "release.sh: an update would forget the choice kept by $c" >&2; exit 1; }; done
 for c in Fill Passkeys; do if grep -qxF "com.vulti.blood.$c" "$d/names"; then echo "release.sh: two of $c are declared" >&2; exit 1; fi; done
 [ "$(grep -c LAUNCHER "$d/names")" = "$(takes "$d/one/a.apk" | grep -c LAUNCHER)" ]

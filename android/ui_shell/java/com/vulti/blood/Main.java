@@ -84,11 +84,15 @@ public final class Main extends Activity {
     /** Something came for the app: from here, or a code's link that any app may open. Another app may say `handed` too, and then nothing waits. */
     private void takes(Intent i) {
         if (i == null) return;
+        if (i.getBooleanExtra(Reminder.FROM, false)) { i.removeExtra(Reminder.FROM); plain = false; }
+        if (Intent.ACTION_VIEW.equals(i.getAction()) || i.getBooleanExtra("handed", false)) plain = false;
         android.net.Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : null;
         if (u != null) { i.setData(null); Phone.hand("link", u.toString()); } else if (i.getBooleanExtra("handed", false)) i.removeExtra("handed"); else return;
         wants = true;
         deliver();
     }
+    /** It was opened by a person who meant the app itself, and by nothing that was handed to it, or a notice: then a watch may be called before Unlock is pressed. */
+    static volatile boolean plain = true;
     private boolean wants;
     private void deliver() {
         if (shown && wants && Phone.tell(Phone.HANDS)) wants = false;
@@ -98,6 +102,7 @@ public final class Main extends Activity {
 
     /** An app that is left stays open for a quarter of an hour, or until the phone is locked (Guard); Blood knows what it is in the middle of. Under a picker or a question of Android's that the app itself opened the page stays as it is. */
     @Override protected void onStop() {
+        plain = true;
         shown = false;
         displayTurn++;
         awake(false);
@@ -116,6 +121,10 @@ public final class Main extends Activity {
     }
     @Override protected void onPause() { covered(leave == null && !Phone.picking(this)); super.onPause(); }
     @Override protected void onResume() { super.onResume(); covered(false); }
+
+    /** The app switcher shows the live window until the app is left, and `onStop` is too late for it: what is uncovered of a secret is covered as the window loses the
+     * focus. Not by the toolkit's word of it, which a finger that begins to scroll sends too. */
+    @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (!on) Phone.tell(Phone.UNFOCUSED); }
 
     @Override protected void onDestroy() { Phone.end(this); super.onDestroy(); }
 

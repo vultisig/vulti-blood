@@ -9,8 +9,8 @@
 // whose system never says how the link stands (a Mac) has no watch, and all of it stays as it is made.
 namespace app
 
-/// The link: `[bits, name...]`: 1 the watch app can be reached, 2 a watch is paired, 4 the watch app is on it; and this phone's name. Android's alone: 8 it
-/// is being looked for, and why none can be reached: 16 the app may not see it, 32 Bluetooth is off, 64 none is paired.
+/// The link: `[bits, name...]`: 1 the watch app can be reached, 2 a watch is paired, 4 the watch app is on it; and this phone's name. 8: it
+/// may come in a moment (an iPhone says so for four seconds). Android's alone, why none can be reached: 16 the app may not see it, 32 Bluetooth is off, 64 none is paired.
 /// 128: an iPhone's simulator, whose messages are slow (WatchSeam.m sets it in a simulator's build alone).
 const WATCH_STATE: i32 = 20
 /// A message of the watch app.
@@ -62,6 +62,8 @@ struct Watch {
     turns: u64 = 0, moved: bool = false
     /// Android: somebody asked on this phone while the watch app was away, and it is called until then (WatchDo is the engine's; this is a state). 0: not.
     call: u64 = 0
+    /// Android: this app came to the front (`fresh`), and was locked: the watch is called before Unlock is pressed (`greets`), when: `greeted`. 0: never yet.
+    fresh: bool = true, greets: bool = false, greeted: u64 = 0
     /// It came to that call, and its session is made until then.
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
@@ -162,6 +164,7 @@ fn Watch.drop_removed(mut w: Watch) needs { app.device.Disk } {
 /// After every event, and before a frame. `worked`: the app did something, so the files may say another thing. `at`: the clock, in seconds.
 /// True: the co-signers changed, and the page that lists them reads them again.
 fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u64, at: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    if !visible { w.fresh = true; w.greets = false }
     if w.phone.is_empty() { return false }
     w.now = now
     w.others = others

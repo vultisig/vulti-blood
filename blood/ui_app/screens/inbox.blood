@@ -184,6 +184,9 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             inbox_section(s, mut v, "link", "Connection", c) { mut v =>
                 // Who is there, and nothing of who is not: the link looks for them by itself, and nobody has to do anything about it (decision 97).
                 let rows = [(x.0.clone(), bracketed(s.words.with("Connected ({0})", [if x.1.is_empty() { "" } else { s.t(x.1) }]))) for x in s.sharing.connected]
+                // The watch too, and also when it is not there: whoever unlocks with it can do something about that (the owner, 2 January 2027).
+                let off: Vec<bool> = [false for _ in rows]
+                for w in app.system.watch_links(s) { off.push(!w.1); rows.push((w.0.clone(), if w.1 { bracketed(s.words.with("Connected ({0})", [""])) } else { s.t("Not connected.") })) }
                 if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }
                 else {
                     inbox_card(mut v, c) { mut v => for k in 0..rows.len() {
@@ -191,7 +194,7 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let how = x.1
                         if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
                         v.row_ix(k, ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
-                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, c.primary)
+                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, if off[k] { c.soft } else { c.primary })
                             let f = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
                             app.look.say(mut v, "name", app.look.fit(mut v, x.0, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.wide(420.0) - 116.0 - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
                             v.decorative()

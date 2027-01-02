@@ -8,7 +8,7 @@ struct Rig { w: app.Watch = app.Watch {}, visible: bool = true, at: u64 = 1000, 
 fn Rig.tick(mut r: Rig, worked: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } { r.at += 8; if r.w.settle(r.visible, worked, r.others, r.at, 1700000000) { r.changed += 1 } }
 
 /// A watch: its keys, and its half of one session.
-struct Wrist { keys: app.device.Soft, half: u64 = 0, session: u64 = 0, sent: u32 = 0, id: Vec<u8>, buffer: Vec<u8> = [], got: Vec<app.link.In> = [] }
+struct Wrist { keys: app.device.Soft, half: u64 = 0, session: u64 = 0, sent: u32 = 0, id: Vec<u8>, buffer: Vec<u8> = [], got: Vec<app.link.In> = [], pause: u64 = 0 }
 
 fn soft(n: u8) -> app.device.Soft fails { app.call.Fault } {
     let (q, e, s): ([u8; 32], [u8; 32], [u8; 32]) = ([n; 32], [n + 1; 32], [n + 2; 32])
@@ -74,6 +74,8 @@ fn Wrist.answers(mut w: Wrist, mut r: Rig, offer: [u8], phone: [u8]) needs { app
     w.id[0] = w.id[0] + 1
     let open = std.bytes.Bytes.new(); open.push_byte(3); open.push_bytes(w.id)
     tell(mut r, app.WATCH_HEARD, open.view_of())
+    // A slow link: each message on its own.
+    if w.pause != 0 { r.at += w.pause; tell(mut r, app.WATCH_TIME, []) }
     let hello = app.link.message("hello")
     hello.text("sid", std.enc.hex_str(sid)); hello.bytes("response", response)
     w.write(mut r, app.pieces.whole(move hello))
@@ -193,6 +195,82 @@ test "a link that breaks before the watch has answered takes its offer along: th
         w.reads(all(mut r).says)?
         assert w.session != 0 && connected(r) == FIRST_ID.to_u8()
         r.w.wipe()
+        }
+    }
+}
+
+test "a slow link: an offer is good for eight seconds from when the watch has it, and one that is over is not sent any more" {
+    provide { std.sys.Host, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("test")?
+        let own = std.sync.Shared.new_mutex<app.device.Soft>(soft(10)?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move own)
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(own) } {
+        let pin = phone_pin()
+        // `sent`: how long the offer is under way and whether the system says that it arrived; then the watch's stream, and its hello.
+        let ways: Vec<(u64, u8, u64, u64)> = [(4500, 1, 5000, 0), (9500, 1, 7000, 0), (9900, 0, 100, 0), (100, 1, 7500, 6000)]
+        for (sent, ok, open, hello) in ways {
+            let w = Wrist.new(40)?
+            w.pause = hello
+            let r = Rig {}
+            put(folder, "one vault", w.keys.identity, false)
+            tell(mut r, app.WATCH_STATE, state(7))
+            let said = wanted(mut r).says
+            assert said.len() == 1 && kind(said[0]) == 1
+            r.at += sent
+            tell(mut r, app.WATCH_TIME, [])
+            assert wanted(mut r).says.is_empty() && r.w.phone[0].offers.len() == 1
+            tell(mut r, app.WATCH_SENT, [ok])
+            r.at += open
+            tell(mut r, app.WATCH_TIME, [])
+            assert all(mut r).says.is_empty()
+            w.answers(mut r, said[0], pin)?
+            w.reads(all(mut r).says)?
+            assert w.session != 0 && connected(r) == FIRST_ID.to_u8()
+            r.w.wipe()
+        }
+        // Streams that say nothing keep it for sixteen seconds and no longer.
+        let w = Wrist.new(40)?
+        let r = Rig {}
+        tell(mut r, app.WATCH_STATE, state(7))
+        assert all(mut r).says.len() == 1
+        let next: u64 = 0
+        for n in 1..5 {
+            r.at += 6000
+            tell(mut r, app.WATCH_TIME, [])
+            for m in all(mut r).says { if kind(m) == 1 { next += 1 } }
+            if n < 3 { assert next == 0 }
+            let b = std.bytes.Bytes.new(); b.push_byte(3); b.push_bytes([n.to_u8(); 16])
+            tell(mut r, app.WATCH_HEARD, b.view_of())
+        }
+        assert next == 1
+        r.w.wipe()
+        // The link is stuck on one message, and comes and goes meanwhile: of the offers that waited behind it the last alone is sent.
+        let v = Wrist.new(40)?
+        let q = joined(folder, mut v)?
+        tell(mut q, app.WATCH_STATE, state(6))
+        let stuck = wanted(mut q).says
+        assert stuck.len() == 1 && kind(stuck[0]) == 5
+        for _ in 0..4 { tell(mut q, app.WATCH_STATE, state(7)); tell(mut q, app.WATCH_STATE, state(6)) }
+        tell(mut q, app.WATCH_STATE, state(7))
+        tell(mut q, app.WATCH_SENT, [1])
+        let after = all(mut q).says
+        assert after.len() == 1 && kind(after[0]) == 1
+        v.session = 0
+        v.answers(mut q, after[0], pin)?
+        v.reads(all(mut q).says)?
+        assert v.session != 0 && connected(q) == FIRST_ID.to_u8()
+        q.w.wipe()
+        // The same of a watch that is being added: said again at each change, and waiting once.
+        let p = Rig {}
+        put(folder, "one vault", v.keys.identity, true)
+        tell(mut p, app.WATCH_STATE, state(7))
+        provide { app.WatchOwn } { let _ = p.w.phone[0].offer(app.wrist.COSIGN, [0])? }
+        p.w.phone[0].pending = "an offer"
+        for _ in 0..5 { tell(mut p, app.WATCH_STATE, state(7)) }
+        assert all(mut p).says.len() == 2
+        p.w.wipe()
         }
     }
 }

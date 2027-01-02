@@ -19,7 +19,7 @@ OWN = {"main.blood", "screens/d_menus.blood", "core/os.blood"}
 GONE = {"New key on this Mac", "The key never leaves this Mac and asks for Touch ID each time. Or paste a key below.",
         "ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login.", "Safari",
         # An iPhone alone has an Apple Watch (screens/d_watch.blood).
-        "On your iPhone: the Watch app, under Available Apps"}
+        "In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.", "Open Watch app"}
 bad = 0
 for f in sorted([*here.glob("*.blood"), *here.glob("core/*.blood"), *here.glob("screens/*.blood"), *here.glob("groups/*.blood")]):
     if str(f.relative_to(here)) in OWN: continue
