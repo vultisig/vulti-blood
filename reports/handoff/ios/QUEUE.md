@@ -989,6 +989,16 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 ## Done
 
+**224, the pair: SEEN WHOLE.** `vulti-wip/code-shows-27-21` **be920d347**: three commits on `landing-27-19` 809ae7ce2, no conflict: the watch pages' ways out (0c94a8e67) and
+the two of 82f56bb2a. Phone and watch app built from it for simulators (both compile and link, so the ways out are built too), a made-up vault, the watch app never opened by hand:
+- the vault opened by the notice, twice: the first time 12 s after the press or sooner, one handshake each;
+- a login with a code added, the vault locked and opened by the notice once more, then its code asked for with the watch app closed: notice 15 s after the face, and the code on
+the phone 12 s after the press. It is the value that the setup key gives (RFC 6238's own key, calculated apart).
+*"Too far" on 82f56bb2a alone, twice, once on a quiet computer:* a simulator's radio always says near, so there it can only be the check's ten seconds running out. The base without
+`watch-fast` waits for a receipt after each message, and the watch's word "here" went every two seconds in the same row. Not seen on the joined line. So the mends should go out
+with `watch-fast`, as `landing-27-19` has it, and not on `screens-27-21` by itself.
+*Not done:* a code after a dismissed or an unpressed notice, a newer ask in between, a real watch. One run of the code, not a series.
+
 **223.** `vulti-wip/code-shows` **82f56bb2a**, two commits on 99c02842e; joins 18565902a without a conflict. NOT YET SEEN WHOLE ON A PAIR: the computer was too
 busy (load over 200), and a simulated watch gave "Too far" in that state. What was seen before, with the first commit alone: the code comes once the watch has its piece (17 s
 after the press), and is refused when it has not.
