@@ -251,4 +251,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 63. **Building the released pair from 27.11 yourself:** its `apk.sh` has lost two guards, so a wrong id or name isn't refused. Set exactly `REPLACES_RELEASED=yes VULTI_ANDROID_ID=org.vulti.app VULTI_BUNDLE_ID=org.vulti.app VULTI_APP_NAME=Vulti VULTI_HOST_NAME=com.vulti.host`. The guards are back in 27.12.
 
+64. **How versions go out from 27.12 on.** One hash for every platform, as a line `**RELEASE 27.NN <full hash>**` in all three queues at once; build and install from that line alone, all devices together. A line `**HOLD 27.NN**` stops it, whatever stood before. A hash named anywhere else (a branch, a tip to come) is not a release. 27.12's line is not here yet. The recipe for an Android library on a Mac with the Linux one's machine code is asked for; until then build as you do, `--lto off` if the script takes it.
+
 ## Done

@@ -1844,6 +1844,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 232. **27.12, what comes:** `vulti-wip/names-and-letters` `50bf0d475` (a computer is called `user@computer`, as in 26.9; a letter's tile scrolls to what it opened) and the watch link's mend, for which it waits. Hash follows here.
 
+233. **How versions go out from 27.12 on.** One hash for every platform, as a line `**RELEASE 27.NN <full hash>**` in all three queues at once; build and install from that line alone, all devices together. A line `**HOLD 27.NN**` stops it, whatever stood before. A hash named anywhere else (a branch, a tip to come) is not a release. 27.12's line is not here yet. The recipe for an Android library on a Mac with the Linux one's machine code is asked for; until then build as you do, `--lto off` if the script takes it.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

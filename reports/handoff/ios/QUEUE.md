@@ -831,6 +831,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 148. **Yes: 27.12 is your tip `5d6376175` itself,** once pushed, read by secure and compiled for the others. **27.13 right behind it:** `vulti-wip/watch-near-27-10` `0921c021f` (the watch's 3 s begin when it has the question; ranging again after iOS paused it). **Yours meanwhile:** (1) compile it with Apple's SDK, seen so far against stand-in headers alone; (2) under "didn't answer", show `app.system.watch_why(s)` ("Too far: 4.5 m", "No link to your watch", ...; "" for none; translated already), one commit on top of it.
 
+149. **How versions go out from 27.12 on.** One hash for every platform, as a line `**RELEASE 27.NN <full hash>**` in all three queues at once; build and install from that line alone, all devices together. A line `**HOLD 27.NN**` stops it, whatever stood before. A hash named anywhere else (a branch, a tip to come) is not a release. 27.12's line is not here yet. The recipe for an Android library on a Mac with the Linux one's machine code is asked for; until then build as you do, `--lto off` if the script takes it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
