@@ -1032,6 +1032,9 @@ test "an iPhone tells a closed watch app once for a press, for the two minutes; 
         assert !t.a.system.watch.phone[0].marked()
         let number = t.a.system.watch.call_number()
         assert number.len() == 36 && t.a.system.watch.call_number() == number
+        // An Apple Watch has ten seconds to wake its app before the page names what may be done there.
+        go(mut t, mut w, 4, 2000)?
+        assert t.a.system.watch.called() && has(seen(mut t.a), beside)
         // Tapped after a while: it is asked for the one thing, and opens the vault.
         go(mut t, mut w, 5, 4000)?
         assert t.a.system.watch.called() && has(seen(mut t.a), "AXHeading Open Vulti on your watch")
