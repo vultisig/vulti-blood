@@ -99,7 +99,15 @@ test "PDF scan gallery review and sealed vault file on both phones" {
             assert w.s.items.pdf.grid && w.s.items.pdf.pages.len() == 2
             assert app.layout.wrong(w) == ""
             assert !w.s.items.pdf.pages[0].saved.is_empty()
-            w.send(.Items { msg: .Pdf { action: .Drag { from: 0, to: 1, drop: true } } })
+            let from = w.frame("Page 1") ?? { assert false; return }
+            let to = w.frame("Page 2") ?? { assert false; return }
+            let y = from.y + from.h / 2.0
+            let x = to.x + to.w / 2.0
+            w.scene.input_with(mut w.s, .Down { x: from.x + from.w / 2.0, y }, app.draw, app.walk.on)
+            w.scene.input_with(mut w.s, .Move { x, y }, app.draw, app.walk.on)
+            assert w.s.items.pdf.hover == 1
+            w.scene.input_with(mut w.s, .Up { x, y }, app.draw, app.walk.on)
+            w.draw()
             assert !w.s.items.pdf.pages[1].saved.is_empty()
             says(table, pdf_sample())
             assert w.press("Page 2") == ""

@@ -137,6 +137,7 @@ fn draw_pdf_grid(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                                 }
                             }
                             v.text_box("number", "${i + 1}", .Hug, .Hug, v.style(ui.Style { font: app.look.font(13.0, ui.FACE_SEMIBOLD), color: .Some(c.primary) }))
+                            v.decorative()
                         }
                         app.look.press(mut v, "choose", "${s.t("Page")} ${i + 1}", app.look.tint(c.primary, 8.0), Msg.Items { msg: .Pdf { action: .Select { page: i } } })
                         v.on_pull { e =>
