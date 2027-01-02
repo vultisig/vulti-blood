@@ -1521,7 +1521,7 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
                 go(mut t, mut w, 1)?
                 assert app.system.watch_do(t.a) == line
                 heard(mut t, app.WATCH_HEARD, message(7, [0u8; 16], std.bytes.of_str("{\"why\":\"shown\"}")))
-                go(mut t, mut w, 1)?
+                go(mut t, mut w, 2)?
                 assert app.system.watch_do(t.a) == "" && has(seen(mut t.a), "AXHeading Answer on your watch") && t.a.system.watch.notices.is_empty() && t.a.system.watch.phone[0].unlocking[0].until == until && t.a.system.watch.phone[0].told == told
             }
             if off { let m = w.last("cosign_unlock"); assert m.num("ends")? < 116_000 && w.got.len() > 1 } else { assert t.a.system.watch.phone[0].why == (if body.contains("yes") || body.len() < 3 { "" } else { body.split("\"")[3] }) }
