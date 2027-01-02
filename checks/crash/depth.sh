@@ -14,11 +14,12 @@ def once(a, b):
     global s
     if s.count(a) != 1: sys.exit(f"depth: test.c is not as expected: {a[:60]}")
     s = s.replace(a, b)
-once("static int run(void) {", '''enum { BELOW = 320 * 1024 };
+once("static int run(void) {", '''enum { BELOW = 224 * 1024 };
 static unsigned long deepest[OPS];
 /* What is below this frame is painted, the call made, and the last byte that is not paint any more looked for. */
-__attribute__((noinline)) static void paint(void) { volatile uint8_t *p = (uint8_t *)__builtin_frame_address(0) - BELOW; for (long i = 0; i < BELOW - 512; i++) p[i] = 0xC3; }
-__attribute__((noinline)) static unsigned long used(void) { volatile uint8_t *p = (uint8_t *)__builtin_frame_address(0) - BELOW; long i = 0; while (i < BELOW - 512 && p[i] == 0xC3) i++; return (unsigned long)(BELOW - i); }
+__attribute__((noinline)) static uint64_t *low(void) { return (uint64_t *)(((uintptr_t)__builtin_frame_address(0) - BELOW) & ~7ul); }
+__attribute__((noinline)) static void paint(void) { volatile uint64_t *p = low(); for (long i = 0; i < (BELOW - 512) / 8; i++) p[i] = 0xC3C3C3C3C3C3C3C3u; }
+__attribute__((noinline)) static unsigned long used(void) { volatile uint64_t *p = low(); long i = 0; while (i < (BELOW - 512) / 8 && p[i] == 0xC3C3C3C3C3C3C3C3u) i++; return (unsigned long)(BELOW - 8 * i); }
 static int run(void) {''')
 once("        int32_t got = FN[op].call(a, n, x, out, ROOM);", "        paint(); int32_t got = FN[op].call(a, n, x, out, ROOM); { unsigned long d = used(); if (d > deepest[op]) deepest[op] = d; }")
 once('''        all += cases[i];''', '''        printf("DEPTH %s %lu\\n", FN[i].name, deepest[i]); all += cases[i];''')
