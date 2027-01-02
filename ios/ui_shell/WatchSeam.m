@@ -71,6 +71,7 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     if (!WCSession.isSupported) return;
     if (!_started) {
         _started = YES;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(back) name:UIApplicationWillEnterForegroundNotification object:nil];
         WCSession.defaultSession.delegate = self;
         [WCSession.defaultSession activateSession];
         // Not `DidBecomeActive`: Face ID's panel makes that too, so each unlock would begin it again.
@@ -152,6 +153,19 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     [self put:WatchState bytes:all];
 }
 - (void)changed { dispatch_async(dispatch_get_main_queue(), ^{ [self state]; }); }
+
+/// In front again. iOS let nothing of the app run since it was left, and the answer to the message that was under way then (the end of the session) may
+/// never come: waited for, it held back every other one for up to ten seconds, while the watch went on saying "Ready" and an unlock gives up after three.
+/// It counts as not arrived, now, and how the link stands is said anew.
+- (void)back {
+    if (!_view) return;
+    if (_open) {
+        _open = 0;
+        uint8_t no = 0;
+        [self put:WatchSent bytes:[NSData dataWithBytes:&no length:1]];
+    }
+    [self state];
+}
 
 /// One at a time: Blood gives the next one after the answer to this. One answer to each: the reply, an error, or none in ten seconds.
 - (void)say:(NSData *)message {
