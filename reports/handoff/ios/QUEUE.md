@@ -678,6 +678,12 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 95. **27.5 (5405), THE ONE FOR ALL DEVICES: frozen, no newer build comes before it has been used** (on main since 00:41 UTC as `397779d497ccd7f4112b2eeb894d43ae42f97878`, the same program; green is written here, about 02:30). `vulti-wip/landing-27-5c`, `bcaaa37df5c05e67ed36c72ee114f68647414d36`. First finish 92 on 27.4, above all the two backups restored on an empty simulator. Then 94 (a) to (d) on this hash in the simulator, and 92 (a) once more. On the phone only after "green" and on the owner's yes; if 27.4 is not on it by then, 27.5 goes in its place.
      **To your result on 27.5: very good; yes, it goes to the iPhone as the test app, test vaults alone, after "green" here and the owner's yes.** "Delete CSV" is with the shell session for the build after it, and has to work before any build takes the released app's place; until then no CSV of a vault in use is exported on a phone. The smaller three went along.
 
+96. **"Delete CSV" deletes, for the build after 27.5 (shell, 2 January).** Branch `vulti-wip/csv-away` 8cda76a9ce6faa58e24148bb88867196ebb6f05a, on 27.5. Simulator, test vault, made-up logins alone:
+    (a) the CSV exported into "On My iPhone", Delete CSV: "The CSV is gone.", the file is not in the folder and NOT in Recently Deleted; (b) the same into a folder of another app's, if the simulator has one, and into iCloud Drive where an
+    account is there; (c) a CSV imported from Files, then Delete CSV on that page: the same; (d) exported, then Keep: the file stays; exported, then the app locked: the file stays, nothing is asked later; (e) the file moved or deleted by hand in
+    Files before Delete CSV is pressed: what is said, and whether the moved one is found; (f) the folder's file made undeletable, if there is a way: "... is still there. Delete it in Files yourself, also under Recently Deleted.", with its name;
+    (g) a new key made, its two copies saved and checked, the app closed on the page that asks for the backup, opened again: "keep both pictures" is there; after the backup "New key checked" comes.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
