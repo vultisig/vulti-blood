@@ -1,4 +1,6 @@
 {
+  "Open Vulti on your new watch": "Open Vulti op je nieuwe horloge",
+  "Close it on the other one": "Sluit het op het andere",
   "Add second vault": "Voeg tweede kluis toe",
   "Add {0} to {1}": "Voeg {0} toe aan {1}",
   "Allow notifications in System Settings to receive reminders.": "Sta meldingen toe in Systeeminstellingen om herinneringen te ontvangen.",
@@ -212,7 +214,6 @@
   "Install it there first if you haven't": "Installeer Vulti daar eerst als je dat nog niet hebt gedaan",
   "Another phone or computer. Holds all your passwords.": "Nog een telefoon of computer. Bevat al je wachtwoorden.",
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Helpt je ontgrendelen en 2FA-codes ophalen zolang het in de buurt is. Krijgt nooit je wachtwoorden.",
-  "Added already": "Al toegevoegd",
   "Add it from your phone": "Voeg het toe via je telefoon",
   "Replaces a lost device. The lost device can no longer unlock the vault.": "Vervangt een verloren apparaat. Het verloren apparaat kan de kluis daarna niet meer ontgrendelen.",
   "Your emergency key will stop working.": "Je noodsleutel werkt daarna niet meer.",

@@ -1,4 +1,6 @@
 {
+  "Open Vulti on your new watch": "Öffne Vulti auf deiner neuen Uhr",
+  "Close it on the other one": "Schließe es auf der anderen",
   "Add second vault": "Zweiten Tresor hinzufügen",
   "Add {0} to {1}": "{0} zu {1} hinzufügen",
   "Allow notifications in System Settings to receive reminders.": "Erlaube Mitteilungen in den Systemeinstellungen, um Erinnerungen zu erhalten.",
@@ -212,7 +214,6 @@
   "Install it there first if you haven't": "Installiere es dort zuerst, falls noch nicht geschehen",
   "Another phone or computer. Holds all your passwords.": "Ein weiteres Smartphone oder ein Computer. Enthält alle deine Passwörter.",
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Hilft dir beim Entsperren und bei 2FA-Codes, solange sie in der Nähe ist. Erhält nie deine Passwörter.",
-  "Added already": "Bereits hinzugefügt",
   "Add it from your phone": "Füge sie auf deinem Smartphone hinzu",
   "Replaces a lost device. The lost device can no longer unlock the vault.": "Ersetzt ein verlorenes Gerät. Das verlorene Gerät kann den Tresor dann nicht mehr entsperren.",
   "Your emergency key will stop working.": "Dein Notfallschlüssel funktioniert dann nicht mehr.",

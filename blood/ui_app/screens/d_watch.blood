@@ -97,19 +97,14 @@ fn say_no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, wh
 
 // ------------------------------------------------------------------- may it
 
-/// Add device's "Watch" can be taken: on a phone alone, and only until a watch helps this vault. The decoy looks the same.
-pub fn takes_watch(s: app.App) -> bool {
-    if !s.words.os.phone() || !s.open.there() { return false }
-    !is_helped(s)
-}
-fn is_helped(s: app.App) -> bool {
-    for r in s.system.cosign.rows { if !r.left_out { return true } }
-    false
-}
-/// A watch can be added now: one is paired, and none helps this vault yet (`canAddWatch`). The decoy looks the same.
+/// Add device's "Watch" can be taken: on a phone alone. A vault may have several, each phone's own; the decoy looks the same.
+pub fn takes_watch(s: app.App) -> bool { s.words.os.phone() && s.open.there() }
+/// A watch helps this vault already, this phone's or another's.
+fn one_helps(s: app.App) -> bool { for r in s.system.cosign.rows { if !r.left_out { return true } }; false }
+/// A watch can be added now: one is paired with this phone. One that is added again replaces its own earlier record (`app.wrist.added`).
 pub fn can_add_watch(s: app.App) -> bool {
     if !s.open.there() || s.system.watch.phone.is_empty() || !s.system.watch.paired || !s.system.wrist.adding.is_empty() { return false }
-    !is_helped(s)
+    true
 }
 /// A one-device vault that its watch opened: what changes its keys needs the code's share.
 pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s.system.cosign.rows.is_empty() && s.open.stored.one_device() }
@@ -168,9 +163,10 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
 }
 
 /// The iPhone's page before a watch is added goes on by itself once Vulti is open on the watch. Nothing is under way until then, neither a check nor a
-/// link with another device: the person may leave for Apple's Watch app, and what iOS ends meanwhile is nothing of this.
+/// link with another device: the person may leave for Apple's Watch app, and what iOS ends meanwhile is nothing of this. Beside a watch that helps
+/// already it waits for a press: the one that is open may be that one.
 fn start_round(mut s: app.App) {
-    if s.words.os != .Ios || s.screen != (app.Screen.System { screen: .WatchStart }) || !s.system.watch.here || !can_add_watch(s) || !s.todo.is_empty() { return }
+    if s.words.os != .Ios || one_helps(s) || s.screen != (app.Screen.System { screen: .WatchStart }) || !s.system.watch.here || !can_add_watch(s) || !s.todo.is_empty() { return }
     s.todo.push(.System { work: .AddWatch })
 }
 
@@ -920,8 +916,8 @@ fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (t
 /// Add watch: what is to be done first. It changes while the page is on.
 fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let (step, line, ready) = watch_first(s)
-    // One thing to do, and no button to go on: it does by itself.
-    if s.words.os == .Ios { draw_waiting(s, mut v, step, line, c); return }
+    // One thing to do, and no button to go on: it does by itself. Beside a watch that helps there is one (`start_round`).
+    if s.words.os == .Ios && !(s.system.watch.installed && one_helps(s)) { draw_waiting(s, mut v, step, line, c); return }
     app.page(s, mut v, 28.0) { mut v =>
         app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c)
         // As the watch's own pages (wear/release.sh). Gone only from a release that the owner calls reviewed (VULTI_REVIEWED), so in no list of words.
@@ -942,7 +938,11 @@ fn watch_first(s: app.App) -> (str, str, bool) {
     let android = s.words.os == .Android
     if !can_add_watch(s) { return ("No watch is paired with this phone", if android { "Pair one in your watch's app first" } else { "Pair one in the Watch app first" }, false) }
     if s.system.watch.trouble & 32 != 0 { return ("Turn on Bluetooth", "", false) }
-    if !android { let (step, line) = watch_step(s); return (step, line, false) }
+    if !android {
+        if s.system.watch.installed && one_helps(s) { return ("Open Vulti on your new watch", "Close it on the other one", s.system.watch.here) }
+        let (step, line) = watch_step(s)
+        return (step, line, false)
+    }
     ("Open Vulti on your watch", "Install it there first if you haven't", true)
 }
 

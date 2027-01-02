@@ -1,4 +1,6 @@
 {
+  "Open Vulti on your new watch": "新しいウォッチでVultiを開いてください",
+  "Close it on the other one": "もう一方のウォッチでは閉じてください",
   "Add second vault": "2つ目の保管庫を追加",
   "Add {0} to {1}": "{1}に{0}を追加",
   "Allow notifications in System Settings to receive reminders.": "リマインダーを受け取るには、システム設定で通知を許可してください。",
@@ -209,7 +211,6 @@
   "Install it there first if you haven't": "まだの場合は、先にウォッチにインストールしてください",
   "Another phone or computer. Holds all your passwords.": "別のスマートフォンやコンピュータ。すべてのパスワードを保管します。",
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "近くにあれば、ロックの解除と2FAコードの取得に使えます。パスワードは渡りません。",
-  "Added already": "追加済み",
   "Add it from your phone": "スマートフォンから追加してください",
   "Replaces a lost device. The lost device can no longer unlock the vault.": "なくしたデバイスを交換します。なくしたデバイスでは保管庫のロックを解除できなくなります。",
   "Your emergency key will stop working.": "現在の緊急キーは使えなくなります。",
