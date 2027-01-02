@@ -21,6 +21,8 @@ const SEEK: u64 = 120000
 /// A watch with Vulti in front is asked so often in it, without a touch there, each time with a nearby check of its own: 8 times. So long after the last ask at the least, and
 /// later and later, so that a watch that comes near after a minute and a half is asked still.
 const ASK_AGAIN: [u64; 7] = [3000, 6000, 8000, 10000, 15000, 20000, 25000]
+/// That often in a row too far, and the asks after it want a tap on the watch, whatever the check here was (security's word, 2 January 2027).
+const FREE_FARS: u64 = 3
 /// Once the asking is over the page looks on for the link alone: an Android phone is on the air for `REST_CALLED`, every `REST_EACH`.
 const REST_EACH: u64 = 15000
 const REST_CALLED: u64 = 4000
@@ -525,6 +527,8 @@ fn call_after_check(mut s: app.App) {
     if s.system.watch.phone.is_empty() { return }
     s.system.wrist.typing = false
     s.system.wrist.checked = true
+    let free = s.body_holds()
+    s.system.watch.phone[0].frees(free)
     if !s.system.watch.called() { call_watch(mut s) }
 }
 /// An Android phone's link comes up while the person types, however long that takes: a closed watch lets go of it after a while.
@@ -551,6 +555,9 @@ fn ask_link(mut s: app.App, epoch: u32, mark: str, now: u64) needs { app.device.
     say_colour(mut s)
     s.system.wrist.asked_at = now
     s.system.wrist.had = s.system.watch.phone[0].told_at
+    // Looked at anew for each ask. And each more try after "too far" is one more chance that a watch in the next room passes, with nobody there to say yes.
+    let free = s.body_holds() && s.system.wrist.fars < FREE_FARS
+    s.system.watch.phone[0].frees_on(free)
     provide { app.WatchOwn } { s.system.watch.phone[0].unlock(share, open, epoch, mark, now) }
 }
 /// This device's code, and the watch is looked for beside it.
@@ -809,6 +816,9 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     if mine.is_empty() { return }
     let now = watch_now(s)
     say_colour(mut s)
+    // The code is this phone's to show, after its person's look for it.
+    let free = s.body_holds()
+    s.system.watch.phone[0].frees(free)
     s.system.watch.phone[0].code(entry, mine[0], now)
 }
 fn wipe_codes(mut all: Vec<vault.entry.Totp>) { for t in mut all { std.text.zeroize(mut t.secret) } }
@@ -921,6 +931,16 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     give_pieces(mut s)
 }
 
+/// [Lock] on the watch: the vault is locked, as by Lock here; one that is just being opened is not opened. Nothing else is done by it.
+fn lock_by_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let w = s.system.wrist
+    let asks = w.asking || w.both || w.later || w.opened != 0 || (if s.screen is .System { screen } { screen is .WatchOpened { .. } } else { false })
+    if s.open.there() { s.lock(); return }
+    if !asks { return }
+    s.stop()
+    s.check_over()
+    s.screen = .Locked
+}
 fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     let adding = !s.system.wrist.adding.is_empty()
     match move n {
@@ -945,6 +965,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             s.system.wrist.counted = true
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
         }
+        .Lock => s.todo.push(.System { work: .WatchLock })
         .Held => { if s.system.watch.phone[0].noticed { count_notice(mut s) }; beside_held(mut s) }
         // A late one too: it is not asked again for this press.
         // "Declined" stands on the page where the watch said a no. One that ended the ask with no word is not asked again for this press either, and the page says what comes next.
