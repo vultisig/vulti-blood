@@ -358,3 +358,10 @@ Not run: arm64 in a window (it starts), a graphics card, a camera, a real comput
 
 Built from `bcaaa37df`, all six; the .deb and .rpm for x64 have the release session's sums. The candidate `1b85f04e0` is one test file more, nothing that is in a package. Brand and notices clean; .deb 15, .rpm 13.
 Upgrades from 27.4, 27.3 and 26.46-4448, by `apt` and by `rpm`, 8 of 8 each. The walks of 27.4 again, each of as many, none red, `bot.py` 22 at once, `links_once.py` 20 of 20. Not run: as at 27.4.
+
+27.5 was not handed out.
+
+## Build 27.6
+
+`60619c3ce`, all six; the .deb and .rpm for x64 have the release session's sums. New: small mends in how devices keep in step. Brand and notices clean; .deb 15, .rpm 13. Upgrades from 27.4, 27.3, 26.46-4463 and
+26.46-4448, by `apt` and by `rpm`, 8 of 8 each. The walks of 27.4 again, each of as many, none red, `bot.py` 22 at once, `fresh.py` 15, `links_once.py` 20 of 20. Not run: as at 27.4.
