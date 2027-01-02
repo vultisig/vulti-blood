@@ -3,6 +3,7 @@
 What `release/elsewhere.sh` holds a Mac's library against, so that no library has to be published. A list stands for one library of the Linux build: its sum, one for
 each section (for each object in an archive), one for each function, whose name is a sum as well. Written by
 `checks/packages/same_code.py --list LIBRARY [NAMED] --may-differ checks/packages/may-differ.txt` (the watch: `may-differ-wear.txt`). Each new version has its own lists.
+A build is held against the list that is in this repository for its commit, as git fetched it, never against one that came with a library.
 
     sh release/elsewhere.sh phone OUT reports/production/same-code/27.15-phone.txt
     sh release/elsewhere.sh wear64 OUT reports/production/same-code/27.15-wear64.txt

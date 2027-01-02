@@ -279,7 +279,8 @@ def main(argv):
     left = [(w, k) for w, l in (("differs", differ), ("missing", missing), ("more", more)) for k in l]
     if not left: print("DIFFERENT: no function differs, and the sections do: what differs lies outside them"); return 1
     for w, k in left: print(f"  may differ, {w}: {tell(k)}")
-    print(f"WHAT IS HELD IS THE SAME, {n:,} functions; other code is not: {len(left):,}"); return 4
+    data = [k for k in odd if re.search(r"\.(rodata|data\.rel\.ro)\b", k)] if "linked" in tb["kind"] else odd
+    print(f"WHAT IS HELD IS THE SAME, {n:,} functions; other code is not: {len(left):,}" + (f". {' and '.join(data)}: data differs that no function here points at directly may be among it: to be looked at" if data else "")); return 4
 
 
 if __name__ == "__main__":

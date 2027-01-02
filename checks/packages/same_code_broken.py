@@ -41,6 +41,9 @@ for v, z, k in fns:
     at = next((i for i in range(v, v + z, 4) if n.b[off(n, i) + 3] & 0xfc == 0x94), None)
     if at: break
 case("a call to another place", 1, k, *patched([at]))
+# And where a table has changed beside a drawing function: a byte of .data.rel.ro that no function points at straight. The verdict says that there is data to look at.
+L.functions(); x = next(x for x in n.sec if x["name"] == ".data.rel.ro"); far = next(a for a in range(x["addr"] + 64, x["addr"] + x["size"] - 64, 8) if not any(a - 64 <= c <= a + 64 for c in L.seen) and not L.named(a))
+v, z, k = one(r"^blood\$ui_ui\."); case("a table beside the window", 4, "data differs that no function here points at directly", *patched([v + 32, far]))
 for what, p in (("a seal of the sync", r"^blood\$vulti_app_sync\."), ("a wipe of the runtime", r"^blood\$std\.rt\..*(wipe|volatile_zero|scrub)"), ("the clipboard in what draws", r"^blood\$ui_ui\..*([cC]lip|[pP]aste)"), ("a wipe in what draws", r"^blood\$(ui_ui|image_image)\..*([wW]ipe|[sS]ecret|[zZ]ero)")):
     v, z, k = one(p); case(what, 1, k, *patched([v + 32]))
 (to / "none.txt").write_text("# nothing\n"); v, z, k = one(r"^blood\$ui_ui\.")
