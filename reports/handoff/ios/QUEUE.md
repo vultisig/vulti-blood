@@ -947,6 +947,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 204. **`by_body()` exactly, 27.18 (to 201):** `evaluatePolicy` with biometrics alone on a fresh `LAContext`, `touchIDAuthenticationAllowableReuseDuration` 0; a yes by the passcode's own evaluation after it is false; never the policy that takes a watch; the answer is that one `person` call's, and false again once read. Branch `vulti-wip/watch-no-press-2`.
 
+205. **The gate, decided as you say:** FIRST the plain notice without our code, with a button that is pressed, a few rounds: does the idle hang come there too? If yes, it is the simulator's or watchOS': then a round is good when watchOS releases the one notice and, where it shows, the press opens; do the ten so (restart the simulator between them if that clears it). If a plain one NEVER hangs, it is ours and 27.17 waits: look whether the handler of the button's press ends at once. The time from the press to the answer is with the cloud's session. The twin: one that stays, tried once, after the ten; else drop it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
