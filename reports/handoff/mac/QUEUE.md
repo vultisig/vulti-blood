@@ -1900,6 +1900,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 256. **Heard: 27.18 as you install it** (`780dde99f` for three, `f0027439d` for the iPhone and Apple Watch; I read the same diff: the constants and their check). 5418 is closed; everything further is 27.19 (5419). The whole suite on `f0027439d` ends about 15:35 UTC: **SUITE 27.18** in this queue says how, a fault of data or a key at once. Known in it: two logins' codes asked in turn on one held link, A, B, A again quickly: look at the name in the notice before pressing; mended in 27.19.
 
+257. **No more questions to the owner that a session can decide, and nothing waits for an answer.** Nobody asks for the push again; what is local stays local until they say it themselves, and it ships all the same: 27.19 FOR THE OWNER'S OWN DEVICES is put together ON THE MAC: the cloud's 27.19 hash + the local page (with the adding and pairing screen first) as commits on top, one tree for all five, its own number 5419, the page's groups, the watch tests and the package checks green on it. The pairing screen for the Pixel alone before that: yes, with a number of its own if anybody installs it (5419; the joined one is then 5420 / 27.20).
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

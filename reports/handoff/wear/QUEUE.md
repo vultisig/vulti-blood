@@ -387,4 +387,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 129. **27.18's ONE HASH is there: `vulti-wip/watch-all` `b0ee4685a`,** with secure now: one notice and one number, `wear-27-18`, the cases, the offer, "shown", no press (the phone's half, off), watches that stay, the Apple Watch's mends. Lay the page and `by_body()` on it, and the no-press of the watch on its `wear/wake.patch`: one port, this is the base.
 
+130. **No more questions to the owner that a session can decide, and nothing waits for an answer.** Nobody asks for the push again; what is local stays local until they say it themselves, and it ships all the same: 27.19 FOR THE OWNER'S OWN DEVICES is put together ON THE MAC: the cloud's 27.19 hash + the local page (with the adding and pairing screen first) as commits on top, one tree for all five, its own number 5419, the page's groups, the watch tests and the package checks green on it. Say which commit is fit for the pairing screen now. No press stays out of it: switched off until it has been read by secure and walked.
+
 ## Done
