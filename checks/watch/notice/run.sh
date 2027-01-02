@@ -69,7 +69,7 @@ for ever~PhoneAsk.swift~return ask == "cosign_unlock" && now < until~return ask 
 more than once~PhoneAsk.swift~self == .all ? .all : .nothing~self
 over for five minutes only~PhoneAsk.swift~if quiet || ~if 
 a clock set back~PhoneAsk.swift~.map { min($0, now) }~
-the person is asked each time~Called.swift~        asked = true~
+not allowed is not said~Called.swift~WatchModel.one.silent = !yes~_ = yes
 B
 while IFS='~' read -r what a b; do
     all=$((all + 1)); A=$a B=$b python3 - "$M" "$d/Bad.swift" <<'P'
