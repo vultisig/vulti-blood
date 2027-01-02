@@ -2347,7 +2347,7 @@ test "the times of an unlock by the watch are one line: numbers and steps, once,
         go(mut t, mut w, 12, 200)?
         assert t.a.open.there()
         let line = t.a.system.watch.told()
-        assert line.starts_with("watch unlock, ms: name ") && !line.contains("notice sent -") && line.ends_with(" opened") && line.contains("notice there 800,") && !line.contains("watch there -") && !line.contains("asked -") && !line.contains("answer -") && !line.contains("open -")
+        assert line.starts_with("watch unlock, ms: name ") && !line.contains("notice sent -") && line.ends_with(" answered") && !line.contains("open") && line.contains("notice there 800,") && !line.contains("watch there -") && !line.contains("asked -") && !line.contains("answer -") && !line.contains("open -")
         for c in std.bytes.of_str(line) { assert c < 128 }
         assert !line.contains(NAME) && !line.contains("Ada") && t.a.system.watch.told() == ""
         locked(mut t, mut w)?
@@ -2358,7 +2358,7 @@ test "the times of an unlock by the watch are one line: numbers and steps, once,
         assert t.a.system.watch.told() == ""
         go(mut t, mut w, 2, 1000)?
         let none = t.a.system.watch.told()
-        assert none.ends_with(" not opened by the watch") && none.contains("watch there -") && none.contains("open -") && t.a.system.watch.told() == ""
+        assert none.ends_with(" not answered by the watch") && none.contains("watch there -") && !none.contains("open") && t.a.system.watch.told() == ""
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

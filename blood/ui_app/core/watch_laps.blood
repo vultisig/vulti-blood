@@ -5,7 +5,7 @@ namespace app
 const LAPS_MOST: u64 = 50000
 
 /// Times on the watch's clock (ms); 0: not reached. `named`: the vault's name was given, and the phone's own check begins.
-pub struct Laps { press: u64 = 0, named: u64 = 0, notice: u64 = 0, woken: u64 = 0, there: u64 = 0, asked: u64 = 0, check: u64 = 0, answer: u64 = 0, open: u64 = 0 }
+pub struct Laps { press: u64 = 0, named: u64 = 0, notice: u64 = 0, woken: u64 = 0, there: u64 = 0, asked: u64 = 0, check: u64 = 0, answer: u64 = 0 }
 
 fn once(mut at: u64, now: u64) { if at == 0 { at = now } }
 
@@ -24,18 +24,19 @@ fn Watch.lap(mut w: Watch) {
     if miss == .NoAnswer || miss == .Checking { once(mut w.laps.asked, now) }
     if miss == .Checking { once(mut w.laps.check, now) }
 }
-/// The line, once: as the vault is open, or as the time for it is over. "": nothing to say now.
+/// The line, once: as the watch has answered, or as the time for it is over. Not as the vault is open: how long that takes tells how much is in it, and the log has
+/// a time of its own for each line. "": nothing to say now.
 pub fn Watch.told(mut w: Watch) -> str {
     let l = w.laps
     if l.press == 0 { return "" }
     let over = w.now >= std.num.max(l.press, l.named) + LAPS_MOST
-    if l.open == 0 && !over { return "" }
+    if l.answer == 0 && !over { return "" }
     w.laps = Laps {}
     let b = std.bytes.Bytes.new()
     b.push_str("watch unlock, ms:")
-    for (name, at) in [("name", l.named), ("notice sent", l.notice), ("notice there", l.woken), ("watch there", l.there), ("asked", l.asked), ("check", l.check), ("answer", l.answer), ("open", l.open)] {
+    for (name, at) in [("name", l.named), ("notice sent", l.notice), ("notice there", l.woken), ("watch there", l.there), ("asked", l.asked), ("check", l.check), ("answer", l.answer)] {
         b.push_str(if at == 0 { " $name -," } else { " $name ${at - std.num.min(l.press, at)}," })
     }
-    b.push_str(if l.open != 0 { " opened" } else if l.answer != 0 { " answered and not opened" } else { " not opened by the watch" })
+    b.push_str(if l.answer != 0 { " answered" } else { " not answered by the watch" })
     vault.text.of_bytes(b.view_of()) ?? ""
 }
