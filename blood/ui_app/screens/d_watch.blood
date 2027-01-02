@@ -587,12 +587,13 @@ fn piece_wanted(s: app.App) -> str {
 }
 /// The watch gives the rest with nothing to press, once for each code that comes up (`askCosigner`).
 fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
-    if s.system.wrist.code.of.is_empty() && s.got.is_none() { return }
+    if s.system.wrist.code.of.is_empty() && s.system.wrist.called_for.is_empty() && s.got.is_none() { return }
     let want = piece_wanted(s)
+    // Nothing is shown any more that a code is wanted for: the watch is not called for it either.
+    if want.is_empty() && !s.system.wrist.called_for.is_empty() { s.system.wrist.called_for = ""; s.system.watch.call = 0 }
     if s.system.wrist.code.of == want { return }
     // The watch app is away: it is called, once for each code, and asked when it is there.
-    if want.is_empty() { s.system.wrist.called_for = "" }
-    else if !s.system.watch.phone.is_empty() && s.system.watch.phone[0].connected().is_none() {
+    if !want.is_empty() && !s.system.watch.phone.is_empty() && s.system.watch.phone[0].connected().is_none() {
         if s.system.wrist.called_for != want { s.system.wrist.called_for = want.clone(); call_watch(mut s) }
         if s.system.watch.called() || s.system.watch.coming() { return }
     }

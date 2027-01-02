@@ -763,6 +763,19 @@ test "an iPhone tells a closed watch app once for a press, for 30 s at most; the
         go(mut t, mut w, 3, 300)?
         assert !t.a.system.watch.called() && t.a.screen == code && t.a.flow.stored.vault == 0
         do(mut t, .Done)
+        // The answer of a Get goes away, or another login without a piece comes in its place: nobody waits for the code.
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called()
+        t.a.drop_found()
+        go(mut t, mut w, 2)?
+        assert !t.a.system.watch.called() && !app.system.calls_for_code(t.a)
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called()
+        get(mut t, "amber.example")
+        go(mut t, mut w, 2)?
+        assert !t.a.system.watch.called() && !app.system.calls_for_code(t.a)
         // A code of a locked Get: once for each that is asked for.
         get(mut t, "cobalt.example")
         go(mut t, mut w, 2)?
