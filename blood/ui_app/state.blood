@@ -1082,6 +1082,15 @@ fn App.lay_out(mut s: App) {
     s.version += 1
 }
 
+/// Scrolls to what the letters' tiles opened: the line under them.
+fn App.to_letter(mut s: App) {
+    let y: i64 = 0
+    for i in 0..s.lines.len() {
+        y += ui.engine.units(s.high_at(i))
+        if s.lines[i] is .Tiles { let _ = s.list.scroll_to(y); return }
+    }
+}
+
 /// Another search, sort or kind: from the first rows again.
 fn App.anew(mut s: App) {
     s.flat = app.listing.FLAT_FIRST
@@ -1419,7 +1428,12 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Sort { by } => { s.menu = 0; if by <= list_model.RETIRED { s.sort = by; s.anew() } }
         .Kind { kind } => { s.menu = 0; if kind <= list_model.ALL { s.kind = kind; s.way = .None; s.anew() } }
         .Way { n } => { s.menu = 0; if n < s.ways.len() { s.way = .Some(s.ways[n].clone()); s.kind = list_model.CODES; s.anew() } }
-        .Letter { letter } => { s.letter = if s.letter == letter { "" } else { letter }; s.lay_out() }
+        .Letter { letter } => {
+            s.letter = if s.letter == letter { "" } else { letter }
+            s.lay_out()
+            // What a letter opened comes to the top; closed again, the list stays where it is.
+            if !s.letter.is_empty() { s.to_letter() }
+        }
         .Fold { key } => {
             if s.folded.contains(key) { s.folded.retain { k => k != key } } else { s.folded.push(key) }
             s.lay_out()
