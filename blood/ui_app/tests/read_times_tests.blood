@@ -97,6 +97,39 @@ fn beside() needs { std.sys.Stdio, std.tasks.Tasks, key_shares.Vc, std.sys.Rando
         assert took(all) == app.beside.INBOX_LOG
     }
 }
+
+test "what opens the vault is looked at after a lock, and neither of its two files keeps the time of it" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf } { try { looked()? } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+fn look() -> (bool, bool) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if app.run(.Kind { n: 3 }) is .Kind { n, one, coded } { assert n == 3; (one, coded) } else { assert false; (false, false) }
+}
+fn looked() needs { std.sys.Stdio, std.tasks.Tasks, key_shares.Vc, std.sys.Random, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = app.decoy_slot_tests.files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    let (l, all) = (std.sync.Shared.new_mutex<Vec<str>>([]), std.sync.Shared.new_mutex<Vec<str>>([]))
+    defer std.sync.Shared.release_mutex<Vec<str>>(move l)
+    defer std.sync.Shared.release_mutex<Vec<str>>(move all)
+    let took: fn(std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str = { x => std.sync.Shared.with_mutex<Vec<str>, str>(x, |mut v: Vec<str>| -> str { v.retain { n => app.places.BESIDE.any({ b => b == n }) }; let t = std.text.join(v, " "); v.clear(); t }) }
+    // A vault on this device alone, with a picture and no code.
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let f = app.stored.find("blood test one")?
+        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        let o = a.commit(T0)?
+        a.end()
+        assert o.stored.picture_only()
+        o.end()
+    }
+    provide { app.device.Software(k), app.host.Quiet } {
+        // It reads the two, in this order; a disk that notes each reading has them.
+        provide { Every(d, all) } { assert look() == (true, false) }
+        assert took(all) == "main/roster.json main/alone.bin"
+        provide { Noting(d, l) } { assert look() == (true, false) }
+        let left = took(l)
+        if left != "" { std.sys.Stdio.eprintln("looked at, and its time stays: $left"); assert false }
+    }
+}
 /// Notes each reading.
 layer Every(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.device.Disk {
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Vec<str>, ()>(seen, |mut l: Vec<str>| { l.push(name.clone()) }); provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
