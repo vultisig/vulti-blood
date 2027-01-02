@@ -132,12 +132,28 @@ test "pictures of the watch's pages" {
         app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: W, h: H } })
         adding(mut t.a, to, "three")
         needs(mut t.a, to)
+        // The last page: the first watch, and one that may be the same as before, with its notifications on and off.
+        let (was, rows) = (t.a.screen.clone(), t.a.system.cosign.rows.clone())
+        t.a.screen = .Finished { title: "Ada's Watch added", hint: "It helps you unlock while it's near" }
+        for again in [false, true] {
+            t.a.system.cosign.rows = [app.cosigners.Row { id: 7, name: "Ada's Watch" }]
+            if again { t.a.system.cosign.rows.push(app.cosigners.Row { id: 6, name: "Ada's Watch", helped: 1766700000 }) }
+            t.a.system.cosign.added = 7
+            for off in [false, true] {
+                t.a.system.wrist.page.silent = off
+                shoot(mut t.a, "$to/added${if again { "-again" } else { "" }}${if off { "-notifications-off" } else { "" }}", app.draw)
+            }
+        }
+        t.a.system.wrist.page.silent = false
+        t.a.system.cosign.added = 0
+        t.a.system.cosign.rows = rows
+        t.a.screen = was
         t.lock()
         adding(mut t.a, to, "two")
         for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
             t.a.words.os = os
             for one in [false, true] { for x in app.d_watch_tests.STANDS {
-                if (x == .Missing && os == .Android) || (x == .WearUnlock && os == .Ios) { continue }
+                if x == .Missing && os == .Android { continue }
                 t.a.flow.turn = if one { .None } else { .Hello }
                 t.a.flow.qr = "vulti://pictures/made-up-code-0123456789"
                 // With the name still kept, and where the button goes by it, without.
@@ -162,7 +178,7 @@ test "pictures of the watch's pages" {
         }
         // The smallest phone.
         app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: 320.0, h: 548.0 } })
-        for x in [app.system.WatchStand.Asking, .WearUnlock, .Bluetooth] {
+        for x in [app.system.WatchStand.Asking, .Open, .Bluetooth] {
             t.a.flow.turn = .Hello
             app.d_watch_tests.stands_at(mut t.a, x, false)
             shoot(mut t.a, "$to/small-${"${x}".lower().replace("watchstand.", "")}", app.draw, 320.0, 548.0)

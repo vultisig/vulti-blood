@@ -1,0 +1,155 @@
+// The Inbox's line for the watch: the first under Connection, always there, on every phone, with a vault open or none (the owner, 2 January 2027).
+//
+// Locked it says what the SYSTEM says of this phone's own paired watch, and nothing else: nothing of a vault is read for it, not whether one has a watch that helps it, so it
+// is word for word the same for every vault, its decoy and a phone with none; and it has no name. Nor does it look at this app's own link, which is there for a vault that has
+// a watch. Open it is the vault's own watch, with its name, and how the link to it stands.
+//
+// Drawing it asks nobody and opens nothing: no link and no scan. What the system says is read while the Inbox is on the screen (`looks_for_watch`), and the press alone does
+// something (`mend_watch`).
+namespace app.system
+
+@derive(Copy, Eq) pub enum RowState {
+    /// The system has not spoken, or does not know yet.
+    Unknown
+    // What a person has to mend.
+    Off, Barred, Unpaired, Missing
+    /// Locked: the system itself holds a connection to the paired watch (`app.WATCH_HOLDS`: Android alone); and there is one, more is not known.
+    Holds, Paired
+    // Of the open vault.
+    Connected, Connecting, Away, NoneAdded
+}
+pub struct WatchRow { name: str, state: RowState, go: bool }
+
+/// After "Connect" it is looked for so long, as Android's radio calls it (Wrist.java, `CALL_MS`).
+const LOOKED_FOR: u64 = 20000
+
+/// What the system says; `Paired` where nothing is in the way. Bit 2 says that one is paired, 64 that none is: with neither nobody knows yet.
+fn row_system(s: app.App) -> RowState {
+    let w = s.system.watch
+    if w.phone.is_empty() { return .Unknown }
+    if w.trouble & 32 != 0 { return .Off }
+    if w.trouble & 16 != 0 { return .Barred }
+    if w.trouble & 64 != 0 { return .Unpaired }
+    if !w.paired { return .Unknown }
+    if s.words.os == .Ios && !w.installed { .Missing } else { .Paired }
+}
+/// An iPhone's own word of a connection is this app's link (`isReachable`): it is no matter here.
+fn row_locked(s: app.App) -> RowState {
+    let x = row_system(s)
+    if x == .Paired && s.words.os == .Android && s.system.watch.holds { .Holds } else { x }
+}
+/// The lines: one while it is locked. An open vault with several watches of this phone's has each, as its page of devices; one of them can be there at a time.
+pub fn watch_rows(s: app.App) -> Vec<WatchRow> {
+    if !s.words.os.phone() { return [] }
+    if !s.open.there() { let state = row_locked(s); return [WatchRow { name: s.t("Watch"), state, go: true }] }
+    let x = row_system(s)
+    let w = s.system.watch
+    let mine: Vec<(u8, str)> = []
+    // Which ones help it is read a moment after it opened.
+    let read = s.system.cosign.of == s.open.unlocked
+    if read && !w.phone.is_empty() { for k in w.phone[0].known { if s.system.cosign.rows.any({ r => r.id == k.id && !r.left_out }) { mine.push((k.id, k.name.clone())) } } }
+    if x != .Paired { return [WatchRow { name: if mine.is_empty() { s.t("Watch") } else { mine[0].1.clone() }, state: if x == .Unknown { .Connecting } else { x }, go: true }] }
+    if mine.is_empty() { return [WatchRow { name: s.t("Watch"), state: if read { .NoneAdded } else { .Connecting }, go: can_add_watch(s) }] }
+    let there: Option<u8> = if w.here { w.phone[0].connected() } else { .None }
+    // In reach and no session yet: it is being made. Not for ever: one that was reset is in reach too, and never has any.
+    let (at, since) = (watch_now(s), s.system.wrist.row_here)
+    let tries = w.connecting || at < s.system.wrist.row_until || (w.here && (since == 0 || at < since + LOOKED_FOR))
+    [WatchRow { name: k.1.clone(), state: if there == .Some(k.0) { .Connected } else if there.is_none() && tries { .Connecting } else { .Away }, go: there.is_none() } for k in mine]
+}
+/// Its words: three at the most.
+fn row_word(x: RowState, open: bool) -> str {
+    match x {
+        .Unknown => "", .Off => if open { "Bluetooth off" } else { "Bluetooth is off" }, .Barred => "Not allowed", .Unpaired => "No watch paired"
+        .Missing => if open { "Vulti not installed" } else { "Vulti isn't on it" }, .Holds | .Connected => "Connected", .Paired => "Paired", .Connecting => "Connecting…"
+        .Away => "Not connected", .NoneAdded => "Not added"
+    }
+}
+/// Its one button, by what this system can do: an iPhone's app can't turn Bluetooth on, it opens the Settings. "": none.
+fn row_press(x: RowState, open: bool, os: app.os.Os) -> str {
+    match x {
+        .Off => if os == .Ios { "Settings" } else { "Turn on" }, .Barred => if open { "Allow" } else { "Open Settings" }, .Unpaired => if open { "Pair" } else { "Pair a watch" }
+        .Missing => "Install", .Away => "Connect", .NoneAdded => "Add watch", .Unknown | .Holds | .Paired | .Connected | .Connecting => ""
+    }
+}
+fn row_colour(x: RowState, c: app.look.Ink) -> ui.Color {
+    match x { .Holds | .Connected => c.green, .Connecting => c.primary, .Off | .Barred | .Unpaired | .Missing => c.error, .Unknown | .Paired | .Away | .NoneAdded => c.soft }
+}
+
+/// The button. What it does is what the line says now.
+fn mend_watch(mut s: app.App) {
+    if s.sharing.inbox.is_none() { return }
+    let rows = watch_rows(s)
+    for r in rows {
+        if !r.go { continue }
+        match r.state {
+            .Off => s.todo.push(.System { work: .Bluetooth { pair: false } })
+            .Barred => s.todo.push(.System { work: .AppSettings })
+            .Unpaired => s.todo.push(.System { work: if s.words.os == .Ios { .WatchApp } else { .Bluetooth { pair: true } } })
+            .Missing => s.todo.push(.System { work: .WatchApp })
+            .Away => {
+                // The link is asked for anew, at once. Nothing is asked of the watch over it.
+                let until = watch_now(s) + LOOKED_FOR
+                s.system.wrist.row_until = until
+                s.system.wrist.row_here = 0
+                s.system.watch.anew = true
+                s.system.watch.at(until)
+                s.version += 1
+            }
+            .NoneAdded => if s.screen == .Unlocked { app.close_inbox(mut s); on_watch(mut s, .Add) }
+            .Unknown | .Holds | .Paired | .Connected | .Connecting => continue
+        }
+        return
+    }
+}
+/// Each round, while the Inbox is there: a line that says another thing now is drawn.
+fn row_round(mut s: app.App) {
+    if s.sharing.inbox.is_none() { s.system.wrist.row_said = ""; s.system.wrist.row_here = 0; s.system.wrist.row_until = 0; return }
+    let now = watch_now(s)
+    if !s.system.watch.here || s.system.watch.phone[0].connected().is_some() { s.system.wrist.row_here = 0 } else if s.system.wrist.row_here == 0 { s.system.wrist.row_here = std.num.max(now, 1) }
+    // Until when it says "Connecting…": then it is looked at again.
+    for end in [s.system.wrist.row_until, if s.system.wrist.row_here == 0 { 0u64 } else { s.system.wrist.row_here + LOOKED_FOR }] { if end > now { s.system.watch.at(end) } }
+    let said = ""
+    for r in watch_rows(s) { said = "$said${r.name} ${row_word(r.state, s.open.there())} ${r.go}\n" }
+    if said != s.system.wrist.row_said { s.system.wrist.row_said = said; s.version += 1 }
+}
+
+/// Into the Inbox's card. `room`: how wide a line is between the card's sides.
+pub fn draw_watch_rows(s: app.App, mut v: ui.View<app.Msg>, room: f32, c: app.look.Ink) {
+    let (rows, open) = (watch_rows(s), s.open.there())
+    for i in 0..rows.len() {
+        let r = rows[i]
+        if i > 0 { v.row("line$i", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
+        let how = s.t(row_word(r.state, open))
+        let press = if r.go { s.t(row_press(r.state, open, s.words.os)) } else { "" }
+        let (bold, soft) = (app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), app.look.font(app.look.CALLOUT, ui.FACE_REGULAR))
+        let wide = if press.is_empty() { 0.0 } else { v.measure_text(press, app.look.font(app.look.CALLOUT, ui.FACE_SEMIBOLD)) + 28.0 }
+        // The button stands beside the words where both fit, else beneath them. Nothing is cut but a long name.
+        let words = room - 32.0
+        let beside = wide > 0.0 && std.num.max(v.measure_text(s.t("Watch"), bold), v.measure_text(how, soft) + 16.0) + 12.0 + wide <= words
+        let left = if beside { words - wide - 12.0 } else { words }
+        v.row("watch$i", ui.Box { min_h: 62.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 9.0) }) { mut v =>
+            v.col("sign", ui.Box { w: .Fixed { pt: 20.0 }, align: .Center }) { mut v => app.look.symbol(mut v, "s", "applewatch", 18.0, c.text); v.decorative() }
+            v.col("both", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                v.col("said", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                    app.look.say(mut v, "name", app.look.fit(mut v, r.name, bold, left), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+                    v.decorative()
+                    v.row("how", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                        v.col("dot", ui.Box { w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
+                            if r.state == .Connecting && !s.still { ui.kit.spinner(mut v, "moves", 10.0, c.primary) } else { app.look.symbol(mut v, "d", "circle.fill", 8.0, row_colour(r.state, c)) }
+                            v.decorative()
+                        }
+                        if !how.is_empty() { v.col("word", ui.Box { w: .Fill }) { mut v => app.look.wrap(mut v, "t", how, app.look.CALLOUT, c.soft); v.decorative() } }
+                    }
+                }
+                v.describe(0, if how.is_empty() { r.name.clone() } else { "${r.name}, $how" })
+                v.describe_role(.Label)
+                if wide > 0.0 && !beside { row_button(mut v, press, wide, c) }
+            }
+            if beside { row_button(mut v, press, wide, c) }
+        }
+    }
+}
+fn row_button(mut v: ui.View<app.Msg>, name: str, wide: f32, c: app.look.Ink) {
+    let st = ui.Style { font: app.look.font_at(app.look.CALLOUT, ui.FACE_SEMIBOLD, .Center), corners: .Capsule, color: .Some(c.primary), bg: .Some(c.quiet), press: ui.Press { scale: 0.95, opacity: 0.7 }, pad: ui.Insets.xy(0.0, (44.0 - app.look.line_of(app.look.CALLOUT)) / 2.0) }
+    v.button_box("mend", name, .Fixed { pt: wide }, .Fixed { pt: 44.0 }, v.style(st), .System { msg: .Watch { msg: .Mend } })
+}
