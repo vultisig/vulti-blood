@@ -15,7 +15,7 @@ Made-up vaults only. In the release session's chat, with a page of steps:
 | Android (arm64), unsigned | `1eb25f28b00699d6e1ecb1237bb747646a50ab49b604f8dded1e88dc2d6f0974` | this package has never been started on an arm64 device; 27.6 to 27.12 |
 | Linux x64 `.deb`, `.rpm` | `e7492af14251656fd234437f6e39701d048670de41c18a250bceb49eac8dce5b`, `0b6ab791edc6ecf815be5aa00ca8119eb475245a626375a1b21cdbe36eda7c8b` | 27.12's own walk |
 | vulti-agent, linux-x64, linux-arm64 | `05f8e2c19148f0005b91bf9f79d68a69f9fde74523b548293cbf67b26ef7583b`, `1c3be70f97e3fd78e4b9801e73272c409a2dc5e3af64d010f93ed5875fe294f2` | a real arm64 machine; 27.10's packages, the same program but for the number, were run with an owner |
-| Windows, 27.10's test packages | [run 53287319605](https://github.com/vultisig/vulti-blood/actions/runs/53287319605), to 16 January | unlock, lock and new start of this very build |
+| Windows | none: 27.10's run is red on arm64, its cause is being looked for | |
 
 The extension is laid in Downloads by the app. Linux arm64 is held back: only started and unlocked under qemu. The web page stays at 27.6.
 
