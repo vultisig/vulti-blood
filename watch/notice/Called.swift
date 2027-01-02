@@ -15,6 +15,11 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     func applicationDidFinishLaunching() {
         Self.one = self
         UNUserNotificationCenter.current().delegate = self
+        // One button, and it opens the app as the tap does. Apple's double tap of two fingers presses a notice's first such button: no touch of the screen (Series 9, Ultra 2 and later).
+        func one(_ thing: PhoneAsk.Thing, _ title: String) -> UNNotificationCategory {
+            UNNotificationCategory(identifier: thing.rawValue, actions: [UNNotificationAction(identifier: thing.rawValue, title: title, options: [.foreground])], intentIdentifiers: [], options: [])
+        }
+        UNUserNotificationCenter.current().setNotificationCategories([one(.unlock, tr("Unlock")), one(.code, tr("Send code"))])
         // The link is the model's: it is made here, as the system may start the app without its window.
         _ = WatchModel.one
         pending = WCSession.default.observe(\.hasContentPending) { _, _ in Task { @MainActor in Called.one?.finish() } }
@@ -76,7 +81,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         if let ask, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first, may() {
             let c = UNMutableNotificationContent()
             c.title = ask.line(DeviceNames.display(phone)); c.body = tr("Tap to approve"); c.sound = .default
-            c.userInfo = ["for": ask.thing.rawValue]
+            c.userInfo = ["for": ask.thing.rawValue]; c.categoryIdentifier = ask.thing.rawValue
             UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970] as [String: Any], forKey: Self.last)
             // One at a time.
             center.removeAllDeliveredNotifications()
