@@ -18,6 +18,8 @@ layer SyntheticPicker(mode: u64): app.PhoneSheets {
     }
     fn permit(what: ui_shell.jobs.Permission, ask: bool, _reason: str) -> u64 { assert ask && what == .Person; mode }
     fn permitted(handle: u64, abandon: bool) -> Option<bool> { assert handle == mode && (!abandon || mode == 1); if mode == 1 { .None } else { .Some(mode == 2) } }
+    fn join(ssid: str, password: str) -> u64 { assert ssid == "Test net" && password == "made up"; mode }
+    fn joined(handle: u64, abandon: bool) -> Option<ui_shell.jobs.Answer> { assert handle == mode && (!abandon || mode == 1); match mode { 1 => .None, 2 => .Some(.Yes), 3 => .Some(.Cancelled), _ => .Some(.Text { text: "why not" }) } }
     fn listen() -> u64 { mode }
     fn heard(handle: u64, abandon: bool) -> Option<app.Heard> { assert handle == mode && (!abandon || mode == 1); if mode == 1 { .None } else { .Some(if mode == 2 { .Yes } else { .No }) } }
     fn schedule(_oldest: Option<i64>, _now: i64, _body: str) {}
@@ -318,6 +320,25 @@ test "what the first run asks for is one question at a time, and a refusal is a 
         close(q)
         release(move q)
     }
+}
+
+test "Wi-Fi: iOS is asked once at a time, each answer comes once, and a page that is left wants none" {
+    let q = empty(.None)
+    provide { SyntheticPicker(0) } { assert poll_failed(q, join(q, "Test net", "made up")) && join(q, "", "x") == 0 }
+    provide { SyntheticPicker(1) } {
+        let t = join(q, "Test net", "made up")
+        assert owns(t) && poll(q, t).is_none() && permit(q, .Person, true, "") == 0
+        stop_sheet(q, t, true)
+        assert poll(q, t) is .Some(.Cancelled) && poll(q, t).is_none()
+    }
+    provide { SyntheticPicker(2) } { let t = join(q, "Test net", "made up"); assert poll(q, t) is .Some(.Yes) && poll(q, t).is_none() }
+    provide { SyntheticPicker(3) } { let t = join(q, "Test net", "made up"); assert poll(q, t) is .Some(.Cancelled) }
+    provide { SyntheticPicker(4) } { let t = join(q, "Test net", "made up"); assert poll(q, t) is .Some(.Text { text }) && text == "why not" }
+    // iOS's errors: one that is there already is joined, the person's no says nothing, and another framework's numbers are none of these.
+    for (ours, code, want) in [(true, 13i64, "yes"), (true, 7, ""), (false, 7, "words"), (false, 13, "words"), (true, 2, "words")] { assert ui_shell.hotspot.outcome(ours, code, "words") == want }
+    assert ui_shell.hotspot.outcome(true, 8, "") == "failed"
+    close(q)
+    release(move q)
 }
 
 test "a question of the system's that nobody answered gives way to what the person asks for, once, and a sheet does not" {

@@ -24,7 +24,7 @@ test "Join is on a network's page where the system can, and nowhere else" {
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
-        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
+        for (os, there) in [(app.os.Os.Mac, false), (.Ios, true), (.Android, true), (.Linux, true), (.Windows, true)] {
             let w = app.items_tests.opened()?
             system(mut w, os)
             with_networks(mut w)?
@@ -106,5 +106,33 @@ test "a Lock forgets a Join that is under way: its answer says nothing, and anot
         assert !w.s.items.wifi.under_way
         // The next one is another: the old answer, come late, does not end it.
         assert w.s.items.wifi.turn > turn && w.s.items.wifi.can == .Some(true)
+    }
+}
+
+test "a phone: iOS's own words or none for why not, Android's network is saved, and a no to the system says nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (os, under_way, lines) in [
+            (app.os.Os.Ios, "Joining Open net…", ["Joined Open net", "", "The SSID is not valid.", "Couldn't join Open net: failed", "Couldn't join Open net: failed"])
+            (.Android, "", ["Saved Open net", "", "This phone can't add networks from apps", "Couldn't save Open net", "Couldn't save Open net"])
+        ] {
+            let w = app.items_tests.opened()?
+            system(mut w, os)
+            with_networks(mut w)?
+            turns(mut w)
+            for n in 0..5u64 {
+                w.s.path = []
+                w.send(.Open { id: "0c06" })
+                w.send(.Items { msg: .Join { id: "0c06" } })
+                assert waits(w.s) == "Open net, " && w.s.items.wifi.line == under_way
+                says(table, match n { 0 => .Yes, 1 => .Cancelled, 2 => .Text { text: if os == .Ios { "The SSID is not valid." } else { "This phone can't add networks from apps" } }, 3 => .Failed, _ => if os == .Ios { .Text { text: "failed" } } else { .No } })
+                turns(mut w)
+                assert w.s.items.wifi.line == lines[n] && !w.s.items.wifi.under_way && has(seen(mut w), "AXButton Join") && app.layout.everywhere(mut w) == ""
+            }
+            w.s.close()
+        }
     }
 }

@@ -80,6 +80,13 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         else { "Replaces a lost device. Needs your other device and the new one. The lost device can no longer unlock the vault." }), c)
     let watch = app.system.watch_line(s)
     if !watch.is_empty() { footer(mut v, "adds watch", watch, c) }
+    // A box of its own: what Add device says under it is not true of a watch.
+    if app.system.lists_add_watch(s) {
+        apart(mut v, "ga")
+        app.look.section(mut v, "addWatch", "", c) { mut v => v.row("row", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+            row_button(s, mut v, "watch", "Add watch", .Link, s.can_add_device(), c, .System { msg: .Watch { msg: .Start } })
+        } }
+    }
 }
 
 /// A vault on one device needs to be opened with its key for it. An unlock's link ends with the vault.

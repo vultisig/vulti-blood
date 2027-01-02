@@ -343,6 +343,8 @@ Nothing of an import's passwords is left after both devices are locked (`given.c
 
 ## Build it
 
+**For made-up vaults alone:** the page is built with `--opt z`, its crypto too, and nobody has looked at constant time or wipes in that code. Before a real vault goes into it, either that is looked at, or the crypto packages are built at the usual level.
+
 On a new Linux x86-64 machine with Ubuntu 24.04, from a clone of this repository:
 
 ```sh

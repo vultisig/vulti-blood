@@ -35,4 +35,4 @@ change("relay/package.blood", ('ffi: Ffi { symbols: ["usleep", "fork", "_exit", 
 P
 if vb_release; then cat "$root/blood/ui_app/in_release/no_switches.c" >> "$s/relay/no_dumps.c"; fi
 cp "$here/helpers/update.blood" "$s/mcp/"; cd "$s"
-for x in mcp:vulti-mcp native_host:vulti-native-host; do blood build $how ${x%:*}.main --target "windows-${ARCH:-x64}" -o "$out/${x#*:}.exe" > "$s/log" 2>&1 || { grep -v '^warning' "$s/log" | head -${N:-40}; exit 1; }; done
+for x in mcp:vulti-mcp native_host:vulti-native-host; do blood build $how ${VB_PACKAGED:+--strip-blame} ${x%:*}.main --target "windows-${ARCH:-x64}" -o "$out/${x#*:}.exe" > "$s/log" 2>&1 || { grep -v '^warning' "$s/log" | head -${N:-40}; exit 1; }; done

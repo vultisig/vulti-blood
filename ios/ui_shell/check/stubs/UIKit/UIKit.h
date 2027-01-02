@@ -201,7 +201,7 @@ extern NSNotificationName const UISceneWillConnectNotification;
 @interface UIWindowScene : UIScene @property(readonly) NSArray<UIWindow *> *windows; @end
 @interface UISceneSession : NSObject @property(readonly) UISceneSessionRole role; @end
 @protocol UISceneDelegate <NSObject> @optional
-- (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s;
+- (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s; - (void)scene:(UIScene *)s continueUserActivity:(NSUserActivity *)a;
 @end
 @protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(nonatomic, strong) UIWindow *window; @end
 int UIApplicationMain(int c, char **v, NSString *p, NSString *d);
@@ -223,7 +223,7 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) { UIButtonConfigura
 @end
 @interface UIButton : UIView @property(copy) NSString *accessibilityLabel; + (instancetype)buttonWithConfiguration:(UIButtonConfiguration *)c primaryAction:(UIAction *)a; @end
 @interface UIOpenURLContext : NSObject @property(readonly) NSURL *URL; @end
-@interface UISceneConnectionOptions : NSObject @property(readonly) NSSet<UIOpenURLContext *> *URLContexts; @end
+@interface UISceneConnectionOptions : NSObject @property(readonly) NSSet<UIOpenURLContext *> *URLContexts; @property(readonly) NSSet<NSUserActivity *> *userActivities; @end
 @interface UIContentUnavailableConfiguration : NSObject + (instancetype)emptyConfiguration; @property(copy) NSString *text, *secondaryText; @end
 @interface UIViewController (Main) @property(copy) id contentUnavailableConfiguration; @end
 extern NSNotificationName const UIAccessibilityReduceTransparencyStatusDidChangeNotification;

@@ -41,7 +41,7 @@ if [ "$VB_WATCH" = YES ]; then
 fi
 unset SIGN PROFILES
 VB_IOS_LINK=$(cat "$root/ios/link-flags"); export VB_IOS_LINK
-VB_CAPTURE=$(vb_name CAPTURE) VB_LOOK_NAME=$(vb_name LOOK); export VB_CAPTURE VB_LOOK_NAME     # main.m's cover in the app switcher: whether, and in which colour
+VB_CAPTURE=$(vb_name CAPTURE); export VB_CAPTURE
 # VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
 VB_LOOKS_SET='VB_LOOKS_OFF=1' VB_LOOKS_LINK=; [ "${VB_LOOKS:-}" != 1 ] || VB_LOOKS_SET='VB_LOOKS=1' VB_LOOKS_LINK=' -framework BackgroundTasks'; export VB_LOOKS_SET VB_LOOKS_LINK
 case "$([ -n "${VB_PROJECT_ONLY:-}" ] && echo "blood $VB_PIN_BLOOD none" || blood --version)" in
@@ -55,7 +55,7 @@ if [ -n "${VB_PROJECT_ONLY:-}" ]; then
 else
 sh "$root/ios/ui_shell/workspace.sh" "$out/phone"
 sh "$root/ios/ui_shell/check-device.sh" "$out/phone"
-(cd "$out/phone" && blood build app --target ios-arm64 --emit staticlib --emit-header "$out/phone/BloodApp.h" -o "$out/phone/libapp.a")
+(cd "$out/phone" && blood build app --target ios-arm64 ${VB_PACKAGED:+--strip-blame} --emit staticlib --emit-header "$out/phone/BloodApp.h" -o "$out/phone/libapp.a")
 python3 "$root/checks/notices/parts.py" linked ios "$out/phone/libapp.a"
 sh "$root/ios/ext/build.sh" device "$out/ioext"
 fi
@@ -63,6 +63,12 @@ ln -s "$root" "$out/source"
 mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here"/*.yml "$out/xcode/"
 python3 "$here/names.py" "$out/xcode"
+# The icon, as ios/ui_shell/build.sh picks it: where the tree's own is the red AppIcon.icon, the released name gets its gold one. In this copy alone.
+if grep -q '/AppIcon\.icon$' "$out/xcode/project.yml" && [ "$(vb_name LOOK)" = gold ]; then
+    sed 's#source/mac/ui-shell/AppIcon\.icon$#source/release/gold/ios/ui_shell/Assets.xcassets#' "$out/xcode/project.yml" > "$out/project.yml"; mv "$out/project.yml" "$out/xcode/project.yml"
+fi
+icon=$(python3 "$root/checks/iphone_icon.py" project "$out/xcode") || exit 1
+case "${REPLACES_RELEASED:-}${VB_DRY_RUN:-} $icon" in *yes*" red "*) echo "Under the released name the phone's project has another icon than the gold one: $icon" >&2; exit 1 ;; esac
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
 if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist" "$(vb_name NAME)"; fi
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"

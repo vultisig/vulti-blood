@@ -47,7 +47,7 @@ pub enum Now {
     Pasted { window: u64 }
     /// The running camera's picture as it is now, as a file of one: Photo, or No. Asked where `Os.desktop`.
     CameraShot { camera: ui_shell.camera.Running }
-    /// Whether this computer can be told to join a Wi-Fi network (`ui_shell.jobs.Job.Join`): asked where `Os.desktop`.
+    /// Whether this computer can be told to join a Wi-Fi network (`ui_shell.jobs.Job.Join`): asked everywhere but on a Mac.
     Joins
     /// Yes: nobody can see the main window, for it is minimised, covered whole, or behind a lock or a dark screen. No: it can be seen, or the
     /// system does not say. Asked once in each turn of a computer's window: a few microseconds.

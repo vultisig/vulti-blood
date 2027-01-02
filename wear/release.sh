@@ -13,7 +13,7 @@
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
 # Ends with 3 when all is built and looked at but must not be given to people, and says why (NOT FOR PEOPLE); with 1 or 2 when nothing is.
 # Every build says on its own pages that it is a TEST BUILD, for test vaults only. release/wear.sh alone says otherwise, by WEAR_SAYS: test, experiment, nothing.
-# WEAR_FOR_EMULATOR=yes makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
+# WEAR_FOR_EMULATOR=yes takes x86_64 too, which nothing has to translate there, and makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/.." && pwd); app= pin= cores= id= label= version= code= out=
@@ -42,7 +42,7 @@ for c in $cores; do
     abi=${c%%=*}; core=${c#*=}
     # Which back end made the core decides the machine code: `<core>/built-with`, written by who built it, goes into built.txt.
     if [ -s "$core/built-with" ]; then sed "s/^/core $abi: /" "$core/built-with" >> "$w/built-with"; else echo "release: NOT FOR PEOPLE: $core/built-with is missing: what built the core is not known" >&2; people=no; fi
-    case $abi in arm64-v8a|armeabi-v7a) ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
+    case $abi in arm64-v8a|armeabi-v7a) ;; x86_64) [ "${WEAR_FOR_EMULATOR:-}" = yes ] || no "x86_64 is for WEAR_FOR_EMULATOR=yes alone" ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
     APP=$app "$here/lib.sh" "$pin" "$core" "$w/lib/$abi/libvulti_ffi.so" "$abi" "$here/calls.txt" > "$w/lib-$abi.log" 2>&1 || { tail -5 "$w/lib-$abi.log"; no "the library for $abi"; }
     # Stripped here, by the pinned NDK: Gradle strips only where it finds an NDK in the SDK's own folder, and packs the library as it is where not.
     mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so.build/stripped.so" "$w/app/bindings/android/jniLibs/$abi/libvulti_ffi.so"; abis="$abis $abi"

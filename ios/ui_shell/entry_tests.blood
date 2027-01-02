@@ -188,6 +188,10 @@ test "iOS setup links wait for unlock and do not add a login silently" {
         let _ = r.send(ui.ios.EV_EXTERNAL, 0, 8, 0, std.bytes.of_str("otpauth://totp/Example:test?secret=JBSWY3DPEHPK3PXP&issuer=Example"))
         let _ = r.tick()
         assert std.hot.with_box_mut<app.Phone, bool>(r.h, |mut d: app.Phone| -> bool { d.front.s.items.link_waits.is_some() && !d.front.s.open.there() && d.front.s.sheet == .None })
+        // A code of Vulti's from the Camera app comes the same way; on the first run's pages it waits for them to end.
+        let _ = r.send(ui.ios.EV_EXTERNAL, 0, 8, 0, std.bytes.of_str("https://vulti.org/c#VULTI1:abc"))
+        let _ = r.tick()
+        assert std.hot.with_box_mut<app.Phone, bool>(r.h, |mut d: app.Phone| -> bool { d.front.s.items.code_link == "VULTI1:abc" && app.system.in_first_run(d.front.s) })
         assert r.close()
     }
 }

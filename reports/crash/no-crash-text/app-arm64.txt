@@ -1,0 +1,27 @@
+package                              same number  traps  other   MORE   gone    new
+cosign                                  4      0      0      0      0      0      0
+emergency                              21      4      2      3      0      0      0
+key_shares                            322      7     19     15      0      0      0
+mlkem                                  21      3      1      5      0      0      0
+nacl                                    3      2      1      4      0      0      0
+pairing                                36      9      3      2      0      0      0
+passkey                                24      0      3      2      0      0      0
+picture                               138      9     31     23      1      0      0
+quick                                 105      0     17     10      0      0      0
+seal                                   17      8      0      2      0      0      0
+secure                                 11      2      3      0      0      0      0
+sshroot                                51      6      6      0      0      0      0
+std.crypto                            186     53     36     23      0      0      0
+std.hash                               27      0      7      4      0      0      0
+std.mem                               212      0      0      0      0      0      0
+tls                                   277     58     29     62      3      0      0
+unlock                                  4      1      0      0      0      0      0
+vault                                 195     18     24     28      0      0      0
+wireguard                              28      3      3      5      0      0      0
+xchacha                                 0      1      0      3      0      0      0
+all                                 21907    596   1934   1125     68      0      0
+MORE tls blood$tls_tls.TrustStore.system_83772e978e6e618dbc8bc65ae1354b97dcef43$7f1a1dcf26470c0786cf0b78b1ebc83b jumps 114 to 115
+MORE tls blood$tls_tls.rsa_ct_mod_mont$4e895d334aacd9340bcad50bd5ab43a3 jumps 38 to 39
+MORE tls blood$tls_tls.x509_read_extensions$dc9e5a9a9d2602d54524e34234be2147 jumps 540 to 543
+MORE picture blood$vulti_app_picture.read.decode_6bcd089b48b759311f8189022ee3c45eac$6d37afbfa875a13b487514ea377af5ff jumps 19 to 20
+4 to be read by a person
