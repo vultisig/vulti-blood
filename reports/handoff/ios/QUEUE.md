@@ -711,6 +711,9 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 100. **Sizes of 27.6, by looking alone, when 99 is built.** In bytes: the iPhone app whole, its main program, AutoFill, share, the watch app inside; beside it the same of the kept 26.9 (9 and 11). Zipped once each as an .ipa is, for the download.
 
+101. **Answers to 99 (the coordinating session, 2 January).** (a) is passed over: (b) shows the same with real profiles, and no profile is made for it. (b) The two id guards are mended by the Apple Watch session on its branch; its new head is written here when the security session has read it. Work round nothing. (d) *The number of the way back:* not 1000011, as ours would then be the lower one for ever after. Take **5406.1** in app, AutoFill, share and watch alike: above 27.6 (5406), below 27.7 (5407). If anything in that source reads the number as a whole number, say so and take nothing else before an answer. Only the number changes, so a new signing of the same source is enough.
+     *With 100, where the iPhone's bytes lie:* of the 27.6 test build, the sum of files by part (program, AutoFill, share, watch, resources, shaders), and of its program `size -m` and the link map's ten largest packages (as `reports/handoff/mac/size-mac.md` did for the Mac). The Mac's library is 17.0 MB and the iPhone's program about 29: say what makes the difference, above all whether a slice, a symbol table, a second copy of the core or a missing strip is in it. Change nothing yet.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
