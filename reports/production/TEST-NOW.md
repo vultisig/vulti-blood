@@ -4,7 +4,20 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-**27.8 was not handed out to anybody; 27.9 takes its place. Until it is here, everybody stays on 27.6.**
+**27.8 and 27.9 were not handed out from here.** 27.10 and 27.11 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
+
+## 27.11, `0bd724ece51dee022fe37a3bd06eeeb6ff1bc3f1`, for the owner's own devices
+
+Made-up vaults only. Since 27.10: an unlock by a watch on a slow link, and the notice on a Galaxy Watch. In the release session's chat, with a page of steps:
+
+| | SHA-256 | Not tried |
+|---|---|---|
+| Android (arm64), unsigned | `59bf11161fd0f94fd0feaa8113461c459bf6f51cb745280e347e9cd25c3ea094` | this package has never been started on an arm64 device |
+| Linux x64 `.deb`, `.rpm` | `ca390fd76364800b2fa0588855b33eb1cce8ebb5cbf1f6781e4872490c25bc06`, `a78d4089329b85bdf178b484a84596594bab020a03e007e8ed42cc9e57fa281f` | 27.11's own walk |
+| Extension: chrome = edge, firefox, try | `045f8b11db3c7f84c402de64c69c5aaa78de6d0a042a0b0bf5fc5de7ee1e338a`, `1104c51a46cf5d491898cdb52d5d569c402a8138b6e6a8f1b62062e3052fe4fb`, `8cbbec3a0df8eadd89366f5057e460589934e164bfd6f74f595b72b44a7d5011` | Brave, Safari |
+| vulti-agent, linux-x64, linux-arm64 | `2bf3420f00a4c755e64e62cbdfd8e70ab4af93946f7a235ee05a409bd9dfd59d`, `2bbb903870ce59074792ce198dfb27be14d9cd7277f9d398641f5ab7d1e50e62` | a real arm64 machine; 27.10's packages, the same program but for the number, were run with an owner |
+
+Linux arm64 is held back: only started and unlocked under qemu. Windows: a release package's own unlock is a person's, as it needs Windows Hello. The web page stays at 27.6.
 
 ## 27.6, main 1270bec49 (built from 60619c3ce8b52313bd718efb79ba6917565a41a5, the same program)
 
