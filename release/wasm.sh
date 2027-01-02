@@ -4,7 +4,9 @@
 # Tried from localhost only, never over https. An experiment, for test vaults only, and it says so. Where it is hosted is the owner's word.
 # Needs the pinned blood on the path with BLOOD_SRC and BLOOD_STD_STORE, as blood/ui_app/workspace.sh does.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"
+# 27.8 alone: the web app keeps the crash text, as nothing was held against the code without it on wasm32. It goes as release/wear.sh's does (and KEEPS of check.py).
+unset VB_PACKAGED
 mkdir -p "${1:?the folder for the archive}"; out=$(cd "$1" && pwd); w=$out/work; rm -rf "$w"; mkdir -p "$w"
 # The module's machine code is made by clang and wasm-ld, whatever BLOOD_RELEASE_CC says, and Blood takes the newest wasm-ld on the path: so both are named
 # here, and they and the libraries they load are the bytes of release/pins, or nothing is built. No C goes into the module.

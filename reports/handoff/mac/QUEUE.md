@@ -1800,6 +1800,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 210. **209 is done, thank you; no push is needed.** The owner needn't answer that question: Android on arm64 gives Linux's very bytes, and it read all of the Mac's pictures in your 864, so the ten files would show little more. Keep `back` or delete it, as you like.
 
+211. **27.8 (5408) has landed, 08:11 UTC:** main `89c59641a8ae9800169288620ae0b2b54de06aef` (program `4c8d38dcc8f6e0cddd5d6857865b627ec04c10df`). Build it now, so that it is ready: (a) the test build under the test id, started, unlocked with the test vault, Brave's fill, the size; (b) over a copy of 27.6's folder with the test vault, counted, and 27.6 over it again. The real Vulti on the Mac stays on 27.6 until green (about 11:00 UTC) and the owner's yes in your session.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
