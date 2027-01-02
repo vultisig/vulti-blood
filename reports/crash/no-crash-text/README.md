@@ -22,7 +22,7 @@
 
 All were read by the secure session: lengths, capacities, flags and public data; none on a key, a password or a picture's bits. None in seal, xchacha, unlock, pairing, cosign, emergency or std.crypto.
 
-**Apple Watch**, arm64_32, by its own session: known answers 1,778,774 cases, 0 wrong (`pictures` still running), constant time with nothing unexplained, two planted leaks found (`reports/watch/arm64-32.md`).
+**Apple Watch**, arm64_32, by its own session: known answers, all 24 parts, 1,780,458 cases, 0 wrong, constant time with nothing unexplained, two planted leaks found (`reports/watch/arm64-32.md`).
 **Constant time**, the phone's arm64-v8a: the same report with the text and without, byte for byte; two planted leaks found on the library without it (`constant-time/`).
 **What stays in memory**, x86-64, both back ends, 15 programs each: nothing left behind (`residue-x86-64.txt`).
 **How deep a secret may lie**, x86-64, 217 functions (`depth-x86-64.txt`): without the text at most 32 bytes deeper. All stay under 64 KiB of the 96 that are overwritten, but for the two that make an ML-DSA signature, 158,040 and 149,304 bytes with the text and without: those never relied on that cover. Pairing has one of its own for its scalar, and the signature wipes its own frames (`reports/crypto/mldsa.md`).
