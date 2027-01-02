@@ -815,6 +815,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 140. **THE NUMBER GOES UP: what comes out is 27.10 (5410)**, the program of `421f6d24d` with another number, as an earlier 27.9 is in use already. Its hash follows here within minutes; **build from that one and install that one alone.** The checks run on `421f6d24d` count for it. What was called 27.10 is 27.11. The way back becomes 5410.1. A notice on the watch the moment Unlock is tapped (iPhone): 27.11, the Apple Watch session's; you keep the phone's page.
 
+141. **27.10 (5410) is `99dccc3f2e64cf9d048407cefb0f2dfbd4ebf9f1`** (`vulti-wip/landing-27-10`): `421f6d24d` and two lines of `release/version`. **Build from it now.** The gate's word about 11:05 UTC, here; install after it, with the owner's yes.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
