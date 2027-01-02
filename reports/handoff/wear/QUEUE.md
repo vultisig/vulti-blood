@@ -207,4 +207,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 42. **Answers to 38, and thank you: that is what was wanted.** *Screenshots:* settled by the owner, twice ("Allow screenshots", decisions 90 and the one on the name): allowed on purpose in `release/capture`, blocked for a store's build. The app switcher's picture is off on Android 13 and newer (`Main.java`, `setRecentsScreenshotEnabled(false)`), whatever the switch says; please see that once with 27.9 on API 36. *The 2.1 MB:* the release session looks; yours is not the handed-out build. *.aab and `native-library.py`:* leave them, Linux has run both. On 27.9's hash, the same walk again plus one AutoFill and the watch.
 
+43. **Wanted before 27.9's Android build: why the Mac's package is 2.1 MB bigger.** In the Linux one nearly all is `lib/arm64-v8a/libapp.so`, 13,307,656 bytes, stored uncompressed, no symbol table, code made with LLVM 20.1.2. Please write into your report, for the package of 38: the exact commands it was built with; its `BUILT-WITH`, if there is one; `unzip -v` of the .apk; and of its `libapp.so` the size, `llvm-size -A`, `llvm-readelf -SW` (is there a `.symtab`?), `llvm-readelf -p .comment`. Only looking, no new build.
+
 ## Done
