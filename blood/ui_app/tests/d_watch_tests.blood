@@ -299,7 +299,7 @@ fn helped(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys
     go(mut t, mut w, 2)?
     watch(mut t, .Add)
     go(mut t, mut w, 8)?
-    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: if t.a.words.os == .Android { "It helps you unlock while it's near\nOn your watch, allow notifications to be asked there" } else { "It helps you unlock while it's near and showing Vulti" } })
+    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: if t.a.words.os == .Android { "It helps you unlock while it's near" } else { "It helps you unlock while it's near and showing Vulti" } })
     do(mut t, .Done)
     go(mut t, mut w, 3)?
     assert t.a.screen == .Unlocked && w.session != 0
@@ -2032,6 +2032,40 @@ fn not_now(mut t: app.two_tests.Two, mut w: Wrist, at: u64, now: bool) needs { k
     t.a.system.wrist.off_since = std.num.min(t.a.system.wrist.off_since, at)
     t.a.key_share = had
     if now { go(mut t, mut w, 1)? }
+}
+
+test "a watch that cannot alert says so at a meeting: it is known on a locked phone and after a start, until the watch says otherwise; an older one says nothing; one that is removed is forgotten" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        ready(mut t, .Android, mut w)?
+        // Each meeting is a new session; then the app is as after a start.
+        for (says, mute) in [(2u8, false), (0, true), (2, true), (1, false), (0, true)] {
+            w.alerts = says
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            fronted(mut t)
+            go(mut t, mut w, 4, 400)?
+            assert t.a.system.watch.phone[0].connected().is_some() && app.system.watch_mute(t.a) == mute
+            t.a.system.cosign.mute = if mute { [] } else { [9] }
+            t.a.system.cosign.seen = false
+            go(mut t, mut w, 1)?
+            assert app.system.watch_mute(t.a) == mute
+        }
+        // Its row goes, and with it what it said.
+        provide { app.device.Memory(t.da) } {
+            let all = app.cosigners.read(app.beside.kept() ?? app.link.In {})
+            assert all.len() == 1
+            all[0].gone = true
+            app.beside.change() { mut k => k.set("cosigners", app.cosigners.list(all)); true }
+        }
+        t.a.system.cosign.seen = false
+        go(mut t, mut w, 1)?
+        assert !app.system.watch_mute(t.a) && t.a.system.cosign.mute.is_empty()
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
 }
 
 test "Not now lasts: the first offer for good, in this vault alone; the one after a loss comes once more with the next day's unlock, not while the list is in use; a disk that refuses it has it at Lock; a watch that is added begins anew" {

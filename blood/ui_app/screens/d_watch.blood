@@ -589,12 +589,8 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
     s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: added_hint(s) }
     s.system.cosign.added = e.id
 }
-/// What it does now; and on Android the last thing to do on the watch itself, which the phone never hears of.
-fn added_hint(s: app.App) -> str {
-    if s.words.os != .Android { return s.t("It helps you unlock while it's near and showing Vulti") }
-    let (does, last) = (s.t("It helps you unlock while it's near"), s.t("On your watch, allow notifications to be asked there"))
-    "$does\n$last"
-}
+/// What it does now.
+fn added_hint(s: app.App) -> str { s.t(if s.words.os != .Android { "It helps you unlock while it's near and showing Vulti" } else { "It helps you unlock while it's near" }) }
 /// `keepCosigner`
 fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk } {
     app.beside.change() { mut k =>
@@ -1137,6 +1133,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     ask_code(mut s)
     call_owed(mut s)
     greet_watch(mut s)
+    alerts_round(mut s)
     type_round(mut s)
     idle_held(mut s)
     renew_round(mut s)
@@ -1144,6 +1141,22 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     if !s.system.watch.phone.is_empty() && s.system.watch.phone[0].noticed && s.system.wrist.called_for.is_empty() { count_notice(mut s) }
     give_pieces(mut s)
 }
+
+/// Whether the watch may alert its wearer, as it says at each meeting: kept beside the vault for the page that a locked phone shows, and for nothing else. An older watch says
+/// nothing of it, and nothing is said here then.
+fn alerts_round(mut s: app.App) needs { app.device.Disk } {
+    if s.system.watch.phone.is_empty() { return }
+    let .Some(id) = s.system.watch.phone[0].connected() else { return }
+    let .Some(can) = std.mem.replace(mut s.system.watch.phone[0].alerts, .None) else { return }
+    if s.system.cosign.mute.contains(id) != can { return }
+    if can { s.system.cosign.mute.retain { k => k != id } } else { s.system.cosign.mute.push(id) }
+    let all = app.link.In {}
+    for k in s.system.cosign.mute { all.set_num("$k", 1) }
+    app.beside.change() { mut k => if all.fields.is_empty() { k.drop("cosign_mute") } else { k.set("cosign_mute", all.whole()) }; true }
+    s.version += 1
+}
+/// "Your watch can't alert you": its own word. It is asked all the same, and whoever looks at it sees the ask.
+pub fn watch_mute(s: app.App) -> bool { s.system.cosign.helped && !s.system.cosign.mute.is_empty() }
 
 /// [Lock] on the watch: the vault is locked, as by Lock here; one that is just being opened is not opened. Nothing else is done by it.
 fn lock_by_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
