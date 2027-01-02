@@ -62,6 +62,10 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.10	linux-x64 .rpm	package	8618753
 27.10	linux-x64 .rpm	installed	25325351
 27.10	linux-x64 .rpm	program	16590680
+27.10	windows-x64 .exe	package	8570359	the test package, which is what is handed out
+27.10	windows-x64 .msi	package	12918272	the test package, which is what is handed out
+27.10	windows-arm64 .exe	package	7695110	the test package, which is what is handed out
+27.10	windows-arm64 .msi	package	12390912	the test package, which is what is handed out
 27.10	android-arm64 .apk	package	13954745
 27.10	android-arm64 .apk	program	13432216
 27.10	android-arm64 .aab	package	8321161
@@ -88,3 +92,18 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.11	web .zip	program	10384002
 27.11	extension chrome .zip	package	108506
 27.11	extension firefox .xpi	package	108589
+27.12	linux-x64 .deb	package	8174800
+27.12	linux-x64 .deb	installed	25329985
+27.12	linux-x64 .deb	program	16594776
+27.12	linux-x64 .rpm	package	8621893
+27.12	linux-x64 .rpm	installed	25329985
+27.12	linux-x64 .rpm	program	16594776
+27.12	android-arm64 .apk	package	13958073
+27.12	android-arm64 .apk	program	13435544
+27.12	android-arm64 .aab	package	8325219
+27.12	android-arm64 .aab	program	13435544
+27.12	web .zip	package	4858898
+27.12	web .zip	installed	11543978
+27.12	web .zip	program	10389247
+27.12	extension chrome .zip	package	108507
+27.12	extension firefox .xpi	package	108589

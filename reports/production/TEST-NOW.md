@@ -4,20 +4,20 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-**27.8 and 27.9 were not handed out from here.** 27.10 and 27.11 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
+**27.8 and 27.9 were not handed out from here.** 27.10, 27.11 and 27.12 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
 
-## 27.11, `0bd724ece51dee022fe37a3bd06eeeb6ff1bc3f1`, for the owner's own devices
+## 27.12, `6fc5f56c926abaa65115a6c3459fb3ccd8930dea`, for the owner's own devices
 
-Made-up vaults only. Since 27.10: an unlock by a watch on a slow link, and the notice on a Galaxy Watch. In the release session's chat, with a page of steps:
+Made-up vaults only. In the release session's chat, with a page of steps:
 
 | | SHA-256 | Not tried |
 |---|---|---|
-| Android (arm64), unsigned | `59bf11161fd0f94fd0feaa8113461c459bf6f51cb745280e347e9cd25c3ea094` | this package has never been started on an arm64 device |
-| Linux x64 `.deb`, `.rpm` | `ca390fd76364800b2fa0588855b33eb1cce8ebb5cbf1f6781e4872490c25bc06`, `a78d4089329b85bdf178b484a84596594bab020a03e007e8ed42cc9e57fa281f` | 27.11's own walk |
-| Extension: chrome = edge, firefox, try | `045f8b11db3c7f84c402de64c69c5aaa78de6d0a042a0b0bf5fc5de7ee1e338a`, `1104c51a46cf5d491898cdb52d5d569c402a8138b6e6a8f1b62062e3052fe4fb`, `8cbbec3a0df8eadd89366f5057e460589934e164bfd6f74f595b72b44a7d5011` | Brave, Safari |
-| vulti-agent, linux-x64, linux-arm64 | `2bf3420f00a4c755e64e62cbdfd8e70ab4af93946f7a235ee05a409bd9dfd59d`, `2bbb903870ce59074792ce198dfb27be14d9cd7277f9d398641f5ab7d1e50e62` | a real arm64 machine; 27.10's packages, the same program but for the number, were run with an owner |
+| Android (arm64), unsigned | `1eb25f28b00699d6e1ecb1237bb747646a50ab49b604f8dded1e88dc2d6f0974` | this package has never been started on an arm64 device; 27.6 to 27.12 |
+| Linux x64 `.deb`, `.rpm` | `e7492af14251656fd234437f6e39701d048670de41c18a250bceb49eac8dce5b`, `0b6ab791edc6ecf815be5aa00ca8119eb475245a626375a1b21cdbe36eda7c8b` | 27.12's own walk |
+| vulti-agent, linux-x64, linux-arm64 | `05f8e2c19148f0005b91bf9f79d68a69f9fde74523b548293cbf67b26ef7583b`, `1c3be70f97e3fd78e4b9801e73272c409a2dc5e3af64d010f93ed5875fe294f2` | a real arm64 machine; 27.10's packages, the same program but for the number, were run with an owner |
+| Windows, 27.10's test packages | [run 53287319605](https://github.com/vultisig/vulti-blood/actions/runs/53287319605), to 16 January | unlock, lock and new start of this very build |
 
-Linux arm64 is held back: only started and unlocked under qemu. Windows: a release package's own unlock is a person's, as it needs Windows Hello. The web page stays at 27.6.
+The extension is laid in Downloads by the app. Linux arm64 is held back: only started and unlocked under qemu. The web page stays at 27.6.
 
 ## 27.6, main 1270bec49 (built from 60619c3ce8b52313bd718efb79ba6917565a41a5, the same program)
 
