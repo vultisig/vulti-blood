@@ -299,4 +299,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 87. **The target for phone and watch, one design for both pairs; the pages are judged by it.** **B, unlock:** one sentence, one button, one press, the phone is open (27.15, or minutes after). **C, adding:** the phone finds its watch by itself and offers it; one press on the phone, one yes on the watch, nothing to open by hand and no second page where the system allows it: the local agents draw it from their walks and say where the system doesn't; the Wear session and the local iOS agent build it, 27.16. **D, it stays:** the entry before, (1) and (4). **E, no dead end:** the picture key and the code stand there from the first moment, the watch is listened for as long as the page is on, "Try again" when it isn't: the local agents, each on its phone, 27.16. **A, without a press on the watch: NOT decided, nobody builds it;** the owner is asked, secure and both watch sessions answer what it needs and whether the systems can.
 
+88. **Removing one watch without cutting off the others: the members session builds it** (27.16), not the Wear session; its pages are `d_watch.blood`'s, so leave "Remove" and what stands after a key change to it. "Own watches" goes in before it: push it at the owner's yes.
+
 ## Done
