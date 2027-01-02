@@ -27,13 +27,14 @@ Quit Vulti by its menu. In Terminal nothing may be left of it: `pgrep -lf /Appli
 umask 077; D=~/vulti-before-$(date +%Y%m%d-%H%M); mkdir "$D"
 ditto ~/Library/Application\ Support/Vulti "$D/own"
 ditto ~/Library/Group\ Containers/<team>.org.vulti.shared "$D/group"     # macOS asks whether Terminal may: yes
-ditto /Applications/Vulti.app "$D/Vulti.app"
+ditto -c -k --keepParent /Applications/Vulti.app "$D/Vulti.app.zip"     # a zip: see the end
 [ ! -d /Users/Shared/Vulti ] || ditto /Users/Shared/Vulti "$D/accounts"     # what the accounts of this Mac share, if it is there
 defaults export org.vulti.app "$D/settings.plist"
-diff -rq ~/Library/Application\ Support/Vulti "$D/own"; diff -rq ~/Library/Group\ Containers/<team>.org.vulti.shared "$D/group"; codesign --verify --deep --strict "$D/Vulti.app"
+diff -rq ~/Library/Application\ Support/Vulti "$D/own"; diff -rq ~/Library/Group\ Containers/<team>.org.vulti.shared "$D/group"
+T=$(mktemp -d); ditto -x -k "$D/Vulti.app.zip" "$T" && codesign --verify --deep --strict "$T/Vulti.app"; rm -r "$T"     # the zip is whole
 ```
 
-The last line has to say nothing but sockets. The copy is as private as the vault. It is for days, not for keeping: taken away when the Mac has been good for a week.
+The last two lines have to say nothing but sockets. The copy is as private as the vault. It is for days, not for keeping: taken away when the Mac has been good for a week.
 
 ## The replacing
 
@@ -58,7 +59,7 @@ Any difference in 1 to 5: save nothing more, take no second try, go to "Back".
 
 ## Back
 
-**First way, for anything that is wrong but where the vault still opens: the app alone.** Quit Blood, its login item too; put 26.9 from the copy back under its name; start it; unlock. It reads what Blood wrote, and has what was saved meanwhile. Seen on a Mac under scratch names with one team and one certificate, and on Linux with 26.7 and 26.9. The files that Blood added (`had-vault` and locks) lie there unused.
+**First way, for anything that is wrong but where the vault still opens: the app alone.** Quit Blood, its login item too; unpack 26.9's zip and put it back under its name; start it; unlock. It reads what Blood wrote, and has what was saved meanwhile. Seen on a Mac under scratch names with one team and one certificate, and on Linux with 26.7 and 26.9. The files that Blood added (`had-vault` and locks) lie there unused.
 
 **Second way, only if the vault does not open in either app: the folders too.** Close both apps. Move OWN aside; move what is in GROUP aside, and not GROUP itself, which is the system's; `ditto` both back from the copy; then 26.9. (`/Users/Shared/Vulti` stays as it is: both apps read it, and other accounts of the Mac may have written there since. Its copy is for a folder that is gone or damaged.) What was saved on this Mac since the copy is then only on the other devices, and comes back from them at the next meeting. For Blood such a return was run on Linux beside 26.9 and lost nothing; with 26.9 itself as the one that goes back it has not been run°.
 
