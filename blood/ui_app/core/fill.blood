@@ -162,7 +162,7 @@ pub fn turn(mut f: Flow, now: u64) needs { app.device.Disk, app.host.Host, key_s
     if f.end.is_some() { return }
     if !f.begun {
         f.begun = true
-        f.ready = app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(app.member.STORE).is_some()
+        f.ready = app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(app.member.store_now()).is_some()
         if f.ready { match f.ask {
             .Login { site } => { f.asked = site.clone(); if !f.asked.is_empty() { let s = f.asked.clone(); f.begin(.Site { site: s }, now) } }
             .Code { site } => { f.asked = site.clone(); if !f.asked.is_empty() { let s = f.asked.clone(); f.begin(.Site { site: s }, now) } }
@@ -385,7 +385,7 @@ pub fn take_waiting() needs { app.device.Disk, app.device.Keys, key_shares.Vc } 
 fn find(q: str) -> Vec<app.quick.Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
     let out = find_in(app.quick.STORE, q)?
     errdefer app.quick.wipe(mut out)
-    for l in move find_in(app.member.STORE, q)? { let x = l; x.shared = true; out.push(move x) }
+    for l in move find_in(app.member.store_now(), q)? { let x = l; x.shared = true; out.push(move x) }
     recent_first(mut out)
     out
 }

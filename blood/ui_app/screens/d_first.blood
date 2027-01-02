@@ -27,7 +27,7 @@ pub fn at_welcome(s: app.App) -> bool { s.screen == (app.Screen.System { screen:
 
 /// At the start of every app (`App.load`), on a device with nothing of the person's. A layer that answers No has no first run: a script's, which can ask for one.
 fn first_run(mut s: app.App) needs { app.host.Host } {
-    if s.screen != .Locked || s.has_main || s.unread || s.only_shared() || s.vaults.other != 0 { return }
+    if s.screen != .Locked || s.has_main || s.unread || s.only_shared() || s.sharing.apart.is_some() || s.vaults.other != 0 { return }
     let app.host.Said.Text { text } = app.host.Host.now(.Permits) else { return }
     if app.host.Host.now(.Flag { key: FIRST_RUN }).yes() { return }
     s.system.allowed.rows = permits_named(text)
@@ -47,7 +47,7 @@ fn first_run(mut s: app.App) needs { app.host.Host } {
 pub fn wants_network(s: app.App) -> bool {
     if s.system.allowed.network == .On { return true }
     if in_first_run(s) { return false }
-    if s.has_main || s.unread || s.open.there() || s.only_shared() || s.vaults.other != 0 { return true }
+    if s.has_main || s.unread || s.open.there() || s.only_shared() || s.sharing.apart.is_some() || s.vaults.other != 0 { return true }
     s.screen is .Scanning | .Hosting | .Working { .. } | .SecondDevice | .RestoreOffer | .Unlocked | .Sharing(_)
 }
 
