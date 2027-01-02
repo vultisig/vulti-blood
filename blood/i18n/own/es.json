@@ -264,5 +264,13 @@
   "Unlock the vault to save them.": "Desbloquea la bóveda para guardarlos.",
   "Confirm it's you to unlock": "Confirma que eres tú para desbloquear",
   "Set a screen lock to use Unlock": "Configura un bloqueo de pantalla para desbloquear",
-  "Use picture key": "Usar llave en imagen"
+  "Use picture key": "Usar llave en imagen",
+  "Bluetooth off": "Bluetooth desactivado",
+  "Not allowed": "No permitido",
+  "Pair": "Emparejar",
+  "Vulti isn't on it": "Vulti no está en él",
+  "Vulti not installed": "Vulti no instalado",
+  "Connected": "Conectado",
+  "Not connected": "Sin conexión",
+  "Connect": "Conectar"
 }

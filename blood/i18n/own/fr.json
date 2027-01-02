@@ -264,5 +264,13 @@
   "Unlock the vault to save them.": "Déverrouillez le coffre pour les enregistrer.",
   "Confirm it's you to unlock": "Confirmez que c’est vous pour déverrouiller",
   "Set a screen lock to use Unlock": "Définissez un verrouillage d’écran pour déverrouiller",
-  "Use picture key": "Utiliser la clé image"
+  "Use picture key": "Utiliser la clé image",
+  "Bluetooth off": "Bluetooth désactivé",
+  "Not allowed": "Non autorisé",
+  "Pair": "Associer",
+  "Vulti isn't on it": "Vulti n’y est pas",
+  "Vulti not installed": "Vulti non installé",
+  "Connected": "Connectée",
+  "Not connected": "Non connectée",
+  "Connect": "Connecter"
 }

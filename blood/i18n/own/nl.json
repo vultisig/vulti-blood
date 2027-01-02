@@ -264,5 +264,13 @@
   "Unlock the vault to save them.": "Ontgrendel de kluis om ze op te slaan.",
   "Confirm it's you to unlock": "Bevestig dat jij het bent om te ontgrendelen",
   "Set a screen lock to use Unlock": "Stel een schermvergrendeling in om te ontgrendelen",
-  "Use picture key": "Gebruik afbeeldingssleutel"
+  "Use picture key": "Gebruik afbeeldingssleutel",
+  "Bluetooth off": "Bluetooth uit",
+  "Not allowed": "Niet toegestaan",
+  "Pair": "Koppel",
+  "Vulti isn't on it": "Vulti staat er niet op",
+  "Vulti not installed": "Vulti niet geïnstalleerd",
+  "Connected": "Verbonden",
+  "Not connected": "Niet verbonden",
+  "Connect": "Verbind"
 }

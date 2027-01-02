@@ -261,5 +261,13 @@
   "Unlock the vault to save them.": "저장하려면 보관함의 잠금을 해제하세요.",
   "Confirm it's you to unlock": "잠금을 해제하려면 본인 확인을 하세요",
   "Set a screen lock to use Unlock": "잠금 해제를 사용하려면 화면 잠금을 설정하세요",
-  "Use picture key": "이미지 키 사용"
+  "Use picture key": "이미지 키 사용",
+  "Bluetooth off": "블루투스 꺼짐",
+  "Not allowed": "허용되지 않음",
+  "Pair": "페어링",
+  "Vulti isn't on it": "Vulti가 워치에 없습니다",
+  "Vulti not installed": "Vulti 설치 안 됨",
+  "Connected": "연결됨",
+  "Not connected": "연결되지 않음",
+  "Connect": "연결"
 }

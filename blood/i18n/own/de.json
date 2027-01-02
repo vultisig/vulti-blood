@@ -264,5 +264,13 @@
   "Unlock the vault to save them.": "Entsperre den Tresor, um sie zu speichern.",
   "Confirm it's you to unlock": "Bestätige zum Entsperren, dass du es bist",
   "Set a screen lock to use Unlock": "Richte zum Entsperren eine Displaysperre ein",
-  "Use picture key": "Bildschlüssel verwenden"
+  "Use picture key": "Bildschlüssel verwenden",
+  "Bluetooth off": "Bluetooth aus",
+  "Not allowed": "Nicht erlaubt",
+  "Pair": "Koppeln",
+  "Vulti isn't on it": "Vulti ist nicht darauf",
+  "Vulti not installed": "Vulti nicht installiert",
+  "Connected": "Verbunden",
+  "Not connected": "Nicht verbunden",
+  "Connect": "Verbinden"
 }

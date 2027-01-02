@@ -43,6 +43,11 @@ s/if (was != null) app.unregisterReceiver(was);//
 s/f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);//
 s/            if (owner != who) return;$//
 s/        quiet(0, null);//
+s/f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);//
+s/f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);//
+s/for (BluetoothDevice d : watches()) {/for (BluetoothDevice d : manager.getAdapter().getBondedDevices()) {/
+s/ || holds != null \&\& holds == up) return;/) return;/
+s/                holds = null;//
 s/if (adds \&\& !adding) said = null;//
 F
     echo "wrist: $n faults, all seen"; exit 0
@@ -86,13 +91,14 @@ put('android.content.Context', '''public class Context { public static final int
 put('android.content.Intent', 'public class Intent {}')
 put('android.content.BroadcastReceiver', 'public abstract class BroadcastReceiver { public abstract void onReceive(Context c, Intent i); }')
 put('android.content.IntentFilter', 'public class IntentFilter { public final java.util.Set<String> all = new java.util.HashSet<>(); public IntentFilter(String s) { all.add(s); } public void addAction(String s) { all.add(s); } }')
-put(B + 'BluetoothManager', 'public class BluetoothManager { public final BluetoothAdapter a = new BluetoothAdapter(); public BluetoothAdapter getAdapter() { return a; } }')
+put(B + 'BluetoothProfile', 'public interface BluetoothProfile { int GATT = 7; }')
+put(B + 'BluetoothManager', 'public class BluetoothManager { public java.util.List<BluetoothDevice> getConnectedDevices(int profile) { return java.util.List.of(); } public final BluetoothAdapter a = new BluetoothAdapter(); public BluetoothAdapter getAdapter() { return a; } }')
 put(B + 'BluetoothAdapter', '''public class BluetoothAdapter { public static final String ACTION_STATE_CHANGED = "switch"; public volatile boolean on = true; public final java.util.Set<BluetoothDevice> bonded = new java.util.LinkedHashSet<>();
     public final android.bluetooth.le.BluetoothLeAdvertiser v = new android.bluetooth.le.BluetoothLeAdvertiser();
     public boolean isEnabled() { return on; } public java.util.Set<BluetoothDevice> getBondedDevices() { return bonded; } public android.bluetooth.le.BluetoothLeAdvertiser getBluetoothLeAdvertiser() { return v; } }''')
 put(B + 'BluetoothClass', '''public class BluetoothClass { final int m; public BluetoothClass(int m) { this.m = m; } public int getMajorDeviceClass() { return m; }
     public static class Device { public static class Major { public static final int WEARABLE = 1792, UNCATEGORIZED = 7936; } } }''')
-put(B + 'BluetoothDevice', '''public class BluetoothDevice { public static final String ACTION_BOND_STATE_CHANGED = "bond", ACTION_CLASS_CHANGED = "class"; final String at; final int major; public volatile boolean answers; public final java.util.concurrent.atomic.AtomicInteger tried = new java.util.concurrent.atomic.AtomicInteger();
+put(B + 'BluetoothDevice', '''public class BluetoothDevice { public static final String ACTION_BOND_STATE_CHANGED = "bond", ACTION_CLASS_CHANGED = "class", ACTION_ACL_CONNECTED = "link", ACTION_ACL_DISCONNECTED = "no link"; public volatile boolean linked; public boolean isConnected() { return linked; } final String at; final int major; public volatile boolean answers; public final java.util.concurrent.atomic.AtomicInteger tried = new java.util.concurrent.atomic.AtomicInteger();
     public volatile BluetoothSocket last; public volatile java.util.UUID service;
     public BluetoothDevice(String a, int m) { at = a; major = m; } public String getAddress() { return at; } public BluetoothClass getBluetoothClass() { return new BluetoothClass(major); }
     public BluetoothSocket createRfcommSocketToServiceRecord(java.util.UUID u) throws java.io.IOException { service = u; return new BluetoothSocket(this); } }''')
@@ -130,7 +136,9 @@ public class WristTest {
     static void once() { Wrist.ask(c, m, new byte[] {7}, new byte[0]); }
     static void look(long who, boolean on) { Wrist.ask(c, m, new byte[] {10, (byte) (on ? 1 : 0)}, ByteBuffer.allocate(8).putLong(who).array()); }
     static void call(boolean on) { Wrist.ask(c, m, new byte[] {6, (byte) (on ? 1 : 0)}, new byte[0]); }
-    static byte[] next() { return Wrist.ask(c, m, new byte[] {5}, new byte[0]); }
+    /** What was said last of Android's own connection, and how often: no state. */
+    static int held = -1, helds;
+    static byte[] next() { byte[] e = Wrist.ask(c, m, new byte[] {5}, new byte[0]); if (e == null || e[0] != 29) return e; is(e.length == 2, "holds"); held = e[1]; helds++; return next(); }
     static byte[] event(int ms) throws Exception { for (int i = 0; i <= ms; i += 5) { byte[] e = next(); if (e != null) return e; Thread.sleep(5); } return null; }
     /** The next state with these bits. */
     static void state(int bits, String why) throws Exception { int seen = -1; for (int i = 0; i < 20; i++) { byte[] e = event(1500); if (e == null) break; is(e[0] == 20, why + ": event " + e[0]); seen = e[1]; if (seen == bits) { is(new String(e, 2, e.length - 2).equals("Pixel"), "name"); return; } } throw new AssertionError(why + ": " + seen + " for " + bits); }
@@ -230,6 +238,12 @@ public class WristTest {
         look(11, true); is(c.hear.size() == h, "another app's page"); c.m.a.bonded.add(watch); c.tell("bond"); is(event(100) == null, "nobody waits"); c.m.a.bonded.remove(watch);
         look(who, true); look(who, true); is(c.hear.size() == 1, "heard once"); while (event(100) != null) { }
         c.m.a.bonded.add(watch); c.tell("bond"); state(2 | 4, "paired"); c.m.a.on = false; c.tell("switch"); state(4 | 32, "switched off"); c.m.a.on = true; c.tell("switch"); state(2 | 4, "and on");
+        // Android's own connection to it, which is told as it comes and goes; a headset's is none of it, and a page that comes anew is told once.
+        is(held == 0, "no connection"); int said = helds; ear.linked = true; c.tell("link"); while (event(150) != null) { } is(helds == said, "a headset"); ear.linked = false;
+        watch.linked = true; c.tell("link"); while (event(150) != null) { } is(held == 1 && helds == said + 1, "connected"); c.tell("link"); while (event(150) != null) { } is(helds == said + 1, "told once");
+        watch.linked = false; c.tell("no link"); while (event(150) != null) { } is(held == 0, "and gone"); watch.linked = true; look(who, false); look(who, true); while (event(150) != null) { } is(held == 1, "a page that comes is told"); said = helds;
+        look(who, false); look(who, true); while (event(150) != null) { } is(held == 1 && helds == said + 1, "and the next one, of the same");
+        look(who, false); held = -1; c.tell("no link"); while (event(150) != null) { } is(held == -1, "nobody looks"); watch.linked = false;
         look(who, false); is(c.hear.isEmpty(), "over"); c.given.remove("connect"); look(who, true); state(2 | 4 | 16, "in front again, and not allowed any more"); c.given.add("connect");
         turn(who, false, false, false, true); is(c.hear.isEmpty(), "the app ended"); is(watch.tried.get() == tries, "no watch was tried");
         System.out.println("wrist: " + checks + " checks, 0 wrong");

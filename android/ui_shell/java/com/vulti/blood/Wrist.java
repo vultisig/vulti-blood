@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSocket;
 import android.bluetooth.le.AdvertiseCallback;
 import android.bluetooth.le.AdvertiseData;
@@ -45,7 +46,7 @@ import java.util.UUID;
  */
 final class Wrist {
     // watch_host.blood
-    private static final int STATE = 20, HEARD = 21, SENT = 22, TIME = 24;
+    private static final int STATE = 20, HEARD = 21, SENT = 22, TIME = 24, HOLDS = 29;
     private static final int REACHABLE = 1, PAIRED = 2, INSTALLED = 4, CONNECTING = 8, NOT_ALLOWED = 16, OFF = 32, NONE = 64;
     /** Vulti's service on the watch, and the largest message of the link. */
     private static final UUID SERVICE = UUID.fromString("6f0b6c0e-3d0a-4f39-9a55-7c1f6a2f9e41");
@@ -74,6 +75,8 @@ final class Wrist {
     private BluetoothSocket socket, trying;
     private long waits;
     private byte[] said;
+    /** What a page that looks was told of Android's own connection to the watch, or null. */
+    private Boolean holds;
     /** The app that is told: its number in Blood, 0 for none. This link outlives it: Back ends the app and not the process. */
     private long owner;
     /** What is on the air: the nearby check's token, and the call; one of each. */
@@ -215,6 +218,30 @@ final class Wrist {
         }
     }
 
+    /**
+     * Whether Android itself holds a connection to a paired watch now, for the page that looks: a radio link to that device is up (ACL, of either kind), whoever opened it,
+     * which for a watch is as a rule the maker's own app. It is no word about Vulti there. `BluetoothDevice.isConnected` says it for both kinds and is no part of the public
+     * SDK; where Android refuses it, the public list of low-energy connections is asked, which does not know a watch that is connected by classic Bluetooth alone. So an
+     * unknown one is "not connected", never the other way round. Read as the page comes and at Android's own events; nothing is looked for on the air.
+     */
+    @SuppressLint("MissingPermission")
+    private void held() {
+        synchronized (this) { if (looks == null) return; }
+        boolean up = false;
+        for (BluetoothDevice d : watches()) {
+            try { up |= Boolean.TRUE.equals(BluetoothDevice.class.getMethod("isConnected").invoke(d)); }
+            catch (ReflectiveOperationException | RuntimeException e) {
+                try { up |= manager.getConnectedDevices(BluetoothProfile.GATT).contains(d); } catch (RuntimeException x) { /* not known */ }
+            }
+        }
+        synchronized (this) {
+            if (looks == null || holds != null && holds == up) return;
+            holds = up;
+            put(HOLDS, new byte[] {(byte) (up ? 1 : 0)});
+        }
+    }
+    private void stands() { state(); held(); }
+
     /** How it stands, now and at each change that Android tells of. A permission changes in its Settings alone, and then the app comes to the front again: this is asked anew. */
     private void look(boolean on, long who) {
         if (!on) { looked(); return; }
@@ -224,15 +251,18 @@ final class Wrist {
                 IntentFilter f = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
                 f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
                 f.addAction(BluetoothDevice.ACTION_CLASS_CHANGED);
+                f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
+                f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
                 BroadcastReceiver r = new BroadcastReceiver() {
-                    @Override public void onReceive(Context c, Intent i) { new Thread(Wrist.this::state, "vulti-bluetooth-state").start(); }
+                    @Override public void onReceive(Context c, Intent i) { new Thread(Wrist.this::stands, "vulti-bluetooth-state").start(); }
                 };
                 // The system's own words alone: no other app can send them.
                 app.registerReceiver(r, f);
                 looks = r;
+                holds = null;
             }
         }
-        state();
+        stands();
     }
     private void looked() {
         BroadcastReceiver was;

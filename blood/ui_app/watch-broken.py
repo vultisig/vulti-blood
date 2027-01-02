@@ -8,6 +8,7 @@ at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
 N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
 G, I, J = "screens/d_watch_page.blood", "screens/inbox.blood", "core/held_name.blood"
+R, B = "screens/d_watch_row.blood", "core/watch_host.blood"
 # The engine: its switch is the phone's own, which a test's `go` sets.
 E = "core/watch_wrist.blood"
 # What, where, the expression as it is, the one in its place.
@@ -54,7 +55,6 @@ COPIES = [
     ("a scan's part is not waited for on the right channel", W, "if linked { say_link(mut s, to, move o) } else { s.system", "if linked || BROKEN { say_link(mut s, to, move o) } else { s.system", None),
     ("Cancel on the watch does nothing", W, 'way == .Part { watch_failed(mut s, say_no(NO)) }', 'way == .Part { if !BROKEN { watch_failed(mut s, say_no(NO)) } }', None),
     ("Unlock of a vault with no watch goes to its key with no name and no check", S, "s.screen = .VaultName { create: false }\n            // The link to the watch", "s.screen = if BROKEN && s.main_one && !s.system.cosign.helped { .KeyOpen } else { .VaultName { create: false } }\n            // The link to the watch", None),
-    ("the locked Inbox lists the watch", I, "if !s.open.there() { inbox_note(", "if !s.open.there() && !(BROKEN && s.system.cosign.helped) { inbox_note(", None),
     ("with no watch the picture key's page does not come after the check", W, "if one && !s.system.cosign.helped {", "if one && !s.system.cosign.helped && !BROKEN {", None),
     ("a locked code's card says Asking only where somebody is asked", P, "s.t(\"Unlock\"), app.look.BODY", "s.t(if BROKEN && !app.system.code_asked_of(s, t).is_empty() { \"Asking…\" } else { \"Unlock\" }), app.look.BODY", None),
     ("a locked code's card names the watch that is asked", P, "} else if t.piece != 0 && !s.open.there() {", "} else if t.piece != 0 && !s.open.there() && !BROKEN {", None),
@@ -255,6 +255,21 @@ COPIES = [
     ("nothing says what one removed without new keys still holds", C, "    for r in s.system.cosign.parted {\n", "    for r in s.system.cosign.parted {\n        if BROKEN { continue }\n", None),
     ("a watch that answers nothing is not asked about", W, "s.system.watch.phone[0].silent() }", "s.system.watch.phone[0].silent() && !BROKEN }", None),
     ("the one that was reset is not asked about", C, "if s.system.cosign.added == 0 {", "if BROKEN || s.system.cosign.added == 0 {", None),
+    ("the Inbox's line: what is not known is called no watch", R, "    if !w.paired { return .Unknown }\n", "    if !w.paired { return if BROKEN { .Unpaired } else { .Unknown } }\n", None),
+    ("the Inbox's line: a phone that never hears of its watch is called one without", R, "if w.phone.is_empty() { return .Unknown }", "if w.phone.is_empty() { return if BROKEN { .Unpaired } else { .Unknown } }", None),
+    ("the Inbox's line: locked it says that a watch helps", R, "let state = row_locked(s); return", "let state = if BROKEN && s.system.watch.any && row_system(s) == .Paired { RowState.Away } else { row_locked(s) }; return", None),
+    ("the Inbox's line: locked it says that none was added", R, "else { x }\n}\n/// The lines", "else if BROKEN && x == .Paired && !s.system.watch.any { .NoneAdded } else { x }\n}\n/// The lines", None),
+    ("the Inbox's line: locked it is there for a vault alone", R, "if !s.words.os.phone() { return [] }", "if !s.words.os.phone() || (BROKEN && !s.has_main) { return [] }", None),
+    ("the Inbox's line: locked an iPhone's own link counts as the system's", R, "if x == .Paired && s.words.os == .Android && s.system.watch.holds", "if x == .Paired && (s.words.os == .Android && s.system.watch.holds || BROKEN && s.system.watch.reachable)", None),
+    ("the Inbox's line: what an iPhone never says of the system counts there", R, "s.words.os == .Android && s.system.watch.holds", "(s.words.os == .Android || BROKEN) && s.system.watch.holds", None),
+    ("the Inbox's line: locked it has the watch's name", R, "return [WatchRow { name: s.t(\"Watch\"), state, go", "return [WatchRow { name: if BROKEN && !s.system.watch.phone.is_empty() && !s.system.watch.phone[0].known.is_empty() { s.system.watch.phone[0].known[0].name.clone() } else { s.t(\"Watch\") }, state, go", None),
+    ("the Inbox's line: Android's own connection is called Vulti's", R, "let tries = w.connecting", "let tries = (BROKEN && w.holds) || w.connecting", None),
+    ("the Inbox's line: one in reach with no session is looked for for ever", R, "at < since + LOOKED_FOR)", "at < since + LOOKED_FOR || BROKEN)", None),
+    ("the Inbox's line: Connect asks for nothing", R, "s.system.watch.anew = true", "s.system.watch.anew = !BROKEN", None),
+    ("the Inbox's line: nothing draws it again after Connect", R, "if end > now { s.system.watch.at(end) }", "if end > now && !BROKEN { s.system.watch.at(end) }", None),
+    ("the Inbox's line stays as it was first drawn", R, "{ s.system.wrist.row_said = said; s.version += 1 }", "{ s.system.wrist.row_said = said; if !BROKEN { s.version += 1 } }", None),
+    ("the Inbox's line: an iPhone without Vulti on its watch is called paired", R, "s.words.os == .Ios && !w.installed", "s.words.os == .Ios && !w.installed && !BROKEN", None),
+    ("the Inbox's line: the system is not asked while the Inbox is open", W, "{ s.sharing.inbox.is_some() || s.screen ==", "{ (s.sharing.inbox.is_some() && !BROKEN) || s.screen ==", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()

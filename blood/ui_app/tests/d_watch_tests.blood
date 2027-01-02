@@ -2537,7 +2537,186 @@ test "an Android phone looks for a watch that is too far or silent at first besi
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
-test "an iPhone whose watch has the app closed shows the code at once, looks for it beside that, and opens when it comes; the Inbox says how the link stands" {
+/// The Inbox as it is open, whatever the home's button would do on this phone.
+fn inboxed(mut s: app.App) { s.sharing.inbox = .Some(app.Inbox {}); s.sheet = .Sharing { sheet: .Inbox } }
+/// What the Inbox says under Connection.
+fn link_lines(mut t: app.two_tests.Two) -> str {
+    let (out, on) = ("", false)
+    for l in seen(mut t.a).lines() { if l == "AXButton Done" { on = false }; if on { out.push("$l\n") }; if l == "AXHeading Connection" { on = true } }
+    out
+}
+/// A phone's system states and the one line that each gives while it is locked, with its button.
+fn locked_lines(os: app.os.Os) -> Vec<(u8, str, str)> {
+    if os == .Android {
+        [(APP_ | OFF, "Watch, Bluetooth is off", "Turn on"), (APP_ | NOT_ALLOWED, "Watch, Not allowed", "Open Settings"), (APP_ | NONE, "Watch, No watch paired", "Pair a watch"), (PAIRED | APP_, "Watch, Paired", ""), (REACH | PAIRED | APP_, "Watch, Paired", ""), (PAIRED | APP_ | SEEKS, "Watch, Paired", ""), (APP_, "Watch", "")]
+    } else {
+        [(OFF, "Watch, Bluetooth is off", "Settings"), (NOT_ALLOWED, "Watch, Not allowed", "Open Settings"), (NONE, "Watch, No watch paired", "Pair a watch"), (PAIRED, "Watch, Vulti isn't on it", "Install"), (PAIRED | APP_, "Watch, Paired", ""), (REACH | PAIRED | APP_, "Watch, Paired", ""), (PAIRED | APP_ | SEEKS, "Watch, Paired", ""), (0, "Watch", "")]
+    }
+}
+fn lines_of(says: str, press: str) -> str { "AXStaticText $says\n${if press.is_empty() { "" } else { "AXButton $press\n" }}" }
+
+test "locked, the Inbox has one line for the watch on every phone, from what the system says alone: word for word the same for a vault that a watch helps, one that none helps, the decoy and no vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, app.os.Os.Android] { for kind in [0u8, 1, 2, 3] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            // 0: a watch helps; 1: none does; 2: the decoy, with a watch there; 3: no vault.
+            if kind == 1 { code(mut t)?; state(mut t, REACH | PAIRED | APP_); go(mut t, mut w, 2)? } else { helped(mut t, mut w)? }
+            if kind == 2 {
+                locked(mut t, mut w)?
+                do(mut t, .AskUnlock)
+                t.a.typed[app.NAME].set("some other name")
+                do(mut t, .Submit)
+                go(mut t, mut w, 5, 400)?
+                assert t.a.open.there() && t.a.open.stored.decoy
+            }
+            do(mut t, .Lock)
+            go(mut t, mut w, 3)?
+            if kind == 3 {
+                provide { app.device.Memory(t.da) } { let _ = app.device.Disk.remove(app.stored.MAIN) }
+                t.a.has_main = false
+                t.a.system.watch.again()
+                go(mut t, mut w, 1)?
+                assert !t.a.system.watch.any && !t.a.has_main
+            }
+            assert t.a.system.watch.any == (kind == 0 || kind == 2)
+            assert !t.a.open.there()
+            inboxed(mut t.a)
+            assert app.system.looks_for_watch(t.a)
+            for (bits, says, press) in locked_lines(os) {
+                state(mut t, bits)
+                go(mut t, mut w, 1)?
+                assert link_lines(mut t) == lines_of(says, press)
+            }
+            // Android's own connection to it, which an iPhone is not asked for.
+            state(mut t, PAIRED | APP_)
+            heard(mut t, app.WATCH_HOLDS, [1])
+            go(mut t, mut w, 1)?
+            assert link_lines(mut t) == lines_of(if os == .Android { "Watch, Connected" } else { "Watch, Paired" }, "")
+            heard(mut t, app.WATCH_HOLDS, [0])
+            go(mut t, mut w, 1)?
+            assert link_lines(mut t) == lines_of("Watch, Paired", "")
+            t.end()
+        } }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "open, the Inbox's first line is the vault's own watch: how its link stands, one button for what is not so, and it changes while it is looked at" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, app.os.Os.Android] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            helped(mut t, mut w)?
+            inboxed(mut t.a)
+            go(mut t, mut w, 1)?
+            assert link_lines(mut t) == lines_of("Ada's Watch, Connected", "")
+            // Each of them is drawn by itself: the page is another one after the round.
+            let all: Vec<(u8, str, str)> = if os == .Android {
+                [(PAIRED | APP_, "Ada's Watch, Not connected", "Connect"), (APP_ | OFF, "Ada's Watch, Bluetooth off", "Turn on"), (APP_ | NOT_ALLOWED, "Ada's Watch, Not allowed", "Allow"), (APP_ | NONE, "Ada's Watch, No watch paired", "Pair"), (PAIRED | APP_ | SEEKS, "Ada's Watch, Connecting…", ""), (PAIRED | APP_, "Ada's Watch, Not connected", "Connect")]
+            } else {
+                [(PAIRED | APP_, "Ada's Watch, Not connected", "Connect"), (OFF, "Ada's Watch, Bluetooth off", "Settings"), (NOT_ALLOWED, "Ada's Watch, Not allowed", "Allow"), (NONE, "Ada's Watch, No watch paired", "Pair"), (PAIRED, "Ada's Watch, Vulti not installed", "Install"), (0, "Ada's Watch, Connecting…", ""), (PAIRED | APP_, "Ada's Watch, Not connected", "Connect")]
+            }
+            for (bits, says, press) in all {
+                let n = t.a.version
+                state(mut t, bits)
+                go(mut t, mut w, 1)?
+                assert t.a.version > n && link_lines(mut t) == lines_of(says, press)
+            }
+            // The system's own connection is no session with Vulti there.
+            heard(mut t, app.WATCH_HOLDS, [1])
+            go(mut t, mut w, 1)?
+            assert link_lines(mut t) == lines_of("Ada's Watch, Not connected", "Connect")
+            // Nothing was asked for by drawing it. The press asks for the link anew, for a while.
+            assert !t.a.system.watch.anew && t.a.system.watch.call == 0
+            watch(mut t, .Mend)
+            assert t.a.system.watch.anew && t.a.system.watch.wake != 0 && link_lines(mut t) == lines_of("Ada's Watch, Connecting…", "")
+            t.a.system.watch.anew = false
+            // The round itself asks to be woken at the end of it.
+            t.a.system.watch.wake = 0
+            go(mut t, mut w, 1)?
+            assert t.a.system.watch.wake != 0
+            go(mut t, mut w, 15, 1000)?
+            assert link_lines(mut t) == lines_of("Ada's Watch, Connecting…", "")
+            let n = t.a.version
+            go(mut t, mut w, 6, 1000)?
+            assert t.a.version > n && link_lines(mut t) == lines_of("Ada's Watch, Not connected", "Connect") && !t.a.system.watch.anew
+            // It comes, and with no press more it says so.
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 6)?
+            assert link_lines(mut t) == lines_of("Ada's Watch, Connected", "")
+            // In reach and never a session, as one that was reset: not for ever.
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 1)?
+            let other = another(9)?
+            defer other.end()
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut other, 2)?
+            assert t.a.system.watch.phone[0].connected().is_none() && link_lines(mut t) == lines_of("Ada's Watch, Connecting…", "")
+            go(mut t, mut other, 22, 1000)?
+            assert t.a.system.watch.phone[0].connected().is_none() && link_lines(mut t) == lines_of("Ada's Watch, Not connected", "Connect")
+            // Lock's own frame has the locked line, in the Inbox too.
+            heard(mut t, app.WATCH_HOLDS, [0])
+            t.a.open.end()
+            assert link_lines(mut t) == lines_of("Watch, Paired", "")
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "no watch added: an open vault offers it in the Inbox, a locked one never; what is not known is no lack, also on a phone that never hears of its watch" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, app.os.Os.Android] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            code(mut t)?
+            inboxed(mut t.a)
+            go(mut t, mut w, 2)?
+            // The system never spoke.
+            assert t.a.system.watch.phone.is_empty() && link_lines(mut t) == lines_of("Watch, Connecting…", "")
+            watch(mut t, .Mend)
+            assert t.a.sharing.inbox.is_some() && !t.a.system.watch.anew
+            state(mut t, if os == .Android { APP_ | NONE } else { NONE })
+            go(mut t, mut w, 2)?
+            assert link_lines(mut t) == lines_of("Watch, No watch paired", "Pair")
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            assert link_lines(mut t) == lines_of("Watch, Not added", "Add watch")
+            watch(mut t, .Mend)
+            assert t.a.sharing.inbox.is_none() && t.a.sheet == .None
+            go(mut t, mut w, 1)?
+            assert app.system.adding_watch(t.a)
+            do(mut t, .Cancel)
+            t.a.screen = .Unlocked
+            // Locked, on a phone that never says anything of it: the line stands, and has nothing to say.
+            do(mut t, .Lock)
+            go(mut t, mut w, 3)?
+            t.a.system.watch = app.Watch { now: t.a.system.watch.now }
+            inboxed(mut t.a)
+            go(mut t, mut w, 1)?
+            assert t.a.system.watch.phone.is_empty() && link_lines(mut t) == lines_of("Watch", "")
+            watch(mut t, .Mend)
+            assert t.a.sharing.inbox.is_some() && t.a.screen == .Locked && !t.a.system.watch.anew
+            t.end()
+        }
+        // No phone: no line.
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        inboxed(mut t.a)
+        assert link_lines(mut t) == lines_of("Not connected.", "")
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "an iPhone whose watch has the app closed shows the code at once, looks for it beside that, and opens when it comes" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         // An iPhone whose watch has the app closed: the code at once and the line beside it, and it opens once the app is there.
         let t = app.two_tests.two()?
@@ -2553,41 +2732,10 @@ test "an iPhone whose watch has the app closed shows the code at once, looks for
         do(mut t, .Done)
         // The open vault's Inbox says how the link stands.
         go(mut t, mut w, 4)?
-        assert t.a.open.there()
-        do(mut t, .Sharing { msg: .Inbox })
-        go(mut t, mut w, 2)?
-        assert has(seen(mut t.a), "AXStaticText Ada's Watch, Connected")
-        state(mut t, PAIRED | APP_)
-        go(mut t, mut w, 1)?
-        // What to do about it, and it changes while the Inbox is open: closed, just coming, not on the watch, no watch.
-        assert has(seen(mut t.a), "AXStaticText Ada's Watch, Open Vulti on your watch")
-        for (bits, says) in [(PAIRED | APP_ | SEEKS, "Connecting…"), (PAIRED, "Install Vulti on your watch"), (0, "Not connected."), (PAIRED | APP_, "Open Vulti on your watch")] {
-            state(mut t, bits)
-            go(mut t, mut w, 1)?
-            assert has(seen(mut t.a), "AXStaticText Ada's Watch, $says")
-        }
-        // Android's own.
-        t.a.words.os = .Android
-        for (bits, says) in [(PAIRED | APP_, "Open Vulti on your watch"), (APP_ | 16, "Allow Nearby devices for Vulti in Android's Settings"), (APP_ | 32, "Turn on Bluetooth"), (APP_ | 64, "No watch is paired with this phone")] {
-            state(mut t, bits)
-            go(mut t, mut w, 1)?
-            assert has(seen(mut t.a), "AXStaticText Ada's Watch, $says")
-        }
-        t.a.words.os = .Ios
-        state(mut t, REACH | PAIRED | APP_)
-        go(mut t, mut w, 1)?
-        do(mut t, .Sharing { msg: .InboxDone })
-        // Locked, it says nothing of a watch, whether that is there or not.
         t.lock()
         go(mut t, mut w, 4)?
-        do(mut t, .Sharing { msg: .Inbox })
-        go(mut t, mut w, 2)?
-        for bits in [REACH | PAIRED | APP_, PAIRED | APP_ | SEEKS, PAIRED, 0u8, PAIRED | APP_] {
-            state(mut t, bits)
-            go(mut t, mut w, 1)?
-            assert has(seen(mut t.a), "AXStaticText Not connected.") && !seen(mut t.a).lower().contains("watch")
-        }
-        do(mut t, .Sharing { msg: .InboxDone })
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 1)?
         unlock(mut t)
         go(mut t, mut w, 2)?
         assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Asking your watch")
@@ -3031,16 +3179,18 @@ fn press_on(mut s: app.App, step: str) {
 }
 /// What A's person says at the check.
 fn says(t: app.two_tests.Two, yes: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(t.ka, |mut k: app.device.Soft| { k.yes = yes }) }
-/// The locked pages of both, one after the other, up to the face, the finger or the PIN. "": the same pages in the same order, and none of them names a watch.
+/// The locked pages of both, one after the other, up to the face, the finger or the PIN. "": the same pages in the same order, and none of them says that a watch helps.
 fn steps_apart(mut t: app.two_tests.Two, mut n: app.two_tests.Two, mut w: Wrist) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     for step in ["home", "the Inbox", "home again", "Scan", "Get typed", "the name", "the name typed", "the name given", "the check refused"] {
         press_on(mut t.a, step)
         press_on(mut n.a, step)
         // Not yet at the name given: that page stands before the check is asked for.
         if step != "the name given" { go(mut t, mut w, 2, 100)?; n.both(2) }
+        // The Inbox says what the system says of the phone's watch: of two phones that have the same one.
+        if step == "the Inbox" { let bits = t.a.system.watch.stood; state(mut n, bits); n.both(1) }
         let apart = unlike(mut t.a, mut n.a)
         if !apart.is_empty() { return "$step: $apart" }
-        if seen(mut t.a).lower().contains("watch") { return "$step names a watch" }
+        if (if step == "the Inbox" { seen(mut t.a).contains("Ada's") || !seen(mut t.a).contains("Watch") } else { seen(mut t.a).lower().contains("watch") }) { return "$step names a watch" }
         if t.a.screen != n.a.screen { return "$step: another page" }
         if step == "the check refused" && t.a.screen != (app.Screen.System { screen: .NotChecked { no_lock: false } }) { return "$step: not its page" }
     }

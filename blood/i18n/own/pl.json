@@ -267,5 +267,13 @@
   "Unlock the vault to save them.": "Odblokuj sejf, aby je zapisać.",
   "Confirm it's you to unlock": "Potwierdź, że to Ty, aby odblokować",
   "Set a screen lock to use Unlock": "Ustaw blokadę ekranu, aby odblokować",
-  "Use picture key": "Użyj klucza w obrazku"
+  "Use picture key": "Użyj klucza w obrazku",
+  "Bluetooth off": "Bluetooth wyłączony",
+  "Not allowed": "Brak zezwolenia",
+  "Pair": "Sparuj",
+  "Vulti isn't on it": "Nie ma na nim Vulti",
+  "Vulti not installed": "Vulti niezainstalowane",
+  "Connected": "Połączono",
+  "Not connected": "Brak połączenia",
+  "Connect": "Połącz"
 }

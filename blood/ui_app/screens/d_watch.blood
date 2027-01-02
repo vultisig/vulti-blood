@@ -85,6 +85,8 @@ pub struct Wrist {
     helping: Vec<HelpWatch> = []
     /// The watch is asked to open `flow.stored`, and then the open vault while the person reads who opened it.
     asking: bool = false, opened: u64 = 0, shown_at: u64 = 0
+    /// The Inbox's line: what it said last, until when the watch is looked for after "Connect", and since when it is in reach with no session.
+    row_said: str = "", row_until: u64 = 0, row_here: u64 = 0
     /// Android: the code, or this device's for another one, is on the screen already, and the watch is still called: it is asked when it comes (`later`),
     /// beside the other device's (`both`).
     later: bool = false, both: bool = false
@@ -200,7 +202,7 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
         .Again => if s.screen == .Hosting { if watch_over(s) { s.todo.push(.System { work: .AskWatchAgain }) } } else if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if to_picture(s) { picture_instead(mut s) }
         .Other => if later_scan(s) && watch_stand(s) != .None { s.system.wrist.page.code_shown = !s.system.wrist.page.code_shown }
-        .Mend => if later_scan(s) || at_code(s) { mend(mut s) }
+        .Mend => if s.sharing.inbox.is_some() { mend_watch(mut s) } else if later_scan(s) || at_code(s) { mend(mut s) }
         .Spare => make_spare(mut s)
         .NotNow => { s.system.wrist.offered = true; if at_offer(s) { s.screen = .Unlocked } }
     }
@@ -228,7 +230,8 @@ pub fn watch_need(s: app.App) -> Need {
 }
 /// A page is on that waits for the system to have a watch: as long as it is, and whenever the app comes to the front with it, the phone's shell looks again whether one is paired and
 /// may be reached. Nothing of the watch is called or asked for it.
-pub fn looks_for_watch(s: app.App) -> bool { s.screen == (app.Screen.System { screen: .WatchStart }) && watch_need(s) != .Nothing }
+/// So does the Inbox, whose line says how it stands (d_watch_row.blood).
+pub fn looks_for_watch(s: app.App) -> bool { s.sharing.inbox.is_some() || s.screen == (app.Screen.System { screen: .WatchStart }) && watch_need(s) != .Nothing }
 /// What an open vault's list offers: its phone's watch, or the same once more where a key change left one out or the watch has lost its share. Turn on is `WatchMsg.Add`, and has no
 /// other check within two minutes of the unlock's. `WatchMsg.NotNow`: not again as long as the app runs. Where the second share is not at hand nothing is offered: it would need more
 /// than one press. The same in every vault.
@@ -1088,6 +1091,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     page_round(mut s)
     if !s.system.watch.phone.is_empty() && s.system.watch.phone[0].noticed && s.system.wrist.called_for.is_empty() { count_notice(mut s) }
     give_pieces(mut s)
+    row_round(mut s)
 }
 
 /// [Lock] on the watch: the vault is locked, as by Lock here; one that is just being opened is not opened. Nothing else is done by it.
@@ -1344,20 +1348,7 @@ fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
 }
 
-/// The watches that help this vault: the name, whether a session is open with it, and if not, what is missing, in words that say what to do about it. The
-/// Inbox's Connection shows them. None while it is locked: no page says before the check that a watch helps. The same of the decoy, which lists no more than its
-/// own page of devices does.
-pub fn watch_links(s: app.App) -> Vec<(str, bool, str)> {
-    let out: Vec<(str, bool, str)> = []
-    if !s.open.there() || s.system.watch.phone.is_empty() { return out }
-    let p = s.system.watch.phone[0]
-    for k in p.known {
-        if !s.system.cosign.rows.any({ r => r.id == k.id }) { continue }
-        let up = s.system.watch.here && p.connected() == .Some(k.id)
-        out.push((k.name.clone(), up, if up { "" } else { watch_missing(s) }))
-    }
-    out
-}
+/// What is missing for the link, in words that say what to do about it.
 fn watch_missing(s: app.App) -> str {
     let w = s.system.watch
     if w.here || w.connecting { s.t("Connecting…") }

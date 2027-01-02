@@ -264,5 +264,13 @@
   "Unlock the vault to save them.": "Sblocca la cassaforte per salvarli.",
   "Confirm it's you to unlock": "Conferma che sei tu per sbloccare",
   "Set a screen lock to use Unlock": "Imposta un blocco schermo per sbloccare",
-  "Use picture key": "Usa la chiave immagine"
+  "Use picture key": "Usa la chiave immagine",
+  "Bluetooth off": "Bluetooth disattivato",
+  "Not allowed": "Non consentito",
+  "Pair": "Abbina",
+  "Vulti isn't on it": "Vulti non c’è",
+  "Vulti not installed": "Vulti non installato",
+  "Connected": "Connesso",
+  "Not connected": "Non connesso",
+  "Connect": "Connetti"
 }

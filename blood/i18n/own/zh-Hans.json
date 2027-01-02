@@ -261,5 +261,13 @@
   "Unlock the vault to save them.": "解锁保险库以保存它们。",
   "Confirm it's you to unlock": "请确认是你本人以解锁",
   "Set a screen lock to use Unlock": "请设置屏幕锁定以使用解锁",
-  "Use picture key": "使用图片密钥"
+  "Use picture key": "使用图片密钥",
+  "Bluetooth off": "蓝牙关闭",
+  "Not allowed": "未允许",
+  "Pair": "配对",
+  "Vulti isn't on it": "手表上没有 Vulti",
+  "Vulti not installed": "未安装 Vulti",
+  "Connected": "已连接",
+  "Not connected": "未连接",
+  "Connect": "连接"
 }
