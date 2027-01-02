@@ -1,4 +1,4 @@
-"""What only a watchOS app's bundle can say, for release/check.py (kind `watch`): VultiWatch.app, as xcodebuild leaves it in Products/Release-watchos or
+"""What only a watchOS app's bundle can say, for release/check.py (kind `watch`, or `watch-released`: 26.9's own watch app carried by our iPhone app): VultiWatch.app, as xcodebuild leaves it in Products/Release-watchos or
 inside a phone app's Watch folder. Reads the bundle and its Mach-O program alone; nothing of Apple's is needed, so it runs on Linux too."""
 import os, plistlib, re, struct
 from pathlib import Path
@@ -8,6 +8,7 @@ FLOORS = {"arm64_32": FLOOR, "arm64": "26.0"}                     # no watch run
 CPUS = {(0x0100000C, 0): "arm64", (0x0200000C, 1): "arm64_32", (0x0100000C, 2): "arm64e", (0x01000007, 3): "x86_64"}
 WANTED = {"arm64", "arm64_32"}                                  # App Store Connect refuses a watch app without arm64_32
 WRAPPER = b"vb_mac_new_pq_identity_seed"                        # the Swift over Blood's core names each call it makes
+RUST = b"/rustc/"                                                # where a Rust library says it was made
 # Everything that is in it, and nothing else: a file that this does not know is looked at by a person first.
 FILES = [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"core\.json", r"words/[A-Za-z-]+\.json", r"PrivacyInfo\.xcprivacy", r"words/(NOTICE|LICENSE|THIRD-PARTY-NOTICES\.md)", r"[A-Za-z-]+\.lproj/InfoPlist\.strings",
          r"AppIcon[\w@~.-]*\.png", r"_CodeSignature/CodeResources", r"embedded\.mobileprovision", r"META-INF/.*", r"SC_Info/.*"]
@@ -36,9 +37,10 @@ def program(b):
     return CPUS.get((cpu, sub & 0xFFFFFF), f"{cpu:x}/{sub:x}"), system, least, loads
 
 
-def faults(where, phone, notices, version):
-    """`phone`: the identifier of the phone's app that it belongs to; `notices`: what checks/notices/parts.py makes for a watch, by name; `version`: (VERSION, BUILD)."""
+def faults(where, phone, notices, version, name_="Vulti Blood", released=False):
+    """`phone`: the identifier of the phone's app that it belongs to, and `name_` what people call it; `notices`: what checks/notices/parts.py makes for a watch, by name; `version`: (VERSION, BUILD)."""
     out, apps = [], []
+    floor, floors = ("10.0", {"arm64_32": "10.0", "arm64": "26.0"}) if released else (FLOOR, FLOORS)
     for p in sorted(Path(where).rglob("Info.plist")) if Path(where).is_dir() else []:
         try: d = plistlib.loads(p.read_bytes())
         except Exception as e: out.append(f"{p}: cannot be read ({type(e).__name__})"); continue
@@ -46,8 +48,8 @@ def faults(where, phone, notices, version):
     if not apps: return out + [f"{where}: holds no watch app"]
     for app, d in apps:
         said = lambda s: out.append(f"{app}: {s}")
-        for key, want in (("CFBundleIdentifier", phone + ".watch"), ("WKCompanionAppBundleIdentifier", phone), ("CFBundleDisplayName", "Vulti Blood"), ("WKApplication", True),
-                          ("CFBundleShortVersionString", version[0]), ("CFBundleVersion", version[1]), ("MinimumOSVersion", FLOOR), ("ITSAppUsesNonExemptEncryption", False)):
+        for key, want in (("CFBundleIdentifier", phone + ".watch"), ("WKCompanionAppBundleIdentifier", phone), ("CFBundleDisplayName", name_), ("WKApplication", True),
+                          ("CFBundleShortVersionString", version[0]), ("CFBundleVersion", version[1]), ("MinimumOSVersion", floor), ("ITSAppUsesNonExemptEncryption", False)):
             if d.get(key) != want: said(f"{key} is {d.get(key)!r}, not {want!r}")
         if d.get("CFBundleSupportedPlatforms", ["WatchOS"]) != ["WatchOS"]: said(f"it is built for {d['CFBundleSupportedPlatforms']}")
         for key in ("NSBluetoothAlwaysUsageDescription", "NSNearbyInteractionUsageDescription"):
@@ -66,8 +68,12 @@ def faults(where, phone, notices, version):
             for s in slices(b):
                 cpu, system, least, loads = program(s); had.add(cpu)
                 if system != 4: said(f"{cpu}: is for system {system}" + (", the simulator" if system == 9 else "") + ", not watchOS")
-                if least != FLOORS.get(cpu, FLOOR): said(f"{cpu}: is for watchOS {least} and later, not {FLOORS.get(cpu, FLOOR)}")
-                if WRAPPER not in s: said(f"{cpu}: does not hold Blood's core ({WRAPPER.decode()})")
+                if least != floors.get(cpu, floor): said(f"{cpu}: is for watchOS {least} and later, not {floors.get(cpu, floor)}")
+                if released and (RUST not in s or WRAPPER in s): said(f"{cpu}: does not hold the released app's core alone")
+                if not released and WRAPPER not in s: said(f"{cpu}: does not hold Blood's core ({WRAPPER.decode()})")
+                # The watch's share of a vault is found by this name alone: an update under another loses it (watch/project.py).
+                keys = {m.decode() for m in re.findall(rb"org\.vulti\.[a-z.]*\.watch(?![A-Za-z0-9.-])", s)}
+                if keys != {phone + ".watch"}: said(f"{cpu}: keeps its keys under {' and '.join(sorted(keys)) or 'no name'}, not {phone}.watch")
                 for l in loads:
                     if not l.startswith(("/System/Library/", "/usr/lib/")): said(f"{cpu}: loads {l}")
         except (ValueError, struct.error) as e: said(f"{name}: {e}"); continue
