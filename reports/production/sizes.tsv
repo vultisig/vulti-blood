@@ -66,6 +66,8 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.9	android-arm64 .apk	program	13431832
 27.9	android-arm64 .aab	package	8321010
 27.9	android-arm64 .aab	program	13431832
+27.9	wear-arm64 .apk	package	6453118	signed with the test key; both halves, arm64-v8a and armeabi-v7a, in one package	the 32-bit half is in the same package now
+27.9	wear .aab	package	4907832
 27.9	web .zip	package	4855081
 27.9	web .zip	installed	11537009
 27.9	web .zip	program	10382278

@@ -27,8 +27,8 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | android-arm64 .apk | program | not measured | 14,404,384 | 13,307,656 | 13,431,832 |
 | android-arm64 .aab | package | not measured | 8,640,145 | 8,243,223 | 8,321,010 |
 | android-arm64 .aab | program | not measured | 14,404,384 | 13,307,656 | 13,431,832 |
-| wear-arm64 .apk | package | 15,436,495 | 4,167,304 | not measured | not measured |
-| wear .aab | package | 15,911,143 | not measured | not measured | not measured |
+| wear-arm64 .apk | package | 15,436,495 | 4,167,304 | not measured | 6,453,118 |
+| wear .aab | package | 15,911,143 | not measured | not measured | 4,907,832 |
 | web .zip | package | not measured | 4,785,845 | 4,793,578 | 4,855,081 |
 | web .zip | installed | not measured | 11,382,205 | 11,404,240 | 11,537,009 |
 | web .zip | program | not measured | 10,263,906 | 10,284,534 | 10,382,278 |
@@ -37,7 +37,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | vulti-agent linux-x64 .tar.gz | package | 40,282,772 | not measured | not measured | not measured |
 | vulti-agent linux-x64 .tar.gz | installed | 59,080,030 | not measured | not measured | not measured |
 
-**Not measured in 27.9:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear-arm64 .apk, wear .aab, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
+**Not measured in 27.9:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
 **Notes**
 
@@ -61,8 +61,10 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 - 27.8, windows-x64 .msi, package: the test package, which is what is handed out
 - 27.8, windows-arm64 .exe, package: the test package, which is what is handed out
 - 27.8, windows-arm64 .msi, package: the test package, which is what is handed out
+- 27.9, wear-arm64 .apk, package: signed with the test key; both halves, arm64-v8a and armeabi-v7a, in one package
 
 **Why it grew**
 
 - 27.8, extension chrome .zip, package: the released app's gold icons, 7,772 bytes more in the four sizes
 - 27.8, extension firefox .xpi, package: the released app's gold icons, 7,772 bytes more in the four sizes
+- 27.9, wear-arm64 .apk, package: the 32-bit half is in the same package now
