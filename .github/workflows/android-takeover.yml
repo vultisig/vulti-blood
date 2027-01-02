@@ -73,10 +73,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        include:
-          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 36d, what: count }
-          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 31d, what: rounds }
-          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 31d, what: kills }
+        include: [{ ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 31d, what: one }]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }

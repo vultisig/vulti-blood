@@ -38,14 +38,17 @@ open_() { for _ in 1 2 3 4 5 6; do # past the lock screen
     sh_ 'input keyevent WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text 1234; input keyevent 66; sleep 3'; done; echo "still locked"; exit 1; }
 front() { sh_ 'dumpsys window' | grep mCurrentFocus | tail -1; }
 # The phone's owner: gives Android's own prompt the PIN whenever one has been in front for a moment. One after another may come.
-owner() { while :; do front | grep -q Biometric && { sleep 1; front | grep -q Biometric && sh_ 'input text 1234; input keyevent 66' && echo pin >> "$S/pins"; sleep $([ "${sdk:-}" = 31 ] && echo 5 || echo 1); }; sleep 0.5; done; }
+pin() { # Android 12: key after key as a hand does it, into an emptied field, and after a refusal half a minute of nothing, as Android locks the PIN after some
+    if [ "${sdk:-}" = 31 ]; then sh_ 'for i in 1 2 3 4 5 6 7 8; do input keyevent 67; done; for k in 8 9 10 11; do input keyevent $k; sleep 0.4; done; sleep 0.5; input keyevent 66'; echo pin >> "$S/pins"; sleep 4; front | grep -q Biometric && sh_ 'uiautomator dump /sdcard/p.xml > /dev/null 2>&1; cat /sdcard/p.xml' | grep -qiE 'wrong|too many|try again' && { echo refused >> "$S/pins"; sleep 32; }
+    else sh_ 'input text 1234; input keyevent 66' && echo pin >> "$S/pins"; sleep 1; fi; }
+owner() { while :; do front | grep -q Biometric && { sleep 1; front | grep -q Biometric && pin; }; sleep 0.5; done; }
 owner_comes() { : > "$S/pins"; owner > /dev/null 2>&1 & OWNER=$!; }; owner_goes() { kill "$OWNER" 2> /dev/null; wait "$OWNER" 2> /dev/null; }
 why() { # what stands in front, and what Android says of its prompt
     say "in front: $(front)"; printf 'list\n' | walk 2>&1 | masked | head -20; a logcat -d -v time | grep -E 'Biometric|AuthContainer|AuthController|LockSettings|[Gg]atekeeper|keystore2.*(rror|uth)|ANR in|isn.t responding' | tail -40 | cut -c1-230; }
 maker() { # OP VAULTS NAME: the released app's own code makes the vaults or opens them
     open_; sh_ "rm -f $R/files/maker.txt; am force-stop $P; am start -W -n $P/com.vulti.app.Maker --es op $1 --ei vaults $2 --ez extras ${EXTRAS:-false}" > /dev/null; owner_comes
     for _ in $(seq 150); do sh_ "cat $R/files/maker.txt" | grep -qE '^(DONE|FAILED)' && break; sleep 2; done; owner_goes
-    sh_ "cat $R/files/maker.txt" | masked > "$S/$3"; sed 's/^/    /' "$S/$3"; echo "    (the PIN was asked $(wc -l < "$S/pins") times)"
+    sh_ "cat $R/files/maker.txt" | masked > "$S/$3"; sed 's/^/    /' "$S/$3"; echo "    (the PIN was asked $(grep -c pin "$S/pins") times, refused $(grep -c refused "$S/pins"))"
     grep -q "^DONE $1" "$S/$3" || { wrong "26.9: $1 did not end well"; a logcat -d -s MAKER AndroidRuntime:E | masked | tail -25; printf 'shot fail-maker\n' | walk > /dev/null; why; }; sh_ "am force-stop $P"; }
 # The log and what is kept of a run are public: of a password, a code or a phrase only a mark is written, the same for the same word.
 masked() { python3 -c 'import hashlib,re,sys
