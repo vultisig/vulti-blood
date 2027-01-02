@@ -56,6 +56,9 @@ git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the 
 # The phone asks while the watch app is closed: a notification to tap (wake.patch).
 git -C "$w/app" apply "$here/wake.patch" || no "wake.patch does not go onto the released app"
 git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/vault/src/main/java/com/vulti/engine/CosignHold.kt
+# VB_TRIAL=try: a pair beside another Vulti on the same phone and watch has a link of its own (own-link.sh; the phone's half is android/ui_shell/apk.sh's).
+case ${VB_TRIAL:-}:$id in try:*.try) ( cd "$w/app/android" && sh "$here/own-link.sh" shared/com/vulti/app/BluetoothLink.kt watch/src/main/java/com/vulti/watch/Wake.kt ) || no "the trial's own link" ;;
+    try:*) no "VB_TRIAL=try is for an id that ends in .try" ;; *:*.try) no "$id without VB_TRIAL=try: its link would be every other Vulti's" ;; esac
 says=${WEAR_SAYS:-test}
 if [ "$says" != nothing ]; then
     python3 - "$(python3 "$here/said.py" --words "$says")" "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"

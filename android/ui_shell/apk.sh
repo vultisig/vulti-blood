@@ -70,6 +70,12 @@ if [ -n "${TEST_BROWSER:-}" ]; then
     sed "s/Map.of(/new java.util.HashMap<>(Map.of(/; s/\(319b04\"))\);/\1) {{ put(\"${TEST_BROWSER%%:*}\", Set.of(\"${TEST_BROWSER##*:}\")); }};/" "$here/java/com/vulti/blood/Form.java" > "$w/Form.java"
     src="$(printf '%s\n' $src | grep -v /Form.java) $w/Form.java"
 fi
+case ${VB_TRIAL:-}:$APP_ID in try:*.try) ;; try:*) vb_die "VB_TRIAL=try is for an id that ends in .try" ;; *:*.try) vb_die "$APP_ID without VB_TRIAL=try: its link would be every other Vulti's" ;; esac
+# VB_TRIAL=try: a pair beside another Vulti on the same phone and watch has a link of its own (wear/own-link.sh; the watch's half is wear/release.sh's).
+if [ "${VB_TRIAL:-}" = try ]; then
+    cp "$here/java/com/vulti/blood/Wrist.java" "$w/Wrist.java"; sh "$vb_root/wear/own-link.sh" "$w/Wrist.java" || vb_die "the trial's own link"
+    src="$(printf '%s\n' $src | grep -v /Wrist.java) $w/Wrist.java"
+fi
 # VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
 if [ "${VB_LOOKS:-}" = 1 ]; then
     vb_release && vb_die "VB_LOOKS is for a measurement: a release build has it once it is decided"
