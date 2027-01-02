@@ -4,6 +4,8 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
+**27.8 was not handed out to anybody; 27.9 takes its place. Until it is here, everybody stays on 27.6.**
+
 ## 27.6, main 1270bec49 (built from 60619c3ce8b52313bd718efb79ba6917565a41a5, the same program)
 
 **27.6 is the build for everybody, for made-up vaults. Not for an iPhone: that gets 27.7, and not before the list in the simulator is done.** Put it over what you have; never remove an app to update it: its vaults go with it. Devices of one vault: all of them to 27.6. After an import or a change of many logins, keep both devices open until the other one shows them all.

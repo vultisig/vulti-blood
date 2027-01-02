@@ -115,6 +115,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.hand_out()
     s.gather()
     s.hear()
+    s.kind_after_lock()
     // What a job just brought to say to the other devices, a code that is asked for first of all, goes now: the sessions were looked at before it, and the next turn may be long.
     if s.has_word() && !s.saving() && !s.own.wait && !s.locks_next() { s.pass_codes(); s.pass_own() }
     for f in move std.mem.replace(mut s.left, []) {
@@ -366,6 +367,15 @@ fn App.look_at_kind(mut s: App) needs { app.device.Disk } {
     s.main_coded = s.main_one && !app.stored.marked()
 }
 
+/// After Lock, once the vault is ended, nothing is out and the disk answers.
+fn App.kind_after_lock(mut s: App) needs { app.device.Disk, app.Worker } {
+    if !s.kind_due || s.saving() || !s.none_out() || s.old_waits() || !s.dropped.is_empty() || Worker.stuck() { return }
+    s.kind_due = false
+    let was = (s.main_one, s.main_coded)
+    s.look_at_kind()
+    if was != (s.main_one, s.main_coded) { s.version += 1 }
+}
+
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
@@ -376,8 +386,8 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     s.lock_from = 0
     // What the person pressed Save on goes first, whatever it waited for.
     let left = s.write_waiting(since + LATEST)
-    // A new key may have made it another kind.
-    s.look_at_kind()
+    // A new key may have made it another kind. Not looked at here: a disk that does not answer would keep the vault on the window.
+    s.kind_due = true
     note_locks(mut s)
     s.settle_on()
     app.device.Keys.let_go()
