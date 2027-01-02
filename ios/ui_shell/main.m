@@ -551,9 +551,10 @@ static void lookNow(BGTask *task) {
 #endif
 @end
 
-int main(int argc, char **argv) {
+// The program (program.m) begins with this, and with nothing before it. Everything else of the app lies in the library that its extensions have too; none of them calls this.
+NSString *vulti_ios_begin(void) {
     // The device, the shaders and the first pipelines are made on another thread while UIKit starts (reports/handoff/ios/opt-1.md).
     setenv("BLOOD_UI_METAL_EARLY", "1", 1);
     ui_metal_begin_early();
-    @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(App.class)); }
+    return NSStringFromClass(App.class);
 }

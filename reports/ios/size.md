@@ -29,4 +29,22 @@ it. What each address was called stays beside the app (`VultiBlood.map`), never 
 it. Tried here on what lld linked: with the flags it passes, without `-x` it says 63,511 names and refuses. Xcode has not built it yet, and ios/lab/check.sh, which wants XcodeGen, was not run.
 Android has all of it from the compiler: `--gc-sections`, `--icf=safe`, `-s`, and apk.sh strips again.
 **Not explained:** 4 to 5 MB of the whole app that are neither program nor extension; asked of the iOS agent (queue 101).
-**Next:** one library for the three, 1.95 MB less, to be proved on a device (an extension's memory and start; nothing of UIApplication called in one).
+
+## One library for the app, AutoFill and the share sheet (`vulti-wip/ios-one`, for 27.8)
+
+`Frameworks/VultiFill.framework` holds all of the app but its `main` (`ios/ui_shell/program.m`, one call), and both extensions load it, as the Mac does. Made by `ios/ext/build.sh`, alone: for
+ios/ui_shell/build.sh and for the Xcode project, so the two can no longer differ. 15,033,648 bytes in the place of 14,785,776 and 2,177,592: **1.93 MB less** (Linux, as above).
+
+What the Xcode project did not have and has now, as build.sh had it: `no_dumps_apple.c` in the app itself (decision 63: a failure leaves no crash file; only the extensions had it), and the released look's
+gold cover in the app switcher (`VB_LOOK_gold`).
+
+Seen on Linux: the library compiles by the real script, for the rehearsal's names and for the released app's, and has no other app's name in it; the extensions' own tests (109 and 73 checks); the identity
+checks of phone_names_test.py and guards.py (26 cases); main.m, program.m, BloodView.m and drive.m read against the stubs.
+
+**Only a Mac and a phone can say:**
+1. that both scripts build, link and sign it, and that Apple's linker says nothing of the extensions' use of it;
+2. AutoFill and share: footprint at rest and with a login filled (`footprint -p`), and from the tap to the first page, five times each, before and after. The extension now loads Apple's frameworks for the
+   camera, Vision, PDF and the radios as well. If that is slower to the eye, it does not land: speed goes before size;
+3. the app's own start, before and after;
+4. that nothing of UIApplication runs in an extension: by reading, only main.m, WatchSeam.m and the app's own screens ask for it, and no extension calls those. Apple asks that a library in an extension calls nothing that
+   only an app may; this one holds such calls and never runs them there, which App Review could still ask about.

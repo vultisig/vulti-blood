@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)
     entry = "phone/app/main.blood"
     names = "phone/app/core/own_name.blood"
-    ext = "ioext/work/lib/ws/app/core/own_name.blood"
+    ext = "phone/app/fill_mac.blood"
     plist = "xcode/VultiAutoFill.plist"
     for rel in [entry, names, ext, *["xcode/" + p.name for p in (stage / "xcode").iterdir()
                                    if p.suffix in (".plist", ".entitlements")]]:
@@ -37,7 +37,8 @@ with tempfile.TemporaryDirectory() as folder:
         ("ios/ui_shell/main.m", 'infoDictionary[@"VultiFolder"]', 'infoDictionary[@"CFBundleDisplayName"]'),
         (header, '*service = @"org.vulti.blood"', '*service = @"org.vulti.blood.enclave"'),
         (header, "return VBNamedGroup(home);", "return nil;"),
-        (ext, shared, f"{bundle}.screens.shared"),
+        (ext, "app.own_name.PHONE_SHARED", "app.own_name.SHARED"),
+        (names, f'PHONE_SHARED: str = "{shared}"', f'PHONE_SHARED: str = "{bundle}.screens.shared"'),
         ("xcode/App.entitlements", f"group.{shared}", f"group.{bundle}.screens.shared"),
         ("xcode/Info.plist", f"<key>VultiFolder</key>\n\t<string>{name}<", f"<key>VultiFolder</key>\n\t<string>{name} Screens<"),
         ("xcode/Info.plist", "<key>VultiAppGroup</key>", "<key>VultiOtherGroup</key>"),

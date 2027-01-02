@@ -28,11 +28,10 @@ archive = (phone / "libapp.a").read_bytes()
 require(b"org.vulti.blood.enclave" not in archive and shared.encode() in archive,
         "incompatible Keychain service in libapp.a")
 require(shared == installed or installed.encode() not in archive, "libapp.a has the installed app's Keychain group")
-own = Path("app/core/own_name.blood")
-ext = root / "ioext/work/lib/ws"
-# ios/ext/lib.sh gives the extensions the phone's shared service where the app has the Mac's: one and the same but in a build for the released app's store.
-here, theirs = ((p / own).read_text() for p in (phone, ext))
-require(re.sub(r'(?m)^pub const SHARED: str = ".*"$', f'pub const SHARED: str = "{service}"', here) == theirs,
+# The app and the extensions are one library, with one set of names. The extensions' calls take the phone's shared service (ios/ext/lib.sh), which is not the Mac's in a
+# build for the released app's store.
+require(re.findall(r'(?m)^pub const PHONE_SHARED: str = "(.*)"$', (phone / "app/core/own_name.blood").read_text()) == [service]
+        and re.findall(r"app\.own_name\.(\w+)\.clone\(\)", (phone / "app/fill_mac.blood").read_text()) == ["PHONE_SHARED"],
         "the extensions and app use different identities")
 
 for target, suffix in [("App", ""), ("VultiAutoFill", ".autofill"), ("VultiShare", ".share")]:

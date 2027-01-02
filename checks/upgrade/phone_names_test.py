@@ -27,8 +27,8 @@ for which, more in SETS.items():
     r = run(e, "sh", root / "ios/ui_shell/workspace.sh", stage / "phone"); ok(f"{which}: the workspace, held to its names as it is made {(r.stderr[-600:] if r.returncode else str())}", r.returncode == 0)
     n = dict(l.split("=", 1) for l in run(e, sys.executable, root / "release/names.py", "--all").stdout.splitlines())
     own = (stage / "phone/app/core/own_name.blood").read_text()
-    # as ios/ext/lib.sh makes the extensions' of it
-    ext = stage / "ioext/work/lib/ws/app/core"; ext.mkdir(parents=True); (ext / "own_name.blood").write_text(re.sub(r'(?m)^pub const SHARED: str = ".*"$', f'pub const SHARED: str = "{n["PHONE_SHARED"]}"', own))
+    # as ios/ext/lib.sh puts the extensions' calls beside it
+    (stage / "phone/app/fill_mac.blood").write_text((root / "mac/ui-shell/extensions/fill/fill_mac.blood").read_text().replace("app.own_name.SHARED", "app.own_name.PHONE_SHARED"))
     (stage / "phone/libapp.a").write_bytes(f"{n['TEAM']}.{n['PHONE_SHARED']}\0".encode())
     r = run(e, sys.executable, root / "ios/lab/test-update.py", stage); ok(f"{which}: {(r.stdout or r.stderr).strip().splitlines()[-1][-170:]}", r.returncode == 0)
     files = [p for p in (stage / "xcode").iterdir() if p.suffix in (".plist", ".entitlements", ".yml")]

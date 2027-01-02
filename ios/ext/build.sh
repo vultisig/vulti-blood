@@ -1,6 +1,9 @@
 #!/bin/sh
-# build.sh sim|device OUT      the iPhone app's two extensions, without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
-#   OUT/PlugIns/VultiAutoFill.appex, OUT/PlugIns/VultiShare.appex     both over OUT/Frameworks/VultiFill.framework, so that the core is there once
+# build.sh sim|device OUT      the iPhone app's library and its two extensions, without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
+#   OUT/Frameworks/VultiFill.framework     all of the app but its `main` (ios/ui_shell/program.m): the core is there once, for the app and both extensions
+#   OUT/PlugIns/VultiAutoFill.appex, OUT/PlugIns/VultiShare.appex     over it
+#   OUT/VultiFill.map     what each address of it was called. It is for whoever reads a crash, and is never put into an app
+#   VB_DEBUG=1, VB_LOOKS=1   as for ios/ui_shell/build.sh, which calls this
 #   BLOOD_SRC, BLOOD_STD_STORE   as for ios/ui_shell/build.sh       VB_APP_PATCHES   as there, if the app is built with others
 #   VULTI     a clone of vultisig/vulti at 3f6bfc16: the reasons for Face ID in ten languages
 #   SIGN      device: the certificate; PROFILES: a folder with autofill.mobileprovision and share.mobileprovision. Without them nothing is signed.
@@ -26,7 +29,7 @@ for m in prepareCredentialListForServiceIdentifiers: prepareOneTimeCodeCredentia
 done
 
 "$here/lib.sh" "$w/lib" "$kind"; lib=$w/lib
-python3 "$vb_root/checks/notices/parts.py" linked ios "$lib/libvulti_fill.a" --part
+python3 "$vb_root/checks/notices/parts.py" linked ios "$lib/libvulti_fill.a"
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$lib/ws/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 shared=$(own SHARED) team=$(own TEAM)
@@ -49,10 +52,23 @@ xcrun -sdk $sdk swiftc -swift-version 5 -O -parse-as-library -application-extens
 # Its symbols are the calls of vulti_fill.h and the panel's own. AuthenticationServices weakly: Blood's list for iOS names a class that is there from iOS 18 on
 # (blood/ui_shell/listed.blood), and on 17.4 nothing would start.
 f=$out/Frameworks/VultiFill.framework
-# no_dumps_apple.c: in the framework every extension loads, so in each of them (decision 63).
-cc -dynamiclib -install_name @rpath/VultiFill.framework/VultiFill -I"$lib" "$here/Panel.m" "$here/../../mac/ui-shell/no_dumps_apple.c" "$lib/libvulti_fill.a" $(cat "$vb_root/ios/link-flags") \
-    -Wl,-exported_symbol,_vulti_\* -Wl,-exported_symbol,_Vulti\* -Wl,-exported_symbol,_OBJC_CLASS_\$_VultiPanel -Wl,-exported_symbol,_OBJC_METACLASS_\$_VultiPanel \
-    -framework UIKit -framework Foundation -framework Security -framework LocalAuthentication -weak_framework AuthenticationServices -framework CoreFoundation -framework CryptoKit "$w/libvulti_keys.a" -L"$(xcrun -sdk $sdk --show-sdk-path)/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -o "$f/VultiFill"
+# The app's host in Objective-C. It calls what only an app may (UIApplication), so it is not held to -fapplication-extension as Panel.m is: no extension calls any of it.
+# The library says all the same that an extension may load it, or Apple's linker warns at each of the two.
+ws=$lib/ws ui=$lib/ws/pkg/ui o=$w/objects; mkdir "$o"
+host="$ui/ios/BloodView.m $ui/mac/metal_mac.m $vb_root/ios/ui_shell/main.m $vb_root/ios/ui_shell/WatchSeam.m" extra= looks=
+if [ $kind = sim ]; then extra=-DVB_DRIVE host="$host $vb_root/ios/ui_shell/drive.m"; fi
+if vb_release; then host="$host $ws/app/no_switches.c"; fi
+if [ "${VB_LOOKS:-}" = 1 ]; then extra="$extra -DVB_LOOKS" looks="-framework BackgroundTasks"; fi
+for m in $host; do      # release/capture and release/look: what main.m covers the app with in the app switcher
+    xcrun -sdk $sdk clang -target $target "-DVB_CAPTURE_$(vb_name CAPTURE)=1" "-DVB_LOOK_$(vb_name LOOK)=1" -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$lib" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$m" -o "$o/$(basename "${m%.*}").o"
+done
+small=$(cat "$vb_root/ios/link-flags"); [ -z "${VB_DEBUG:-}" ] || small=-Wl,-dead_strip
+# no_dumps_apple.c: in the framework that the app and every extension load, so in each of them (decision 63).
+cc -dynamiclib -install_name @rpath/VultiFill.framework/VultiFill -I"$lib" "$here/Panel.m" "$here/../../mac/ui-shell/no_dumps_apple.c" "$o"/*.o "$lib/libvulti_fill.a" $small -Wl,-map,"$out/VultiFill.map" \
+    -Wl,-exported_symbol,_vulti_ios_begin -Wl,-exported_symbol,_vulti_fill_\* -Wl,-exported_symbol,_vulti_sheet_\* -Wl,-exported_symbol,_Vulti\* -Wl,-exported_symbol,_OBJC_CLASS_\$_VultiPanel -Wl,-exported_symbol,_OBJC_METACLASS_\$_VultiPanel \
+    -framework UIKit -framework Foundation -framework Security -framework LocalAuthentication -weak_framework AuthenticationServices -framework CoreFoundation -framework CryptoKit \
+    -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics -framework QuickLook -framework PhotosUI -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation \
+    -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction $looks "$w/libvulti_keys.a" -L"$(xcrun -sdk $sdk --show-sdk-path)/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -o "$f/VultiFill"
 { common VultiFill "$id.fill" FMWK; echo "</dict></plist>"; } > "$f/Info.plist"
 python3 "$vb_root/apple-store/privacy.py" write "$f"
 
@@ -89,7 +105,7 @@ appex VultiShare VultiShare share Share "Vulti checks it is you before showing a
 names=$(xcrun nm -m "$f/VultiFill") && [ -n "$names" ] || die "nm says nothing of VultiFill"
 if printf '%s\n' "$names" | grep 'OBJC_CLASS_\$_ASOneTimeCodeCredentialIdentity' | grep -qv weak; then die "iOS 17.4 could not start it: ASOneTimeCodeCredentialIdentity is not weak"; fi
 # What iOS does not have, or an extension may not ask.
-xcrun nm -u "$f/VultiFill" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|proc_pid|NSApplication|NSWorkspace|UIApplicationMain)' && die "that is macOS's, or the app's"
+xcrun nm -u "$f/VultiFill" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace|UIApplicationMain)' && die "that is macOS's, or the app's"
 # The other one's names: here the released app's; in the released app's place the experiment's and its team's. The Mac's are wrong in both.
 if [ "${REPLACES_RELEASED:-}" = yes ]; then others='org\.vulti\.blood|243DQ8379V'; else others='org\.vulti\.app|5BP27CHH4Y'; fi
 if grep -raoE "org\.vulti\.(mac|shared)|$others" "$out/PlugIns" "$out/Frameworks"; then die "a name of another app is in it"; fi

@@ -35,27 +35,24 @@ fi
 unset SIGN PROFILES
 VB_IOS_LINK=$(cat "$root/ios/link-flags"); export VB_IOS_LINK
 VB_CAPTURE=$(vb_name CAPTURE); export VB_CAPTURE
-# VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
-VB_LOOKS_SET='VB_LOOKS_OFF=1' VB_LOOKS_LINK=; [ "${VB_LOOKS:-}" != 1 ] || VB_LOOKS_SET='VB_LOOKS=1' VB_LOOKS_LINK=' -framework BackgroundTasks'; export VB_LOOKS_SET VB_LOOKS_LINK
 case "$([ -n "${VB_PROJECT_ONLY:-}" ] && echo "blood $VB_PIN_BLOOD none" || blood --version)" in
     "blood $VB_PIN_BLOOD "*) ;;
     *) echo "Use the Blood $VB_PIN_BLOOD of release/pins for the device project." >&2; exit 1 ;;
 esac
 # VB_PROJECT_ONLY=1: the project without its libraries, for check.sh on a computer without Xcode. It cannot be built.
 if [ -n "${VB_PROJECT_ONLY:-}" ]; then
-    mkdir -p "$out/phone/pkg/ui/ios" "$out/phone/pkg/ui/mac" "$out/ioext/Frameworks/VultiFill.framework"
-    touch "$out/phone/pkg/ui/ios/BloodView.m" "$out/phone/pkg/ui/mac/metal_mac.m"
+    mkdir -p "$out/phone" "$out/ioext/Frameworks/VultiFill.framework"
 else
-sh "$root/ios/ui_shell/workspace.sh" "$out/phone"
-sh "$root/ios/ui_shell/check-device.sh" "$out/phone"
-(cd "$out/phone" && blood build app --target ios-arm64 --emit staticlib --emit-header "$out/phone/BloodApp.h" -o "$out/phone/libapp.a")
-python3 "$root/checks/notices/parts.py" linked ios "$out/phone/libapp.a"
 sh "$root/ios/ext/build.sh" device "$out/ioext"
+# The workspace that it was made from, and the library, where check-package.py reads them.
+ln -s ioext/work/lib/ws "$out/phone"; ln -s ../libvulti_fill.a "$out/phone/libapp.a"
+sh "$root/ios/ui_shell/check-device.sh" "$out/phone"
 fi
 ln -s "$root" "$out/source"
 mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here"/*.yml "$out/xcode/"
 python3 "$here/names.py" "$out/xcode"
+# VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
 if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist" "$(vb_name NAME)"; fi
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"

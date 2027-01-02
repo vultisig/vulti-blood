@@ -1,7 +1,8 @@
 #!/bin/sh
-# lib.sh NEWFOLDER sim|device|stand|ir      the Blood library of the iPhone's two extensions: AutoFill's (mac/ui-shell/extensions/fill) and sheet.blood, behind C.
+# lib.sh NEWFOLDER sim|device|stand|ir      the iPhone's Blood library: the app's (ios/ui_shell) and its two extensions', AutoFill's (mac/ui-shell/extensions/fill) and
+# sheet.blood, behind C, in one, so that the core is in the app once. `stand` and `ir` are the extensions' calls alone.
 #   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<std of the pinned compiler>
-#     sim, device   NEWFOLDER/libvulti_fill.a and vulti_fill.h, for build.sh
+#     sim, device   NEWFOLDER/libvulti_fill.a and its calls in vulti_fill.h (BloodApp.h is the same), for build.sh. NEWFOLDER/ws: the phone's own workspace, with the extensions' calls beside
 #     stand         for this machine over fill_stand.blood, for the tests of check/
 #     ir            anywhere: compiled for the iPhone up to Apple's linker, and which names are left for it
 # The app's name and ids are those of ios/ui_shell/workspace.sh, by the same patches: VB_APP_PATCHES=<a folder of N-app-*.patch> for others, as there. No window, no toolkit's C, no network is in it.
@@ -19,8 +20,15 @@ for p in ${VB_APP_PATCHES:+"$VB_APP_PATCHES"/[0-9]*-app-*.patch}; do
 done
 # The breaking scripts stand before the --, the patches after it.
 breaks=; while [ "$1" != -- ]; do breaks="$breaks $1"; shift; done; shift
-VB_FOR=ios "$root/blood/ui_app/workspace.sh" "$ws" "$@" > /dev/null
-cp "$root/ios/ui_shell/this_os.blood" "$ws/app/core/"
+one=; case $for in sim|device) one=yes ;; esac
+if [ -n "$one" ]; then
+    # The app's workspace, with its own patches (VB_APP_PATCHES) and, for a device, Apple's keys.
+    [ "$for" = device ] && VB_ENCLAVE=1 || VB_ENCLAVE=0
+    export VB_ENCLAVE; "$root/ios/ui_shell/workspace.sh" "$ws" > /dev/null
+else
+    VB_FOR=ios "$root/blood/ui_app/workspace.sh" "$ws" "$@" > /dev/null
+    cp "$root/ios/ui_shell/this_os.blood" "$ws/app/core/"
+fi
 cp "$fill/fill_ext.blood" "$here/sheet.blood" "$here/sheet_ext.blood" "$ws/app/"
 if [ "$for" = stand ]; then cp "$fill/fill_stand.blood" "$fill/fill_stock.blood" "$ws/app/"; else cp "$fill/fill_mac.blood" "$ws/app/"; fi
 rm -rf "$ws/app/tests"
@@ -36,6 +44,13 @@ stand, apple = re.search(r'system = "(.*?)" if sys\.argv\[2\] == "stand" else ""
 for f, n in [("fill_ext", 7), ("sheet_ext", 6)]: change(ws / f"app/{f}.blood", "provide { SYSTEM }", "provide { " + (stand if which == "stand" else apple) + " }", n)
 # The iPhone's words and order.
 change(ws / "app/fill_ext.blood", "app.fill.panel(p.flow)", "app.fill.phone_panel(p.flow)")
+if which in ("sim", "device"):
+    # Beside the app: its constants stay as they are, and the extensions' calls take the phone's shared service, where the Mac's take the Mac's.
+    change(ws / "app/fill_mac.blood", "app.own_name.SHARED.clone()", "app.own_name.PHONE_SHARED.clone()")
+    if not re.search(r'(?m)^pub const PHONE_SHARED: str = ".+"$', (ws / "app/core/own_name.blood").read_text()): sys.exit("lib: no PHONE_SHARED in own_name.blood")
+    change(ws / "app/package.blood", 'symbols: ["vc_*"', 'symbols: ["vc_*", "vulti_fill_*", "vulti_sheet_*"')
+    if (ws / "app/package.blood").read_text().count('"ui_keys"') != 1: sys.exit("lib: the app has no ui_keys")
+    sys.exit(0)
 own = ws / "app/core/own_name.blood"; t = own.read_text()
 if m := re.search(r'^pub const PHONE_SHARED: str = "(.*)"$', t, re.M): own.write_text(re.sub(r'(?m)^pub const SHARED: str = ".*"$', f'pub const SHARED: str = "{m[1]}"', t))
 # What Apple calls back in the shell's other parts, and those that name what iOS has not.
@@ -64,8 +79,13 @@ case $for in
     ir) t=ios-arm64 ;;
     *) echo "lib: $for is not one of the four" >&2; exit 1 ;;
 esac
-if [ "$for" != ir ]; then
-    blood build app.fill_ext --release ${OPT:+--opt "$OPT"} ${t:+--target $t} --emit staticlib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_fill.a"
+if [ -n "$one" ]; then
+    # What the host in Objective-C asks of the runtime it asks by Blood's own names (BloodView.m), so there is no --rt-prefix.
+    blood build app --release --target $t --emit staticlib --emit-header "$out/BloodApp.h" -o "$out/libvulti_fill.a"
+    cp "$out/BloodApp.h" "$out/vulti_fill.h"; exit 0
+fi
+if [ "$for" = stand ]; then
+    blood build app.fill_ext --release ${OPT:+--opt "$OPT"} --emit staticlib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_fill.a"
     exit 0
 fi
 # Only Apple's linker can make the library: here its parts are compiled, and looked at. It is asked where Apple's SDK is, and takes nothing out of it.

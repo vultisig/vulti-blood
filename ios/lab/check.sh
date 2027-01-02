@@ -52,8 +52,9 @@ class Project:
     def files(s, target): return [re.search(r"path = \"?([^\";]+)", s.o[re.search(r"fileRef = ([0-9A-F]{24})", s.o[f])[1]])[1] for p in s.list(target, "buildPhases") for f in s.list(p, "files") if "fileRef" in s.o[f] and "path" in s.o[re.search(r"fileRef = ([0-9A-F]{24})", s.o[f])[1]]]
 def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pbxproj")
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
-ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
-ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
+ok("the app's target", app); f = p.files(app); ok("its program is program.m, and the rest the framework that the extensions have", [x for x in f if x.endswith((".m", ".swift"))] == ["../source/ios/ui_shell/program.m"] and any("VultiFill.framework" in x for x in f) and "libapp.a" not in p.t); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
+made = (Path(sys.argv[2]) / "ios/ext/build.sh").read_text()
+ok("the framework has the watch's side", "WatchSeam.m" in made and all(f"-framework {x}" in made for x in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
 flags = (Path(sys.argv[2]) / "ios/link-flags").read_text().strip()
 for name in ("VultiBlood", "VultiAutoFill", "VultiShare"):
     s = p.settings(p.named("PBXNativeTarget", name)); r = [x for x in s if f'VB_SMALLER = "{flags}";' in x]
