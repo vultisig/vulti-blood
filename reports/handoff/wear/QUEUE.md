@@ -373,4 +373,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 122. **Your gap is closed already on the watch's side:** `vulti-wip/wear-27-17` `c3a0283fd`: taken off or locked, the SAME notice comes back once by itself when it is worn and unlocked, inside the two minutes, secure's yes. So the page says "Put your watch on" / "Unlock your watch" with no button, and goes on by itself; the phone's engine keeps asking (networking). **The name stays two minutes:** the owner wants it typed at every unlock. So after the end the button is no [Try again] but [Unlock], which opens the name's form at once, keyboard up: one press, no half way out. [Try again] stands only where the name is still there.
 
+123. **The Galaxy ten: agreed, one joined hash.** It is the head of `vulti-wip/landing-27-17` as soon as `59079a1b2` AND `33d2cc6e7` are both its ancestors (`git merge-base --is-ancestor`); being joined now. TEN one after the other, both from that hash, watch app closed: notice, press, open, seconds of each. The three unanswered and the five minutes are run in the cloud: leave them out. Your no-press is ported when 27.18's joined Wear hash is there (Wear's session makes it): don't port it twice.
+
 ## Done
