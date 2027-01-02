@@ -3347,6 +3347,7 @@ fn steps_apart(mut t: app.two_tests.Two, mut n: app.two_tests.Two, mut w: Wrist)
         if !apart.is_empty() { return "$step: $apart" }
         if seen(mut t.a).lower().contains("watch") { return "$step names a watch" }
         if t.a.screen != n.a.screen { return "$step: another page" }
+        if step == "the check refused" && t.a.screen != (app.Screen.System { screen: .NotChecked { no_lock: false } }) { return "$step: not its page" }
     }
     ""
 }
@@ -3379,7 +3380,7 @@ test "each locked page and the steps to the check are the same with a watch and 
             go(mut t, mut w, 4)?
             n.both(4)
             assert t.a.system.cosign.helped && !n.a.system.cosign.helped && t.a.main_one == one && n.a.main_one == one
-            // The person says no at the check: so both are back at the locked home, and nothing was said of what would have come.
+            // The person says no at the check: both stand at the same page, and nothing was said of what would have come.
             says(t, false)
             says(n, false)
             for bits in [REACH | PAIRED | APP_, PAIRED | APP_ | SEEKS, PAIRED | APP_, 0u8, PAIRED | APP_ | NOT_ALLOWED, PAIRED | APP_ | OFF, PAIRED | APP_ | NONE] {
@@ -4960,7 +4961,7 @@ test "the offer of a watch after an unlock: one line with the watch's name, Turn
 // ------------------------------------------------------- the name, typed once
 
 /// A phone: its clock that counts sleep, and its picture chooser, which answers when the test says so.
-struct Phone { at: u64 = 5000000, last: u64 = 0, came: Option<ui_shell.jobs.Answer> = .None, clock: bool = true, away: bool = false }
+struct Phone { at: u64 = 5000000, last: u64 = 0, came: Option<ui_shell.jobs.Answer> = .None, clock: bool = true, away: bool = false, no_lock: bool = false }
 layer Chooser(p: std.sync.Shared<std.sync.Mutex<Phone>>): app.host.Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         let j = move job
@@ -4976,6 +4977,7 @@ layer Chooser(p: std.sync.Shared<std.sync.Mutex<Phone>>): app.host.Host {
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
     fn now(ask: app.host.Now) -> app.host.Said {
         if ask is .PutAway { return std.sync.Shared.with_mutex<Phone, app.host.Said>(p, |mut x: Phone| -> app.host.Said { if x.away { .Yes } else { .No } }) }
+        if ask is .NoScreenLock { return std.sync.Shared.with_mutex<Phone, app.host.Said>(p, |mut x: Phone| -> app.host.Said { if x.no_lock { .Yes } else { .No } }) }
         if !(ask is .Boot) { return .No }
         std.sync.Shared.with_mutex<Phone, app.host.Said>(p, |mut x: Phone| -> app.host.Said { if x.clock { .Text { text: "${x.at * 1000000}" } } else { .Failed } })
     }
@@ -5259,5 +5261,183 @@ test "Try again asks by the one name that is kept; after the app was left there 
         go(mut t, mut w, 6, 400)?
         assert t.a.open.there() && !t.a.name_held() && w.asked("cosign_unlock") == asked + 2
         t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+// ------------------------------------------------- the check after the name is not passed
+
+const CONFIRM: str = "AXHeading Confirm it's you to unlock"
+fn sets_lock(p: std.sync.Shared<std.sync.Mutex<Phone>>, none: bool) { std.sync.Shared.with_mutex<Phone, ()>(p, |mut x: Phone| { x.no_lock = none }) }
+fn checks(t: app.two_tests.Two) -> u64 { std.sync.Shared.with_mutex<app.device.Soft, u64>(t.ka, |mut k: app.device.Soft| -> u64 { k.checks }) }
+fn stays(s: app.App, no_lock: bool) -> bool { s.screen == (app.Screen.System { screen: .NotChecked { no_lock } }) }
+/// The name given, and a no at the check.
+fn refused(mut t: app.two_tests.Two, p: std.sync.Shared<std.sync.Mutex<Phone>>, name: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    says(t, false)
+    do(mut t, .AskUnlock)
+    t.a.typed[app.NAME].set(name)
+    do(mut t, .Submit)
+    for _ in 0..3 { work_on(mut t, p) }
+}
+
+test "a check that is not passed stays on a page of its own: one line, Try again, the picture key; the check is asked for anew by the kept name, which gets no more time, and the picture key's page is the home's" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Android, app.os.Os.Ios, app.os.Os.Mac] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let p = phone()
+            defer std.sync.Shared.release_mutex<Phone>(move p)
+            one_locked(mut t, p)?
+            t.a.words.os = os
+            let n = checks(t)
+            refused(mut t, p, NAME)
+            let x = seen(mut t.a)
+            assert stays(t.a, false) && checks(t) == n + 1 && !t.a.open.there() && t.a.flow.stored.vault == 0
+            assert has(x, CONFIRM) && has(x, "AXButton Try again") && has(x, "AXButton Use picture key") && has(x, "AXButton Cancel") && !x.contains(NAME)
+            assert t.a.name_held() && t.a.typed[app.NAME].is_empty()
+            // A no again, and again: the two minutes are the first one's.
+            for i in 0..2u64 {
+                passes(p, 50000)
+                do(mut t, .System { msg: .CheckAgain })
+                for _ in 0..3 { work_on(mut t, p) }
+                assert stays(t.a, false) && checks(t) == n + 2 + i && t.a.name_held()
+            }
+            // A yes: what an unlock with this name leads to, and the name is there for it.
+            says(t, true)
+            do(mut t, .System { msg: .CheckAgain })
+            for _ in 0..3 { work_on(mut t, p) }
+            assert t.a.screen == .KeyOpen && t.a.name_held() && checks(t) == n + 4
+            do(mut t, .Done)
+            // The name is gone after its time: its form comes, and nobody is checked before it is given.
+            refused(mut t, p, NAME)
+            passes(p, 70000)
+            do(mut t, .System { msg: .CheckAgain })
+            work_on(mut t, p)
+            assert stays(t.a, false) && t.a.name_held()
+            passes(p, 50001)
+            work_on(mut t, p)
+            assert stays(t.a, false) && !t.a.name_held()
+            let m = checks(t)
+            do(mut t, .System { msg: .CheckAgain })
+            work_on(mut t, p)
+            assert t.a.screen == (app.Screen.VaultName { create: false }) && checks(t) == m
+            do(mut t, .Done)
+            // The picture key as from the home: with no name, for nobody was checked. Cancel: the home.
+            refused(mut t, p, NAME)
+            do(mut t, .System { msg: .KeyInstead })
+            work_on(mut t, p)
+            assert t.a.screen == .KeyOpen && !t.a.name_held() && !t.a.open.there()
+            do(mut t, .Done)
+            refused(mut t, p, NAME)
+            do(mut t, .Done)
+            work_on(mut t, p)
+            assert t.a.screen == .Locked && !t.a.name_held()
+            // An iPhone's app that is left: the home as well.
+            refused(mut t, p, NAME)
+            t.a.left_page()
+            assert t.a.screen == .Locked && !t.a.name_held()
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the page of a check that is not passed is drawn and read aloud alike for the vault's name, another one's and one that no vault has, with a screen lock and with none" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for none_set in [false, true] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let n = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move n)
+            // No vault at all behind it.
+            let e = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move e)
+            let p = phone()
+            defer std.sync.Shared.release_mutex<Phone>(move p)
+            one_locked(mut t, p)?
+            one_locked(mut n, p)?
+            one_locked(mut e, p)?
+            let gone = std.mem.replace(mut e.da, app.two_tests.files())
+            std.sync.Shared.release_mutex<app.device.Files>(move gone)
+            sets_lock(p, none_set)
+            refused(mut n, p, NAME)
+            assert stays(n.a, none_set)
+            for name in ["some other name", "q", NAME] {
+                refused(mut t, p, name)
+                assert unlike(mut t.a, mut n.a) == "" && t.a.name_held() == n.a.name_held()
+                refused(mut e, p, name)
+                assert unlike(mut t.a, mut e.a) == "" && t.a.name_held() == e.a.name_held()
+            }
+            e.end()
+            n.end()
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a phone with no screen lock says so, with the picture key and no Try again; once it has one, the check can be asked for" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Android, app.os.Os.Ios] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let p = phone()
+            defer std.sync.Shared.release_mutex<Phone>(move p)
+            one_locked(mut t, p)?
+            t.a.words.os = os
+            sets_lock(p, true)
+            refused(mut t, p, NAME)
+            let x = seen(mut t.a)
+            assert stays(t.a, true) && !t.a.name_held() && t.a.typed[app.NAME].is_empty()
+            assert has(x, "AXHeading Set a screen lock to use Unlock") && has(x, "AXButton Use picture key") && !x.contains("Try again") && !has(x, CONFIRM)
+            let n = checks(t)
+            do(mut t, .System { msg: .CheckAgain })
+            work_on(mut t, p)
+            assert stays(t.a, true) && checks(t) == n
+            sets_lock(p, false)
+            work_on(mut t, p)
+            assert stays(t.a, false) && has(seen(mut t.a), "AXButton Try again")
+            do(mut t, .System { msg: .CheckAgain })
+            work_on(mut t, p)
+            assert t.a.screen == (app.Screen.VaultName { create: false }) && checks(t) == n
+            do(mut t, .Done)
+            sets_lock(p, true)
+            refused(mut t, p, NAME)
+            do(mut t, .System { msg: .KeyInstead })
+            work_on(mut t, p)
+            assert t.a.screen == .KeyOpen && !t.a.open.there()
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a watch is asked nothing and named nowhere while a check is not passed, near or away; after a yes it is asked once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Android, app.os.Os.Ios] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            helped(mut t, mut w)?
+            locked(mut t, mut w)?
+            let n = w.asked("cosign_unlock")
+            for bits in [REACH | PAIRED | APP_, PAIRED | APP_, 0u8] {
+                state(mut t, bits)
+                says(t, false)
+                unlock(mut t)
+                go(mut t, mut w, 12, 400)?
+                let x = seen(mut t.a)
+                assert stays(t.a, false) && has(x, CONFIRM) && !x.lower().contains("watch") && w.asked("cosign_unlock") == n && t.a.flow.stored.vault == 0
+                do(mut t, .System { msg: .KeyInstead })
+                go(mut t, mut w, 4, 400)?
+                assert t.a.screen == .KeyOpen && w.asked("cosign_unlock") == n
+                do(mut t, .Done)
+                go(mut t, mut w, 2, 400)?
+            }
+            state(mut t, REACH | PAIRED | APP_)
+            says(t, true)
+            unlock(mut t)
+            go(mut t, mut w, 8, 400)?
+            assert w.asked("cosign_unlock") == n + 1 && t.a.open.there()
+            t.end()
+        }
     } catch { e => app.devices_tests.told(e) } }
 }

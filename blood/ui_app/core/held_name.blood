@@ -10,6 +10,9 @@
 // Lock, as the screen goes off or is locked, as the computer sleeps and as another user's session comes to the front (each is a Lock, `App.heed`), as the app is hidden
 // (`app.host.Now.PutAway`: a Mac's alone, the others have no such thing), as its window is closed, at Cancel, with its page, and after the two minutes.
 //
+// A check that was not passed keeps it too, for the one thing "Try again" on that page does: to ask for the check anew (`not_passed`). It opens nothing and looks up nothing
+// there, the picture key's page does not get it, and each try has what is left of the two minutes from the first.
+//
 // It is the one copy: the picture key's page opens with it, and "Try again" beside a watch asks by it.
 //
 // What a phone's shell tells, each as it happens:
@@ -33,6 +36,8 @@ pub struct HeldName {
     priv text: str = ""
     /// Its end.
     priv until: u64 = 0
+    /// The end of a name that is asked by again: a check that is not passed gives it no more time. 0: a name that was typed just now.
+    priv ends: u64 = 0
     /// Its one chooser has been opened, and is open.
     priv used: bool = false, priv open: bool = false
     /// Until when the other of the two has to come: the answer, or the app to the front. 0: nothing is waited for.
@@ -45,6 +50,10 @@ pub struct HeldName {
 pub fn App.name_held(s: App) -> bool { !s.held_name.text.is_empty() }
 /// For another try on the same page ("Try again"). SECRET: the caller wipes it. "": it is gone.
 pub fn App.name_copy(s: App) -> str { vault.text.own(s.held_name.text) }
+
+fn App.name_end(s: App) -> u64 { s.held_name.until }
+/// Right after `stop`, before the check is asked for again.
+fn App.name_ends(mut s: App, at: u64) { s.held_name.ends = at }
 
 fn name_time() -> Option<u64> needs { app.host.Host } {
     let t = app.host.Host.now(.Boot)
@@ -61,6 +70,18 @@ fn hold_name(mut s: App, name: str) needs { app.host.Host } {
     if s.held_name.hidden { s.held_name.second = now + SECOND }
     s.held_name.until = now + NAME_KEPT
     s.held_name.text = vault.text.own(name)
+}
+
+/// The check was not passed, or nobody could be asked. Nothing was looked up, so the page is the same for a name that no vault here has; what the unlock had begun is over.
+fn not_passed(mut s: App, name: str) needs { app.host.Host } {
+    let ends = s.held_name.ends
+    s.stop()
+    s.typed[NAME].wipe()
+    let no_lock = app.host.Host.now(.NoScreenLock).yes()
+    s.screen = .System { screen: .NotChecked { no_lock } }
+    if no_lock { return }
+    hold_name(mut s, name)
+    if ends != 0 && s.name_held() { s.held_name.until = std.num.min(s.held_name.until, ends); name_clock(mut s) }
 }
 
 pub fn drop_name(mut s: App) {
@@ -131,10 +152,12 @@ pub fn name_dark(mut s: App) { drop_name(mut s) }
 /// Each turn, at its beginning and at its end.
 fn name_round(mut s: App) needs { app.host.Host } {
     name_clock(mut s)
+    // The phone has a lock now: its check can be asked for.
+    if s.screen == (Screen.System { screen: .NotChecked { no_lock: true } }) && !app.host.Host.now(.NoScreenLock).yes() { s.screen = .System { screen: .NotChecked { no_lock: false } }; s.version += 1 }
     if !s.name_held() { return }
     let on = match s.screen {
         .Hosting | .KeyOpen | .Working { .. } | .EmergencyOpen { .. } => !s.open.there()
-        .System { screen } => screen is .CodeOpen { .. }
+        .System { screen } => screen is .CodeOpen { .. } | .NotChecked { .. }
         _ => false
     }
     if !on { drop_name(mut s); return }

@@ -261,5 +261,8 @@
   "Unlock with your {0}?": "Sbloccare con {0}?",
   "Wear and unlock your watch": "Indossa e sblocca l’orologio",
   "Unlock with your watch?": "Sbloccare con l’orologio?",
-  "Unlock the vault to save them.": "Sblocca la cassaforte per salvarli."
+  "Unlock the vault to save them.": "Sblocca la cassaforte per salvarli.",
+  "Confirm it's you to unlock": "Conferma che sei tu per sbloccare",
+  "Set a screen lock to use Unlock": "Imposta un blocco schermo per sbloccare",
+  "Use picture key": "Usa la chiave immagine"
 }

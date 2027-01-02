@@ -916,7 +916,9 @@ fn ask_again(mut s: app.App) {
     if s.open.there() { return }
     // By the name that the unlock began with (core/held_name.blood). Wiped meanwhile, as the app was left: its page comes again, as after Unlock.
     let name = s.name_copy()
+    let end = s.name_end()
     s.stop()
+    s.name_ends(end)
     press_watch(mut s)
     call_watch(mut s)
     if name.is_empty() {

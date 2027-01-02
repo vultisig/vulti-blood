@@ -261,5 +261,8 @@
   "Unlock with your {0}?": "Ontgrendelen met je {0}?",
   "Wear and unlock your watch": "Horloge om en ontgrendeld",
   "Unlock with your watch?": "Ontgrendelen met je horloge?",
-  "Unlock the vault to save them.": "Ontgrendel de kluis om ze op te slaan."
+  "Unlock the vault to save them.": "Ontgrendel de kluis om ze op te slaan.",
+  "Confirm it's you to unlock": "Bevestig dat jij het bent om te ontgrendelen",
+  "Set a screen lock to use Unlock": "Stel een schermvergrendeling in om te ontgrendelen",
+  "Use picture key": "Gebruik afbeeldingssleutel"
 }

@@ -105,6 +105,8 @@ pub struct State {
     /// After an unlock: this phone has a watch that could help (watch-phone-ux.md, step 2). When is `watch_offer`'s; `page_round` leads there.
     /// `name`: the watch's, "" where it is not known.
     WatchOffer { name: str }
+    /// The person was asked who they are, and it was not passed: the unlock waits here for another try. `no_lock`: the phone has no lock of its own, and can ask nobody.
+    NotChecked { no_lock: bool }
     /// A one-device vault's code: its watch did not answer, or `hint` says what wants it.
     CodeOpen { hint: str, code: bool }
 }
@@ -177,6 +179,8 @@ pub enum Msg {
     AskReset { id: u8 }
     ResetCosigner { id: u8 }
     Watch { msg: WatchMsg }
+    /// On the page of a check that was not passed: the check anew, or the picture key.
+    CheckAgain, KeyInstead
     /// Export emergency key: its form, what the key goes into, and Export; and new keys for a vault on one device.
     KeyForm
     KeyKind { picture: bool }
@@ -207,7 +211,7 @@ pub enum Job {
 }
 pub enum Answer { Accounts { came: AccountAnswer }, Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer }, Bot { n: u64, yes: bool }, Box { events: std.bytes.Bytes }, KeySealed { sealed: app.export.Sealed, why: str }, NewKeys { made: app.renew.Made } }
 
-pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode | .WatchScan => "showqr", .KeyMaking | .WatchAdd | .WatchHelp | .WatchOpened { .. } => "working", .AddChoice => "adddevicechoice", .WatchStart | .WatchLater { .. } | .WatchOffer { .. } => "addwatch", .WatchSpare => "sparekey", .Welcome | .Permissions => "firstrun", .FillSteps => "firstfill", .CodeOpen { .. } => "codeopen" } }
+pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode | .WatchScan => "showqr", .KeyMaking | .WatchAdd | .WatchHelp | .WatchOpened { .. } => "working", .AddChoice => "adddevicechoice", .WatchStart | .WatchLater { .. } | .WatchOffer { .. } => "addwatch", .WatchSpare => "sparekey", .Welcome | .Permissions => "firstrun", .FillSteps => "firstfill", .CodeOpen { .. } => "codeopen", .NotChecked { .. } => "notchecked" } }
 
 fn help_window_on(mut s: app.App, on: bool) {
     s.system.about.browser_failed = false
@@ -281,6 +285,9 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .AskReset { id } => if s.open.there() && cosigner(s, id) is .Some(r) { if !r.left_out { if s.screen is .Finished { .. } { s.stop(); s.screen = .Unlocked }; s.sheet = .System { sheet: .AskReset { id } } } }
         .ResetCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskReset { id } }) { s.sheet = .None; s.todo.push(.System { work: .ResetCosigner { id } }) }
         .Watch { msg } => on_watch(mut s, msg)
+        .CheckAgain => if s.screen == (app.Screen.System { screen: .NotChecked { no_lock: false } }) { s.todo.push(.System { work: .AskWatchAgain }) }
+        // As from the locked home: that page asks for the name, the picture and its own check. What was typed here goes with nobody checked.
+        .KeyInstead => if not_checked(s) { s.stop(); s.screen = .KeyOpen }
         .Breach { on } => s.todo.push(.System { work: .Breach { on } })
         .BreachAgain => look_anew(mut s)
         .KeyForm => key_form(mut s, 0, mut c)
@@ -395,6 +402,7 @@ pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.I
         .WatchHelp => draw_waiting(s, mut v, "Adding a co-signer", "Now answer on the co-signer", c)
         .WatchOpened { title } => draw_watch_opened(s, mut v, title, c), .WatchOffer { name } => draw_watch_offer(s, mut v, name, c)
         .CodeOpen { hint, code } => draw_code_open(s, mut v, hint, code, c)
+        .NotChecked { no_lock } => draw_not_checked(s, mut v, no_lock, c)
     }
 }
 
