@@ -57,7 +57,7 @@ fn App.intro(s: App) -> Intro {
 }
 
 fn App.intro_moves(s: App) -> bool {
-    if s.still || s.menu != 0 || s.sheet != .None || s.asked_over() { return false }
+    if s.still || s.menu != 0 || s.sheet != .None || s.asked_over() || s.system.wrist.page.hidden { return false }
     let part = s.intro()
     part != .None && (part != s.lesson.part || s.lesson.seconds < 1.25)
 }

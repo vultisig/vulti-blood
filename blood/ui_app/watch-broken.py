@@ -7,6 +7,7 @@ from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
 N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
+G = "screens/d_watch_page.blood"
 # The engine: its switch is the phone's own, which a test's `go` sets.
 E = "core/watch_wrist.blood"
 # What, where, the expression as it is, the one in its place.
@@ -30,7 +31,7 @@ COPIES = [
     ("the new watch is not kept", W, 'k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true', 'if off { return false }; k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true', None, "    app.beside.change() { mut k => if off", "    let off = BROKEN\n    app.beside.change() { mut k => if off"),
     ("the linked device does not hear that it joined", W, "say_link(mut s, a.other, move o) }\n    }\n    a.end()\n    keep", "if !BROKEN { say_link(mut s, a.other, move o) } }\n    }\n    a.end()\n    keep", None),
     ("the files are not read again for the new watch", W, "    s.system.watch.again()\n", "    if !BROKEN { s.system.watch.again() }\n", None),
-    ("the watch is not asked at an unlock", W, "if s.system.watch.phone.is_empty() || (!s", "if BROKEN || s.system.watch.phone.is_empty() || (!s", None),
+    ("the watch is not asked at an unlock", W, "    ask_link(mut s, epoch, mark, now)\n    beside_ask(mut s)\n", "    if !BROKEN { ask_link(mut s, epoch, mark, now) }\n    beside_ask(mut s)\n", None),
     ("it is asked for a share of another time", W, "phone[0].unlock(share, open, epoch,", "phone[0].unlock(share, open, epoch + (if BROKEN { 1u32 } else { 0 }),", None),
     ("no code when the watch is silent", W, "if s.flow.stored.one_device() { watch_silent", "if s.flow.stored.one_device() && !BROKEN { watch_silent", None),
     ("no code when the watch is away", W, "    if one { watch_silent(mut s) }\n    one\n", "    if one && !BROKEN { watch_silent(mut s) }\n    one && !BROKEN\n", None),
@@ -77,6 +78,13 @@ COPIES = [
     ("setup: the backup's page is passed over", N, "return .Some(.KeepBackup) }", "return .Some(if BROKEN { .Unlocked } else { .KeepBackup }) }", None),
     ("setup: Lock leaves it on", S, "cell.clear() }\n    app.system.setup_over(mut s)\n", "cell.clear() }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None, "{ s.end_proof(); app.system.setup_over(mut s) }", "{ s.end_proof(); if !BROKEN { app.system.setup_over(mut s) } }"),
     ("a watch that never answers holds the idle lock off", W, "pub fn waits_for_person(s: app.App) -> bool { ", "pub fn waits_for_person(s: app.App) -> bool { if BROKEN { return false }; ", None),
+    ("the line goes as the next ask begins", G, "&& page.was != .Nothing\n", "&& page.was != .Nothing && !BROKEN\n", None),
+    ("a watch that is off or locked is told to open Vulti", G, 'p.why == "silent" { return .Some(word_stand(p.why)) }', 'p.why == "silent" { return .Some(if BROKEN { .Open } else { word_stand(p.why) }) }', None),
+    ("a watch that shows no notices is to be answered on", G, "if p.alerts == .Some(false) {", "if p.alerts == .Some(false) && !BROKEN {", None),
+    ("a watch that shows no notices for a while is to be answered on", G, 'p.why == "locked" || p.why == "silent"', 'p.why == "locked" || (p.why == "silent" && !BROKEN)', None),
+    ("Try again stands there while it asks by itself", G, 'why == "no" { .Declined } else { .Open }', 'why == "no" { .Declined } else if BROKEN && why == "over" { .Nobody } else { .Open }', None),
+    ("a watch that was off or locked at the last ask is said to need Vulti opened", G, "    if p.miss is .Nothing | .NoLink | .NoAnswer {\n", "    if p.miss is .Nothing | .NoLink | .NoAnswer && !BROKEN {\n", None),
+    ("after the two minutes the page waits for the watch's wearer, and has no Try again", G, "| .Far { .Nobody } else { x }", "| .Far { if BROKEN { x } else { .Nobody } } else { x }", None),
     ("it locks while a watch answers, as if nobody did anything", S, "app.system.wrist_on(s) && !waits,", "app.system.wrist_on(s) && !waits && !BROKEN,", None),
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
     ("a press asks a ninth time", W, "no_use && s.system.watch.phone[0].told <= ", "no_use && s.system.watch.phone[0].told <= (if BROKEN { 1 } else { 0 }) + ", None),
@@ -92,7 +100,7 @@ COPIES = [
     ("an Apple Watch gets a second notice of a press", W, "        if now >= until { return }\n", "        if now >= until { if !BROKEN { return }; until = now + CALLED_APPLE }\n", None),
     ("an Apple Watch gets a fourth notice in ten minutes", W, "if !s.system.watch.may_notice(now) { return }", "if !s.system.watch.may_notice(now) && !BROKEN { return }", None),
     ("an Android phone's fourth notice in ten minutes", W, "    let quiet = !s.system.watch.may_notice(watch_now(s))\n", "    let quiet = !s.system.watch.may_notice(watch_now(s)) && !BROKEN\n", None),
-    ("the page has no Try again when the last ask ran out", W, "            rest(mut s, !found)\n            if s.flow.stored.one_device()", "            rest(mut s, !found && !BROKEN)\n            if s.flow.stored.one_device()", None),
+    ("the page has no Try again when the last ask ran out", W, "                rest(mut s, true)\n                if later_code(s)", "                rest(mut s, !BROKEN)\n                if later_code(s)", None),
     ("a closed watch is asked a second time for a press", E, "(!p.quiet && !p.noticed)", "(!p.quiet && (!p.noticed || BROKEN))", None),
     ("an answer after the two minutes opens the vault", E, "    p.end_asking(now)\n    let id = m[1..HEAD].to_vec()\n", "    if !BROKEN { p.end_asking(now) }\n    let id = m[1..HEAD].to_vec()\n", None),
     ("a watch that comes to the front is not asked at once", E, "p.reached(now); p.ask_unlock(now) },", "p.reached(now); if !BROKEN { p.ask_unlock(now) } },", None),
@@ -128,7 +136,7 @@ COPIES = [
     ("one that keeps to the mark is not asked on", E, "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one())", "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one() && !BROKEN)", None),
     ("one that does not keep to it is asked on", E, "{ for k in p.keeps { if k == id { return true } } }; false }", "{ for k in p.keeps { if k == id { return true } } }; BROKEN }", None),
     ("a no with its word is not taken for one", E, 'word != "no" }', '(word != "no" || BROKEN) }', None),
-    ("the page does not say that the watch may be off", W, "{ return if silent_long(s) {", "{ return if silent_long(s) && !BROKEN {", None),
+    ("the page does not say that the watch may be off", G, "return if silent_long(s) {", "return if silent_long(s) && !BROKEN {", None),
     ("nor is it drawn again for that", W, "s.system.wrist.worded = word; s.version += 1 }", "s.system.wrist.worded = word; if !BROKEN { s.version += 1 } }", None),
     ("the page stays at no watch though one is paired", W, "w.phone.is_empty() || !w.paired || w.trouble & 64 != 0 {", "w.phone.is_empty() || !w.paired || w.trouble & 64 != 0 || BROKEN {", None),
     ("after a no there is no asking again", W, "    s.system.wrist.add_again = adding && s.open.there()\n", "    s.system.wrist.add_again = adding && s.open.there() && !BROKEN\n", None),
