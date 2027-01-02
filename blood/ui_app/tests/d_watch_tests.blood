@@ -1094,7 +1094,7 @@ test "a press asks a watch with Vulti in front eight times and no more, three se
     } catch { e => app.devices_tests.told(e) } }
 }
 
-test "three times too far in a row and it is not asked by itself; one that was only locked between them counts anew; the line says to bring it closer" {
+test "too far, and it is asked on for the two minutes, eight times at the most: held near after one of them it opens the vault with nothing pressed here; the line says to bring it closer" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let w = Wrist.new()?
         defer w.end()
@@ -1104,17 +1104,19 @@ test "three times too far in a row and it is not asked by itself; one that was o
         w.refuses = true
         w.why = "far"
         unlock(mut t)
-        assert asked_at(mut t, mut w, 500)?.len() == 3 && app.system.watch_over(t.a) && app.system.watch_do(t.a) == "Bring your watch closer"
+        let at = asked_at(mut t, mut w, 620)?
+        assert at.len() == 8 && at[7] > 80_000 && at[7] < 120_000 && app.system.watch_over(t.a) && app.system.watch_do(t.a) == "Bring your watch closer"
+        for i in 1..8u64 { assert at[i] >= at[i - 1] + 3000 }
         watch(mut t, .Again)
         let n = w.asked("cosign_unlock")
-        while w.asked("cosign_unlock") < n + 2 { go(mut t, mut w, 1, 200)? }
-        w.why = "locked"
-        while w.asked("cosign_unlock") < n + 3 { go(mut t, mut w, 1, 200)? }
-        w.why = "far"
-        assert asked_at(mut t, mut w, 400)?.len() == 3 && app.system.watch_over(t.a)
+        while w.asked("cosign_unlock") < n + 5 { go(mut t, mut w, 1, 200)? }
+        w.refuses = false
+        go(mut t, mut w, 110, 200)?
+        assert t.a.open.there() && w.asked("cosign_unlock") == n + 6
         // The link goes before an answer, again and again: that is no "too far".
-        watch(mut t, .Again)
+        locked(mut t, mut w)?
         w.mute = true
+        unlock(mut t)
         for _ in 0..4 {
             go(mut t, mut w, 4, 200)?
             state(mut t, PAIRED | APP_)
@@ -1503,7 +1505,7 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
             do(mut t, .Done)
             go(mut t, mut w, 3, 300)?
         }
-        // Too far at the press: its press stands for a while, so the next asks of the same mark come three seconds apart; three times, as ever.
+        // Too far at the press: its press stands for a while, so the next two asks of the same mark come three seconds apart, and later ones as ever, eight in all.
         t.a.system.watch.notices = []
         w.mute = false
         w.refuses = true
@@ -1516,8 +1518,8 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
         kind(mut t, 7)
         let at: Vec<u64> = []
         let k = w.asked("cosign_unlock")
-        for _ in 0..200 { let was = w.asked("cosign_unlock"); let held = t.a.system.watch.phone[0].held; if !held { kind(mut t, 7) }; go(mut t, mut w, 1, 200)?; if w.asked("cosign_unlock") > was { at.push(t.a.system.watch.now); assert app.system.watch_do(t.a) == (if at.len() == 1 { "" } else { "Bring your watch closer" }) } }
-        assert at.len() == 3 && w.asked("cosign_unlock") == k + 3
+        for _ in 0..600 { let was = w.asked("cosign_unlock"); let held = t.a.system.watch.phone[0].held; if !held { kind(mut t, 7) }; go(mut t, mut w, 1, 200)?; if w.asked("cosign_unlock") > was { at.push(t.a.system.watch.now); assert app.system.watch_do(t.a) == (if at.len() == 1 { "" } else { "Bring your watch closer" }) } }
+        assert at.len() == 8 && w.asked("cosign_unlock") == k + 8
         for i in 1..3u64 { assert at[i] >= at[i - 1] + 3000 && at[i] <= at[i - 1] + 4500 }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
@@ -1980,12 +1982,13 @@ fn sought(mut t: app.two_tests.Two, os: app.os.Os) needs { key_shares.Vc, std.sy
     let cancelled = w.asked("cosign_unlock")
     go(mut t, mut w, 5, 1000)?
     assert t.a.screen == .Locked && w.asked("cosign_unlock") == cancelled && t.a.flow.stored.vault == 0 && !t.a.system.wrist.later
-    // It never comes near: three times it says so, then the page says what to do and nobody is asked by itself any more.
+    // It never comes near: eight times it says so, and after the two minutes nobody is asked by itself any more. The page says what to do from the first one on.
     unlock(mut t)
     go(mut t, mut w, 2)?
-    go(mut t, mut w, 40, 1000)?
+    for _ in 0..115 { go(mut t, mut w, 1, 1000)?; assert app.system.watch_do(t.a) == "Bring your watch closer" }
+    go(mut t, mut w, 6, 1000)?
     let last = w.asked("cosign_unlock")
-    assert last == cancelled + 3
+    assert last == cancelled + 8
     assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Ask your watch again")
     // Why, under it; it is for no other page.
     assert app.system.watch_do(t.a) == "Bring your watch closer" && has(seen(mut t.a), "AXStaticText Bring your watch closer") && has(seen(mut t.a), "AXButton Try again")
@@ -2024,14 +2027,14 @@ fn sought(mut t: app.two_tests.Two, os: app.os.Os) needs { key_shares.Vc, std.sy
         do(mut t, .Submit)
         let from = w.asked("cosign_unlock")
         let all = ""
-        for _ in 0..40 { 
+        for _ in 0..125 {
             go(mut t, mut w, 1, 1000)?
             let (on, asks, line) = (t.a.screen.kind(), w.asked("cosign_unlock") - from, "${app.system.watch_beside(t.a)} ${app.system.watch_do(t.a)}")
             all = "$all$on $asks $line;"
         }
         ways.push(all)
     }
-    assert ways[0] == ways[1] && ways[0].contains(" 3 ") && !ways[0].contains(" 4 ")
+    assert ways[0] == ways[1] && ways[0].contains(" 8 ") && !ways[0].contains(" 9 ")
     // The other device is first: the watch is asked no more.
     do(mut t, .Done)
     go(mut t, mut w, 2)?

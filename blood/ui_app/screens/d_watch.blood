@@ -21,8 +21,6 @@ const SEEK: u64 = 120000
 /// A watch with Vulti in front is asked so often in it, without a touch there, each time with a nearby check of its own: 8 times. So long after the last ask at the least, and
 /// later and later, so that a watch that comes near after a minute and a half is asked still.
 const ASK_AGAIN: [u64; 7] = [3000, 6000, 8000, 10000, 15000, 20000, 25000]
-/// That often in a row it said that it is too far: then none goes by itself.
-const TOO_FAR: u64 = 3
 /// Once the asking is over the page looks on for the link alone: an Android phone is on the air for `REST_CALLED`, every `REST_EACH`.
 const REST_EACH: u64 = 15000
 const REST_CALLED: u64 = 4000
@@ -564,7 +562,7 @@ fn beside_code(mut s: app.App) needs { app.device.Keys, app.link.Link, key_share
     s.system.watch.at(at)
 }
 fn seek_over(mut s: app.App) { s.system.wrist.seek = 0; s.system.wrist.next_ask = 0; s.system.wrist.asked_before = false; s.system.wrist.rests = false; s.system.wrist.recall = 0 }
-/// After the last ask of this press, or so many "too far", the link is kept and the page has "Try again".
+/// After the last ask of this press the link is kept and the page has "Try again".
 fn rest(mut s: app.App, on_page: bool) {
     seek_over(mut s)
     s.system.watch.call = 0
@@ -574,7 +572,7 @@ fn rest(mut s: app.App, on_page: bool) {
 }
 /// Whether the watch is asked again after an ask that came to nothing: in its time, and never after a no of its wearer, or a vault that it does not help. One that showed a
 /// notice for this press is asked again once its app is in front (`Phone.may_ask`).
-fn seeks_on(s: app.App) -> bool { watch_now(s) < s.system.wrist.seek && !s.system.wrist.declined && !s.system.watch.phone.is_empty() && !s.system.watch.phone[0].no_use && s.system.watch.phone[0].told <= ASK_AGAIN.len() && s.system.wrist.fars < TOO_FAR }
+fn seeks_on(s: app.App) -> bool { watch_now(s) < s.system.wrist.seek && !s.system.wrist.declined && !s.system.watch.phone.is_empty() && !s.system.watch.phone[0].no_use && s.system.watch.phone[0].told <= ASK_AGAIN.len() }
 /// The soonest that it is asked again: by how often it was, from when it had the last question.
 fn next_time(s: app.App, soon: bool) -> u64 {
     let (told, at) = (s.system.watch.phone[0].told, s.system.watch.phone[0].told_at)
@@ -966,7 +964,8 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
                 // The next ask has a session of its own, and with it a check of its own of how near the watch is: nothing of this one is used again. One that had no question
                 // yet stays: that the link took so long costs nothing.
                 let now = watch_now(s)
-                let stands = s.system.watch.phone[0].press_stands()
+                // One that was pressed too far away keeps that press for half a minute: the next two asks come soon.
+                let stands = s.system.watch.phone[0].press_stands() && s.system.watch.phone[0].told <= 2
                 if !went { s.system.watch.phone[0].between = true } else { s.system.watch.phone[0].begin_anew(now) }
                 s.system.wrist.next_ask = if went { next_time(s, stands) } else { now + 1 }
                 s.system.wrist.asked_before = true
