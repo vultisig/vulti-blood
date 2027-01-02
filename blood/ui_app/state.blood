@@ -169,6 +169,8 @@ pub enum Msg {
     /// One of the ways of 2FA that the menu shows.
     Way { n: u64 }
     Letter { letter: str }
+    /// The same by the tile's own key: the focus goes along to the first row that it opened.
+    LetterKey { letter: str }
     Fold { key: str }
     More
     Wheel { dy: f32 }
@@ -573,6 +575,12 @@ pub struct App {
     left_idle: u64 = 0
     /// The check that was kept for the vault, or for a run that has ended, is to be let go of (`work`).
     let_key: bool = false
+    /// When the person last said yes to a check that counts for what comes soon after (`App.check_holds`), 0: none does. `check_asked`: when the check of an
+    /// unlock that is still going on was begun.
+    check_at: u64 = 0
+    check_asked: u64 = 0
+    /// The job that asks the person for the CSV.
+    csv_asked: u64 = 0
     /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
     heeding: bool = false
     /// A Lock came while the vault opened to a page with a new key: it locks once that page is left, or as its time is up (`App.lock_due`).
@@ -659,6 +667,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
+    s.check_asked = 0
     s.incoming.reading = false
     s.let_key = true
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
@@ -758,6 +767,7 @@ pub fn App.close(mut s: App) {
     s.forget_drawn = true
     s.is_left = false
     s.left_idle = 0
+    s.check_over()
     s.let_key = true
     for x in mut s.ways { x.wipe() }
     s.ways = []
@@ -1084,13 +1094,18 @@ fn App.lay_out(mut s: App) {
     s.version += 1
 }
 
-/// Scrolls to what the letters' tiles opened: the line under them.
-fn App.to_letter(mut s: App) {
+/// A letter's tile. What it opened comes to the top, and is its first row; closed again, the list stays where it is.
+fn open_letter(mut s: App, letter: str) -> Option<u64> {
+    s.letter = if s.letter == letter { "" } else { letter.clone() }
+    s.lay_out()
+    if s.letter.is_empty() { return .None }
     let y: i64 = 0
     for i in 0..s.lines.len() {
         y += ui.engine.units(s.high_at(i))
-        if s.lines[i] is .Tiles { let _ = s.list.scroll_to(y); return }
+        // The tile itself is out of sight now: with the focus left on it, Tab would begin at the window's first button again.
+        if s.lines[i] is .Tiles { let _ = s.list.scroll_to(y); let to = s.row_after(i, .Down); return if to == i { .None } else { .Some(to) } }
     }
+    .None
 }
 
 /// Another search, sort or kind: from the first rows again.
@@ -1432,12 +1447,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Sort { by } => { s.menu = 0; if by <= list_model.RETIRED { s.sort = by; s.anew() } }
         .Kind { kind } => { s.menu = 0; if kind <= list_model.ALL { s.kind = kind; s.way = .None; s.anew() } }
         .Way { n } => { s.menu = 0; if n < s.ways.len() { s.way = .Some(s.ways[n].clone()); s.kind = list_model.CODES; s.anew() } }
-        .Letter { letter } => {
-            s.letter = if s.letter == letter { "" } else { letter }
-            s.lay_out()
-            // What a letter opened comes to the top; closed again, the list stays where it is.
-            if !s.letter.is_empty() { s.to_letter() }
-        }
+        .Letter { letter } => { let _ = open_letter(mut s, letter) }
+        .LetterKey { letter } => if open_letter(mut s, letter) is .Some(i) { c.focus(s.row_id(i)) }
         .Fold { key } => {
             if s.folded.contains(key) { s.folded.retain { k => k != key } } else { s.folded.push(key) }
             s.lay_out()
@@ -1692,6 +1703,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }
             // A phone is told by its own host, which begins the network anew (`Road.woke`).
             if info.focused && !s.frontmost && !s.words.os.phone() { s.sharing.auto.front = true; s.rang = true }
+            if !info.focused && s.frontmost { s.check_over() }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()

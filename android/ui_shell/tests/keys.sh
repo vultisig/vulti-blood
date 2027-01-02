@@ -118,6 +118,38 @@ public class T {
         }
         slots.delete(); slots.createNewFile(); has.remove("vulti-quick"); DeviceKeys.quietly(c); ok(makes == n && !has.contains("vulti-quick"), "a folder that cannot be looked into may hold a vault"); slots.delete(); has.add("vulti-quick");
         new File(c.dir, "slot-key").delete(); new File(c.dir, "slot-key").mkdir(); ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY, "the note cannot be written: the app begins all the same");
+        // The folder is empty and the keys are there, on a phone whose app was never updated: whatever took the files, no key goes after them (a red of 2 January 2027).
+        // own_keys.blood asks `orphaned` before it says that there is no vault, and then begins as where one is.
+        File kept = c.dir; Set<String> before = new TreeSet<>(has), held; Files.copy(new File(kept, "identity-pq.bin").toPath(), new File(kept, "empty.bin").toPath()); c.dir = new File(kept, "empty"); c.dir.mkdir(); n = makes;
+        ok(DeviceKeys.orphaned(c) && lost(DeviceKeys.begin(c, true, fresh)).equals("identity-pq.bin\n") && makes == n && has.equals(before) && c.dir.list().length == 0, "an empty folder beside the keys: it is said, the file is named, and no key is made or deleted");
+        ok(DeviceKeys.begin(c, false, fresh)[0] == DeviceKeys.READY && makes == n + 1 && has.equals(before) && new File(c.dir, "identity-pq.bin").length() == 60 && !DeviceKeys.orphaned(c), "the same, and the person begins anew: the seed's key and its file are made, the others stay");
+        ok(DeviceKeys.begin(c, false, fresh)[0] == DeviceKeys.READY && makes == n + 1, "and the next start finds them");
+        // What is no answer is none: nothing is made and nothing goes.
+        new File(c.dir, "identity-pq.bin").delete(); new File(c.dir, "identity-pq.bin").mkdir(); n = makes;
+        for (int i = 0; i < 2; i++) {
+            int threwAll = 0;
+            try { DeviceKeys.orphaned(c); } catch (Exception e) { threwAll++; } try { DeviceKeys.begin(c, false, fresh); } catch (Exception e) { threwAll++; } try { DeviceKeys.begin(c, true, fresh); } catch (Exception e) { threwAll++; }
+            ok(threwAll == 3 && makes == n && has.equals(before), (i == 0 ? "the file cannot be read" : "the folder cannot be looked into") + ": an error, and no key is made or deleted");
+            c.dir = new File(kept, "no folder"); if (i == 0) c.dir.createNewFile();
+        }
+        // A first start that was cut behind each of its steps: the next one makes the rest or finds it, and never says that something is lost.
+        String[] steps = {"the key was deleted", "the seed's key was made", "the file was begun", "the file has its name", "the identity was made", "the quick key was made"};
+        for (int i = 0; i < steps.length; i++) {
+            c.dir = new File(kept, "cut" + i); c.dir.mkdir(); has.clear(); n = makes;
+            if (i >= 1) has.add("vulti-identity-pq"); if (i == 2) Files.write(new File(c.dir, "identity-pq.bin.tmp").toPath(), new byte[7]); if (i >= 3) Files.copy(new File(kept, "empty.bin").toPath(), new File(c.dir, "identity-pq.bin").toPath());
+            if (i >= 4) has.add("vulti-identity"); if (i >= 5) has.add("vulti-quick-tee");
+            ok(!DeviceKeys.orphaned(c) && DeviceKeys.begin(c, false, fresh)[0] == DeviceKeys.READY && makes - n == new int[] {4, 4, 4, 3, 2, 1}[i] && has.equals(before), "a first start cut after " + steps[i] + ": the next one ends it");
+        }
+        // A new phone; one whose data the person cleared, which takes the keys too; and one where a sheet over another app came before the app.
+        for (boolean sheet : new boolean[] {false, true}) {
+            c.dir = new File(kept, "new" + sheet); c.dir.mkdir(); has.clear(); n = makes; if (sheet) DeviceKeys.quietly(c);
+            ok(!DeviceKeys.orphaned(c) && DeviceKeys.begin(c, false, fresh)[0] == DeviceKeys.READY && makes == n + 4 && has.equals(before), sheet ? "a new phone where a sheet over another app came first: the rest is made" : "a new phone, or one whose data was cleared: all are made");
+        }
+        // As the released app leaves a phone, with a vault and without.
+        place("yes"); c.dir = new File(kept, "released"); c.dir.mkdir(); Files.copy(new File(kept, "empty.bin").toPath(), new File(Place.files(c), "identity-pq.bin").toPath()); n = makes;
+        ok(!DeviceKeys.orphaned(c) && DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY && DeviceKeys.begin(c, false, fresh)[0] == DeviceKeys.READY && makes == n && has.equals(before), "as the released app left it, with a vault or without: its keys are found, and nothing is made");
+        new File(Place.files(c), "identity-pq.bin").delete(); ok(DeviceKeys.orphaned(c), "its folder empty: it is said");
+        place(null); c.dir = kept; has.clear(); has.addAll(before); n = makes;
         // In the released app's place.
         place("yes");
         File own = new File(c.dir, "vulti"); ok(!own.exists() && Place.files(c).equals(own) && own.isDirectory(), "the released app's folder, made where there is none yet");
@@ -140,5 +172,15 @@ public class T {
     }
 }
 J
+# On the medium before it counts, which no test here can cut: the seed's file before its name, its name before the seed is used, and read back; and the slot key's note with its name.
+flat=$(tr -s ' \n' ' ' < "$d/com/vulti/blood/DeviceKeys.java")
+case $flat in *'out.write(sealed); out.getFD().sync(); } if (!part.renameTo(file)) { part.delete(); throw new java.io.IOException(); } settled(file.getParentFile()); byte[] back = opened(ks, file);'*) ;; *) echo "keys.sh: the seed's file is not on the medium before the seed is used" >&2; exit 1 ;; esac
+case $flat in *'Files.write(file.toPath(), new byte[0]); settled(file.getParentFile());'*) ;; *) echo "keys.sh: the slot key's note is not on the medium" >&2; exit 1 ;; esac
 mkdir "$d/out" "$d/kept"
 javac -nowarn -d "$d/out" $(find "$d" -name '*.java') && java -ea -cp "$d/out" com.vulti.blood.T "$d/kept"
+# The stand-in for TEST_KEYS=1 has every function that the app calls of the real one, as it is: that build had not compiled for a while and nobody saw it.
+mkdir "$d/test" "$d/testout"; cp "$here/../emulator/keys/DeviceKeys.java" "$d/test/"; javac -nowarn -cp "$d/out" -d "$d/testout" "$d/test/DeviceKeys.java"
+says() { javap -p -cp "$1" com.vulti.blood.DeviceKeys | sed -n 's/^ *\(.*static .*(.*)\).*/\1/p' | grep -v private | sed 's/synchronized //; s/^ *//' | sort; }
+says "$d/testout" > "$d/stand-in"; called=$(grep -rhoE 'DeviceKeys\.[a-zA-Z]+\(' "$here/../java" | sed 's/DeviceKeys\.\(.*\)(/\1/' | sort -u)
+for f in $called; do says "$d/out" | grep " $f(" | while IFS= read -r x; do grep -qxF "$x" "$d/stand-in" || { echo "keys.sh: the stand-in (emulator/keys) has no: $x" >&2; exit 1; }; done; done
+echo "PASS the stand-in for test builds has what the app calls: $(echo $called)"

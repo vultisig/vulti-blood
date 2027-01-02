@@ -140,11 +140,10 @@ for n, (what, args, kw, env, why) in enumerate([
     if only: (at / "VultiWatch.app/VultiWatch").write_bytes(slice_(ARM64, body=b"/rustc/0/library/core/src/a.rs\0" + (REH + ".watch").encode() + b"\0"))
     code, text = told(at, **env); ok = code == 0 if why is None else code == 1 and why in text; carried += not ok
     print(f"{('passes' if why is None else 'refused') if ok else 'WRONG'}: {what}" + ("" if ok else "\n" + text.strip()[-700:]))
-# The same extension in 26.9's watch app, under the phone app's id of that day.
-for what, args, env, id_, why in (("26.9's own with the face, in the released app's place", ("org.vulti.app", "Vulti"), TRUE, "org.vulti.app.watch.face", None), ("the same with the test app's face", ("org.vulti.app", "Vulti"), TRUE, "org.vulti.blood.watch.face", "none may be in it but org.vulti.app.watch.face"),
-                                  ("the rehearsal's with its own", (REH, NAME), TRY, REH + ".watch.face", None)):
-    at = released(work / f"f{id_}{why is None}", *args); faced(at / "VultiWatch.app", CFBundleIdentifier=id_, MinimumOSVersion="10.0", program=fat([slice_(ARM64), slice_(ARM32, least=(10, 0))])); code, text = told(at, **env); ok = code == 0 if why is None else code == 1 and why in text; carried += not ok
-    print(f"{('passes' if why is None else 'refused') if ok else 'WRONG'}: {what}" + ("" if ok else "\n" + text.strip()[-700:]))
+# The extension for the watch's face never goes into 26.9's own watch app, under no id.
+for what, args, env, id_ in (("26.9's own with the face, in the released app's place", ("org.vulti.app", "Vulti"), TRUE, "org.vulti.app.watch.face"), ("the rehearsal's with its own", (REH, NAME), TRY, REH + ".watch.face")):
+    at = released(work / f"f{id_}", *args); faced(at / "VultiWatch.app", CFBundleIdentifier=id_, MinimumOSVersion="10.0", program=fat([slice_(ARM64), slice_(ARM32, least=(10, 0))])); code, text = told(at, **env); ok = code == 1 and "own watch app has no extension" in text; carried += not ok
+    print(f"{'refused' if ok else 'WRONG'}: {what}" + ("" if ok else "\n" + text.strip()[-700:]))
 bad |= carried > 0
 missed = 0
 for i, (what, do, why) in enumerate(CASES):

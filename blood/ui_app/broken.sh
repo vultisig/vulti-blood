@@ -25,7 +25,8 @@ a wrong name opens nothing~app/core/stored.blood~s/^    let other = load(decoy_s
 a login is not written~app/core/stored.blood~s/^    if !round(new) { fail unwritten() }$/    let _ = new/~made, saved
 lock leaves the vault open~app/jobs.blood~/^        .Close { open, unsaved } =>/,/^        }/s/^            o.end()$//~a save beside the window
 DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
-a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list
+a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter.clone() }/s.letter = ""/~a long list
+a letter opened by its key leaves the focus behind~app/state.blood~s/is .Some(i) { c.focus(s.row_id(i)) }/is .Some(i) { let _ = i }/~a letter opened by Enter
 all rows are drawn at once~app/screens/list.blood~s/for i in at.first..std.num.min(at.end, s.lines.len())/for i in 0..s.lines.len()/~a long list
 a plural is not looked up~app/core/words.blood~s/if t is .Some(x) { x } else { plain(en) }/plain(en)/~another language
 a code of another level is not read~app/core/qr.blood~s/for k in 0..32 {/for k in 24..32 {/~a code as Core Image makes one
@@ -294,7 +295,7 @@ throttle: the count in the folder is forgotten~app/core/throttle.blood~s/^    le
 throttle: the count in the folder is joined again and again~app/core/phone_lookups.blood~s/!(try { std.os.unlink(at)?; true } catch { _ => false })/false/~the count that an iPhone
 get: what is found stays on a locked device that nobody touches~app/state.blood~s/^    if !s.open.there() { if s.shows_found() .*/    if !s.open.there() { return }/~what Get found on a locked
 get: nothing looks whether a locked device is touched~app/state.blood~s/^        .LookIdle => s.look_idle = .*/        .LookIdle => s.look_idle = s.open.there(),/~what Get found on a locked
-get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
+get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.check_over(); s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
 left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = std.num.min(idle.*/    s.left_idle = 0/~how long a vault was left
 left: what comes from another device begins the quarter of an hour anew~app/state.blood~s/^    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, /    s.left_idle = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), /~how long a vault was left
 left: what was uncovered stays on a phone that is left~app/state.blood~s/^    s.cover_secrets()$/    s.reveal = "x"/~a phone that is left
@@ -763,6 +764,9 @@ the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\
 the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read
 backup: a file that could not be read is laid on the folder~app/screens/backup.blood~s/s\.sharing\.auto_unread = read\.unread > 0/s.sharing.auto_unread = false/~the page: a backup, a restore of it, a file that is none, an
 the vault's file unread: the page shuts another vault off~app/own_keys.blood~s/ \&\& s\.vaults\.other == 0 \&\& !s\.route\.other//~the vault's file cannot be read
+linked folder: a link that leads nowhere is a folder that was never made~app/core/device.blood~/^    if !windows \&\& !nothing_at(base) { return false }$/d~a folder reached by a link
+linked folder: what cannot be looked at is not there~app/core/device.blood~s/is \.Err(std\.sys\.IoError { kind: \.NotFound, \.\. }) }$/is .Err(_) }/~a folder reached by a link
+linked folder: a link to a folder is none~app/core/device.blood~s/ || is_folder("$path\/\.") }$/ }/~a folder reached by a link
 vanished folder: its files count as not there~app/core/device.blood~s/kind is std\.sys\.IoKind\.NotFound \&\& stands(root) {/kind is std.sys.IoKind.NotFound {/~what the app's folder lies on
 vanished folder: its lists are empty~app/core/device.blood~s/ || !stands(root) { return \.None }/ { return .None }/~what the app's folder lies on
 vanished folder: a file is said to have been gone~app/core/device.blood~s/code == std\.os\.ENOENT \&\& stands(root) {/code == std.os.ENOENT {/~what the app's folder lies on
@@ -770,7 +774,7 @@ vanished folder: a new one is made for a file~app/core/device.blood~s/^        i
 vanished folder: a new one is made for a slot~app/core/device.blood~s/\.Some(stands(root) \&\& moved_in(/.Some(moved_in(/~what the app's folder lies on
 vanished folder: a new one is made for a lock~app/core/device.blood~s/^        if !stands(root) { f(); return }$//~what the app's folder lies on
 vanished folder: a new one is made for the slots' lock~app/core/device.blood~s/if root\.is_empty() || !stands(root) { return }/if root.is_empty() { return }/~what the app's folder lies on
-vanished folder: a new device counts as one~app/core/device.blood~s/^    is_folder(over)$/    false/~what the app's folder lies on
+vanished folder: a new device counts as one~app/core/device.blood~s/^    leads_to_folder(over)$/    false/~what the app's folder lies on
 vanished folder: one whose parent cannot be told has gone away~app/core/device.blood~s/let .Some(over) = folder_over(\(.*\)) else { return true }/let .Some(over) = folder_over(\1) else { return false }/~a folder whose parent cannot be told
 vanished folder: Windows' own mark parts nothing~app/core/device.blood~s/ || (windows \&\& b == '.*') }$/ }/~a folder whose parent cannot be told
 vanished folder: the top of a drive loses its mark~app/core/device.blood~s/ || (windows \&\& path.byte(end - 1) == ':')//~a folder whose parent cannot be told
@@ -791,7 +795,7 @@ refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.ref
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
 many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
 many logins: the reading comes after the first part~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= o.opens_for { return true }/~opened in parts
-many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.end_found(); s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
+many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.check_over(); s\.end_found(); s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
 many logins: a page with a new key is not locked after~app/work.blood~s/s\.locks_after = s\.is_running("open"); return/return/~a new key's page
 many logins: the list shows before that Lock~app/work.blood~s/^fn App\.cover_due(mut s: App) { if s\.lock_due()/fn App.cover_due(mut s: App) { if false/~a new key's page
 many logins: a second Lock takes the page away~app/work.blood~s/^            if !(s\.locks_after \&\& s\.open\.there() \&\& s\.after_page()) {$/            if true {/~a new key's page

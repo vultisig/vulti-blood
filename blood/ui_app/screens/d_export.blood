@@ -92,9 +92,12 @@ fn export_key(mut s: app.App) needs { app.device.Disk, app.link.Link, key_shares
     let saved: Result<(), app.call.Fault> = try s.open.stored.save()
     if saved is .Err(e) { drop_then(move then); fail e }
     s.ask_to_scan("export")
+    // The new key that goes with a watch's removal is part of that. One that is exported for itself has a check of its own.
+    let counts = removing != 0 && s.check_holds(true)
     s.stop()
     s.close()
-    s.check_person(s.t("Export emergency key"), "", .System { then: move then })
+    if counts { s.keep_check() }
+    s.check_once(s.t("Export emergency key"), "", .System { then: move then }, counts)
 }
 
 /// Make a new key (`makeNewKeys`), with the key this vault was opened with.
@@ -102,9 +105,11 @@ fn new_keys(mut s: app.App, removing: u8) needs { app.device.Disk, key_shares.Vc
     if !can_change(s) || !s.open.stored.one_device() { return }
     s.open.stored.save()?
     let then: Then = .Renew { key: app.stored.copy_share(s.key_share)?, name: vault.text.own(s.open.stored.name), removing }
+    let counts = removing != 0 && s.check_holds(true)
     s.stop()
     s.close()
-    s.check_person(s.t("Make a new key"), s.t("Making a new key"), .System { then: move then })
+    if counts { s.keep_check() }
+    s.check_once(s.t("Make a new key"), s.t("Making a new key"), .System { then: move then }, counts)
 }
 
 /// The person has said yes.

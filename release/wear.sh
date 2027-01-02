@@ -62,8 +62,9 @@ if [ $both = yes ]; then
     echo "blood for armeabi-v7a=$("$BLOOD_ARMV7" --version) sha256=$(sum "$(readlink -f "$BLOOD_ARMV7")") std=$(ls "$BLOOD_ARMV7_STD_STORE/k2-std")" >> "$w/c-compilers"      # for BUILT-WITH
 fi
 # What its pages say of themselves. A test build or a rehearsal: that it is one. A release: that it is an experiment, until the owner says VULTI_REVIEWED=yes
-# after a cryptographer's sign-off (lib.sh, vb_reviewed). Nothing else in the environment takes the warning away.
-WEAR_SAYS=test; if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then WEAR_SAYS=experiment; if vb_reviewed; then WEAR_SAYS=nothing; fi; fi; export WEAR_SAYS
+# after a cryptographer's sign-off (lib.sh, vb_reviewed). In the released app's place its pages say nothing (the owner's order, 2 January 2027; no room there): the notices in the package do, and release/check.py asks for it. Nothing else in the
+# environment takes the warning away.
+WEAR_SAYS=test; if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then WEAR_SAYS=experiment; if vb_replaces || vb_reviewed; then WEAR_SAYS=nothing; fi; fi; export WEAR_SAYS
 code=0; sh "$vb_root/wear/release.sh" --app "$w/app" --pin "$w/pin" --core "arm64-v8a=$w/core" "$@" --id "$id" --label "$label" --version "$VB_VERSION" --code "$VB_BUILD" -o "$w/out" || code=$?
 # 3: built and looked at, but it says NOT FOR PEOPLE. The packages are kept to be looked at; the command still ends red.
 case $code in 0|3) cp "$w/out/watch-unsigned.apk" "$out/"; cp "$w/out/watch-unsigned.aab" "$out/"; cp "$w/out/mapping.txt" "$out/watch-mapping.txt" ;; *) exit "$code" ;; esac
