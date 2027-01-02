@@ -1,21 +1,27 @@
 #!/bin/bash
-# rounds.sh FOLDER     26.9 makes two vaults, ours opens both over it, 26.9 opens both again, ours once more. The preferences of 26.9 stay byte for byte.
+# rounds.sh FOLDER     26.9 makes two vaults, ours opens both over it and adds a login, 26.9 opens both again, ours once more. 26.9's preferences stay byte for byte.
 set -uo pipefail; . "$(dirname "$0")/lib.sh"; ready
-say "26.9: two vaults"; a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; preferences; sh_ "settings put secure autofill_service $P/com.vulti.app.VultiAutofillService; settings put secure credential_service $P/com.vulti.app.VultiCredentialService"; store files-0; prefs prefs-0; keys keys-0
-say "$(wc -l < "$S/files-0") files, $(wc -l < "$S/prefs-0") preferences, $(wc -l < "$S/keys-0") keys"; lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last))' "$S/$1"; }
+say "26.9: two vaults"; a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; preferences
+sh_ "settings put secure autofill_service $P/com.vulti.app.VultiAutofillService; settings put secure credential_service $P/com.vulti.app.VultiCredentialService"
+same() { # what has to be as it was before ours came, $1: after what
+    cmp -s "$S/chosen-a" "$S/chosen-b" || wrong "$1: Android's choice of who fills changed: $(gone chosen-b chosen-a)"
+    [ "$(grep tailcat "$S/net-a")" = "$(grep tailcat "$S/net-b")" ] || wrong "$1: tailcat.json: $(grep tailcat "$S/net-a"), now $(grep tailcat "$S/net-b")"
+    [ -z "$(gone prefs-a prefs-b)" ] || wrong "$1: preferences changed: $(gone prefs-a prefs-b | cut -c67-)"; [ -z "$(gone keys-a keys-b)" ] || wrong "$1: keys are gone: $(gone keys-a keys-b)"
+    say "$1: looked at $(wc -l < "$S/files-a") files, $(wc -l < "$S/prefs-a") preferences, $(wc -l < "$S/keys-a") keys, the address on the net, who fills"; }
+look() { store "files-$1"; prefs "prefs-$1"; keys "keys-$1"; chosen "chosen-$1"; net "net-$1"; }
+lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last))' "$S/$1"; }
 for round in 1 2; do
-    say "ROUND $round: ours over 26.9"; store files-a; prefs prefs-a; keys keys-a; chosen chosen-a; net net-a; put ours; [ $round = 2 ] || local_only
-    sh_ "ls $R/no_backup/vulti/local-only" | grep -q '^/' || { echo "local-only is gone"; exit 1; }
-    ours_opens 0 'first test vault'; ours_opens 1 'second test vault'; sh_ "am force-stop $P"; store files-b; prefs prefs-b; keys keys-b; chosen chosen-b
-    cmp -s "$S/chosen-a" "$S/chosen-b" && say "AutoFill and passkeys: still $(cut -d' ' -f2 "$S/chosen-b" | head -2 | tr '\n' ' ')" || wrong "Android's choice changed: $(gone chosen-b chosen-a)"
-    net net-b; [ "$(grep tailcat "$S/net-a")" = "$(grep tailcat "$S/net-b")" ] && say "the address on the net lies there with its size and time of before" || wrong "tailcat.json: $(grep tailcat "$S/net-a"), now $(grep tailcat "$S/net-b")"
-    say "ours own address: $(grep -v tailcat "$S/net-b" | cut -c1-12,65- | tr '\n' ';')"; [ $round = 1 ] || [ -z "$(grep -v tailcat "$S/net-a")" ] || [ -z "$(gone net-a net-b)" ] || wrong "ours own address changed"
+    say "ROUND $round: ours over 26.9"; look a; put ours; [ $round = 2 ] || local_only; sh_ "ls $R/no_backup/vulti/local-only" | grep -q '^/' || { echo "local-only is gone"; exit 1; }
     services=$(sh_ "dumpsys package $P"); for c in VultiAutofillService VultiCredentialService; do [[ $services == *com.vulti.app.$c* ]] || wrong "no $c in ours"; done
-    cmp -s "$S/prefs-a" "$S/prefs-b" && say "26.9's preferences: byte for byte as they were" || wrong "the preferences changed: $(gone prefs-a prefs-b)"
-    [ -z "$(spoiled files-a files-b)" ] && say "every file of 26.9's as it was$(gone files-a files-b | grep -q main.roster && echo ', but main.roster')" || wrong "files of 26.9's changed or gone: $(spoiled files-a files-b | tr '\n' ' ')"
-    say "new files: $(comm -13 <(cut -c67- "$S/files-a" | sort) <(cut -c67- "$S/files-b" | sort) | tr '\n' ' ')"
-    [ -z "$(gone keys-a keys-b)" ] && say "every key of before is there" || wrong "keys are gone: $(gone keys-a keys-b)"; say "new keys: $(gone keys-b keys-a | tr '\n' ';')"
+    ours_starts; look b; same "a start of ours"; x=$(spoiled files-a files-b); [ -z "$x" ] || wrong "files of 26.9's changed or gone by a start alone: $(echo $x)"
+    say "new preferences: $(comm -13 <(cut -c67- "$S/prefs-a") <(cut -c67- "$S/prefs-b") | tr '\n' ' '); ours own address: $(grep -v tailcat "$S/net-b" | cut -c1-12,65- | tr '\n' ';')"
+    cp "$S/net-b" "$S/net-first"; ours_starts; net net-b; cmp -s "$S/net-first" "$S/net-b" || wrong "a second start changed the address: $(gone net-b net-first)"
+    [ $round = 1 ] && add=login || add=; ours_opens 0 'first test vault' $add; ours_opens 1 'second test vault'; look b; same "both vaults opened in ours"
+    say "opening wrote: $(spoiled files-a files-b | sed 's#slots/\(......\)[0-9a-f]*#slots/\1#' | tr '\n' ' ')"; x=$(beyond files-a files-b); [ -z "$x" ] || wrong "changed or gone beyond that: $(echo $x)"
     [ $round = 1 ] || break
-    say "26.9 over ours"; put maker -d; maker check 2 check-$round; diff <(lines check-0) <(lines check-$round) && say "26.9 finds both vaults as they were: logins, decoys, Get" || wrong "26.9 finds something else than before"
+    say "26.9 over ours"; put maker -d; maker check 2 check-1
+    diff <(lines check-0 | grep -vE '^home 0 (vault|last)') <(lines check-1 | grep -vE '^home 0 (vault|last)') && say "26.9 finds the second vault, both decoys, Get and its address on the net as they were" || wrong "26.9 finds something else than before"
+    v=$(sed -n 's/^home 0 vault \([0-9a-f]*\) .*/\1/p' "$S/check-0"); grep -q "^home 0 vault $v logins 13 " "$S/check-1" && grep '^home 0 last' "$S/check-1" | grep -q 'after.update.example|zoe|' && say "and in the first vault its 12 logins and the one of ours" || wrong "the first vault: $(grep -E '^home 0 (vault|last)' "$S/check-1")"
 done
+say "26.9 once more"; put maker -d; maker check 2 check-2; diff <(lines check-1) <(lines check-2) && say "as after the first round" || wrong "26.9 finds something else than after the first round"
 [ $bad = 0 ] && say "rounds: as expected" || { say "rounds: $bad WRONG"; exit 1; }

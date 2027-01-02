@@ -70,7 +70,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 1   # while the gate needs the machines
+      max-parallel: 2   # until it works
       matrix:
         ours: [60619c3ce8b52313bd718efb79ba6917565a41a5, 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5]
         api: [36d]      # and 34d, 31d once it works
