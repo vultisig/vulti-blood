@@ -1254,3 +1254,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **115 (the owner, in the coordinating session, 2 January 2027): Settings has its own "Add watch",** beside "Add device", because the two differ. On iPhone and Android, from 27.7. And for the Apple Watch: a complication that wakes it, 50 asks a day, is accepted ("50 a day seems fine").
 
 **116 (the owner, in the coordinating session, 2 January 2027): "strip the crash text, get the iphone app smaller, always include vulti-agent as one of our builds to track, since it is a different install".** Packaged builds lose the file and line of a trap from 27.7 (the lookup is kept beside the package, not in it); the iPhone app aims at the Mac app's size or less; vulti-agent is built, checked and measured with every version like the other platforms. Sizes: `reports/production/sizes.md`.
+
+**117 (the owner, in the coordinating session, 2 January 2027): "finish vulti-agent in blood, get it into 27.7".** One Blood program for Linux x64 and arm64 with the same tools as 26.9's, over our own ways; the sharing in the apps that is held back stays held back.
