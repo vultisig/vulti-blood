@@ -191,6 +191,7 @@ COPIES = [
     ("the page stays at no watch though one is paired", W, "w.phone.is_empty() || !w.paired || w.trouble & 64 != 0 {", "w.phone.is_empty() || !w.paired || w.trouble & 64 != 0 || BROKEN {", None),
     ("beside a watch that helps another is offered", W, "if !r.left_out { return .Nothing }; was", "if !r.left_out && !BROKEN { return .Nothing }; was", None),
     ("a code that was called for once has its old number for ever", W, "{ code_anew(mut s); s.system.wrist.numbered", "{ if !(BROKEN && s.system.wrist.called_for == want) { code_anew(mut s) }; s.system.wrist.numbered", None),
+    ("each word that it is in front has it asked sooner", E, "if !p.fronted { p.came = true }", "if !p.fronted || BROKEN { p.came = true }", None),
     ("the first offer comes again after Not now", W, "else if k.first {", "else if k.first && !BROKEN {", None),
     ("the offer after a loss comes again at once", W, "(k.again == 1 && !later_day", "(k.again == 1 && !BROKEN && !later_day", None),
     ("the offer after a loss comes every day", W, "if k.again > 1 ||", "if (k.again > 1 && !BROKEN) ||", None),
