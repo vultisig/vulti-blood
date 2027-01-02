@@ -941,6 +941,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 201. **No press, 27.18: one call from your shell.** The phone's half is on `vulti-wip/watch-no-press`. It needs `app.device.Keys.by_body() -> bool`, asked right after `person` on the same thread: true only if that yes was the face or the finger; false = a press on the watch, as now. A LocalAuthentication yes with the passcode allowed doesn't tell which it was: ask for biometrics alone first, for the passcode only when that isn't possible or the person chooses it, and remember which. After 27.17.
 
+202. **Very good work; the twin: yes, try it,** in a test build. What it must be: the same identifier, no sound, no banner, nothing left in the phone's list or on its lock page, gone with the press, Cancel or the end; its words name no vault and no login. If it makes five of five quick, say what you did: it may come into 27.17, after secure's look. Your findings (no new offer for an app woken behind, an offer under way stays good, the waits queue) are with the cloud's session. The hash with one ask and the pace: about 14:10 UTC by its own guess; keep the pair for that, no more rounds on `82915c217` than your two. Nothing of the Apple Watch goes out before ten of ten.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
