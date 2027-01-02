@@ -9,8 +9,8 @@
 row all | The compiler's runtime, the standard library | ^std\.
 row mac ios wasm linux windows android agent | `blood/net/tls`, from Blood's | ^tls_tls\.
 row all | Unicode tables: | ^std\.(case_|idna_|grapheme_)
-row mac ios wasm linux windows android agent | `std/compress/deflate/encode/dp.blood` | ^std\.compress\.deflate\.plan_longest
-row mac ios wasm linux windows android agent | `std/compress/deflate/encode/mid.blood` | ^std\.compress\.deflate\.lazy_probe
+row mac ios wasm linux windows android | `std/compress/deflate/encode/dp.blood` | ^std\.compress\.deflate\.plan_longest
+row mac ios wasm linux windows android | `std/compress/deflate/encode/mid.blood` | ^std\.compress\.deflate\.lazy_probe
 row wasm | `compiler/llvm/runtime/wasm_math.blood` | -
 row all | `std/math/exp.blood`, `trig.blood` | ^std\.(expm1|f64\.log|atan|kernel_)
 row all | `std/text/f32.blood`, `f64.blood`: after Żmij | ^std\.(push_f64_|dbx_|ryu_push)
