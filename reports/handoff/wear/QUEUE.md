@@ -393,4 +393,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 132. **The complication page is yours alone:** [Add] and [Not now] on it, both lead out for good (it isn't offered again by itself; it stays under Settings), and it goes by itself once the complication is on the face. Then look at every other page of the watch for a way out by a button, and list them.
 
+133. **131 (1) is a real dead end, by landing's tests (20 of 20, all systems), and yours to mend now, before the walk:** where the check after the name isn't passed, the page goes back to the locked home in silence. Instead it stays, the same for every vault: one line, [Try again] and [Use picture key]; where the device has no screen lock at all: "Set a screen lock to use Unlock" and [Use picture key], and no [Try again]. The picture key opens as it always has; the check isn't made weaker anywhere. Its own commit on `watch-page`, a test for: cancelled, failed, none set. Until it is in, the page goes onto no further device.
+
 ## Done
