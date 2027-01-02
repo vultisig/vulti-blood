@@ -1868,6 +1868,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 244. **THE ONE TABLE for phone and watch: `reports/watch/ux.md`.** Fourteen rows: what the person sees, taps, who, which version. Your walks judge by it; what can't be done on a system goes into it with its reason, by the relay or by your own commit there. Order: rows 3 and 5 (the one press), 4, then 2, 8, 11, 9 and 10. Two changes against the relay's draft: a code always needs a press; a watch's record never goes by itself, the phone offers it. No closed watch gives without a press until the owner has decided, and nobody prepares that before the facts are there.
 
+245. **When this Mac is idle, not before 27.15 is out: the recipe for an Android library built on a Mac that is the same code as Linux's:** `vulti-wip/android-on-a-mac` `3bfd7bec2`, `sh release/elsewhere.sh phone OUT THEIRS/libapp.so`. It wants LLVM 20.1.2 from llvm.org and NDK r29 from Google, both pinned in `release/pins-mac`, and links one library of LLVM's once. Green is "SAME CODE AND DATA". Once it is green, phone builds here use it.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
