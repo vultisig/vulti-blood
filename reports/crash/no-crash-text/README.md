@@ -1,6 +1,6 @@
 # Packages without the crash text (decision 116, from 27.8)
 
-**Limits first.** No cryptographer has read this. The iPhone's and the Mac's code was compared as clang-18 makes it from Blood's, not as Xcode's clang does, so those are not the bytes a Mac builds. Names and counts show what differs; they are no proof. Constant time for the Wear app's two processors was not run: the Wear app keeps the text in 27.8.
+**Limits first.** No cryptographer has read this. The iPhone's and the Mac's code was compared as clang-18 makes it from Blood's, not as Xcode's clang does, so those are not the bytes a Mac builds. The code for Windows, x64 and arm64, was not compared at all: the same back end builds it from the same source, in Windows' own object format and by its own calling rules. Names and counts show what differs; they are no proof. Constant time for the Wear app's two processors was not run: the Wear app keeps the text in 27.8.
 
 **What it is.** `blood build --strip-blame`, by `VB_PACKAGED=yes` (`release/lib.sh`): file, line and name of each place that can trap leave the program. Our apps print them nowhere. The suites, walks and fuzzers keep them. `release/check.py` refuses a package that has the text; `checks/crash/text-broken.py` shows that it does. A program for the web or for an Apple Watch has the text's mark in no case, so there it goes by what the package says it was built with.
 
@@ -22,7 +22,12 @@
 
 All were read by the secure session: lengths, capacities, flags and public data; none on a key, a password or a picture's bits. None in seal, xchacha, unlock, pairing, cosign, emergency or std.crypto.
 
-**Apple Watch**, arm64_32, by its own session: known answers 1,778,774 cases, 0 wrong (`pictures` still running), constant time with nothing unexplained, two planted leaks found (`reports/watch/arm64-32.md`).
+**Apple Watch**, arm64_32, by its own session: known answers, all 24 parts, 1,780,458 cases, 0 wrong, constant time with nothing unexplained, two planted leaks found (`reports/watch/arm64-32.md`).
 **Constant time**, the phone's arm64-v8a: the same report with the text and without, byte for byte; two planted leaks found on the library without it (`constant-time/`).
 **What stays in memory**, x86-64, both back ends, 15 programs each: nothing left behind (`residue-x86-64.txt`).
+**How deep a secret may lie**, x86-64, 217 functions (`depth-x86-64.txt`): without the text at most 32 bytes deeper. All stay under 64 KiB of the 96 that are overwritten, but for the two that make an ML-DSA signature, 158,040 and 149,304 bytes with the text and without: those never relied on that cover. Pairing has one of its own for its scalar, and the signature wipes its own frames (`reports/crypto/mldsa.md`).
+
+The same on arm64, run under qemu, 202 functions (`depth-arm64.txt`): without the text at most 32 bytes deeper, none over its limit; the deepest covered 63,888 of 98,304 bytes, the two ML-DSA ones 157,184 and 148,352 of 180,224. `emergency` is not in that table yet.
+**What wipes**, the core on both processors, 1,110 functions (`same_code.py --wipes`): no call that wipes is gone, in ML-DSA 190 and 190. A few functions have a store less; in those of the signature, of ML-KEM and of std.crypto that were looked at, each is a value no longer laid aside in the frame, none a zero. A wipe that became a loop of plain stores counts as its stores, so a loop that runs fewer times would not show here; the searches for what stays in memory speak for those.
+**Owed after 27.8:** the search for what ML-DSA makes of its seed, with the pinned compiler, with the text and without.
 **Where a crash was:** beside each package, in `work/names`, lies the same link with its functions' names (`release/named-cc`); `checks/crash/where.py` holds the two against each other, then names the function at an address. There are no lines. Linux and Android so far; it is never packed or published.

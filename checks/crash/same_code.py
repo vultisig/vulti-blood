@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""same_code.py PLAIN.a STRIPPED.a [--list PACKAGE,...] [--all] [--diff PACKAGE] [--kinds]      what `blood build --strip-blame` changes in the machine code, function by function.
+"""same_code.py PLAIN.a STRIPPED.a [--list PACKAGE,...] [--all] [--diff PACKAGE] [--kinds] [--wipes NAMES]      what `blood build --strip-blame` changes in the machine code, function by function.
 
 Both are `--emit staticlib` of the same sources, compiler and target (mac/blood-ffi/build.sh -o, once with VB_PACKAGED=yes). Taken apart with llvm-objdump, with
 addresses made alike: a jump is the distance in instructions, a name is its relocation, and the record that a trap names is "TRAP". A function is then
@@ -14,7 +14,7 @@ import argparse, collections, os, re, subprocess, sys, tempfile
 
 CRYPTO = ("shares key_shares frost seal seal3 xchacha mlkem mldsa unlock quick emergency picture pairing tls wireguard cryp keys cosign passkey sshroot nacl secure "
           "std.crypto std.mem std.hash vault").split()
-p = argparse.ArgumentParser(); p.add_argument("plain"); p.add_argument("stripped"); p.add_argument("--list"); p.add_argument("--all", action="store_true"); p.add_argument("--diff", metavar="PACKAGE", help="what is not the same there, line by line"); p.add_argument("--objdump", default="llvm-objdump"); p.add_argument("--kinds", action="store_true", help="only: where there are fewer selects, or jumps of another kind"); a = p.parse_args()
+p = argparse.ArgumentParser(); p.add_argument("plain"); p.add_argument("stripped"); p.add_argument("--list"); p.add_argument("--all", action="store_true"); p.add_argument("--diff", metavar="PACKAGE", help="what is not the same there, line by line"); p.add_argument("--objdump", default="llvm-objdump"); p.add_argument("--kinds", action="store_true", help="only: where there are fewer selects, or jumps of another kind"); p.add_argument("--wipes", metavar="NAMES", help="only: where calls that wipe, or stores, are fewer; of the functions whose names match"); a = p.parse_args()
 want = a.list.split(",") if a.list else CRYPTO
 # Conditional jumps, divisions and loads with an index, of x86-64, arm64 and arm (32 bits).
 JUMP = re.compile(r"^(j(?!mp)[a-z]+|b\.[a-z]+|cbn?z|tbn?z|loopn?e?|b(eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le)(\.w|\.n)?)$")
@@ -153,6 +153,29 @@ if a.kinds:
         elif j - J and a.all: say.append(f"jumps gone {dict(j - J)}")
         if say: few += 1; print(k, n, "; ".join(say))
     print(f"{few} of {n_} functions that are not the same"); sys.exit(0)
+# What wipes: calls of memset and its like and of anything named wipe or zero, and every store. A call that went, or a store less, is a wipe that may have gone.
+WIPE = re.compile(r"memset|bzero|wipe|zero|scrub|cover|overwrite", re.I)
+STORE = re.compile(r"^(st[rpu]\w*|stl\w+|stnp|stur\w*|rep)$")
+
+
+def wipes(copies):
+    c = collections.Counter()
+    for t in copies:
+        for l in t:
+            w, _, rest = l.partition(" ")
+            if re.match(r"^(callq?|bl|jmpq?|b)$", w) and WIPE.search(rest): c["calls: " + re.sub(r"^(@ |[-+\d? ]+)|-0x4$", "", rest)[:60]] += 1
+            elif STORE.match(w) or re.match(r"^v?mov\w*$", w) and re.search(r", -?(0x[0-9a-f]+)?\(%\w+[^)]*\)$", rest): c["stores"] += 1
+    return c
+
+
+if a.wipes:
+    n_ = few = 0; total = [collections.Counter(), collections.Counter()]
+    for n in sorted(set(A) & set(B)):
+        if not re.search(a.wipes, n): continue
+        n_ += 1; x, y = wipes(A[n]), wipes(B[n]); total[0] += x; total[1] += y; gone = x - y
+        if gone: few += 1; print(package(n), n, "gone:", dict(gone), "come:", dict(y - x), "stores", x["stores"], "to", y["stores"])
+    for w, t in zip(("plain", "stripped"), total): print(f"{w}: {sum(v for k, v in t.items() if k != 'stores')} calls that wipe, {t['stores']} stores")
+    print(f"{few} of {n_} functions have a wiping call or a store less"); sys.exit(0)
 secret = lambda k: any(k == w or k.startswith(w + "_") or k.endswith("_" + w) for w in want)
 print(f"{'package':34}{'same':>7}{'number':>7}{'traps':>7}{'other':>7}{'MORE':>7}{'gone':>7}{'new':>7}")
 for k in sorted(rows, key=lambda k: (not secret(k), k)):
