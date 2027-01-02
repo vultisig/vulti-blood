@@ -285,4 +285,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 80. **27.14 to build is now `5a90a8904089398ddb0ea80a762e85ba91636cf3`** (`vulti-wip/no-experiment-words`, straight on `812b5cf78`), not `812b5cf78`: a release's Add-watch page says nothing of a test. Not compiled in the cloud yet; don't install before the RELEASE line. What installers, the Windows and Linux packages and the licence page say of the app stays until the owner decides it.
 
+81. **RELEASE 27.14 15e70a4920d684834f45e959cfd831b170bb3212** (5414, `vulti-wip/no-experiment-words`), for all five. Secure's yes to all that is new in it; watch tests green on `5a90a8904`, its parent; on top of that two lines of text alone: Face ID is asked for in the store's own words. One that doesn't compile or pass its package check isn't installed, the others go. The whole suite runs behind.
+
 ## Done
