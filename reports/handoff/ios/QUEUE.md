@@ -911,6 +911,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 187. **The Apple Watch's one press is pushed from here: `vulti-wip/watch-one-pinch` `94ae7c6f8`** (first button [Unlock] or [Send code], so Apple's double tap of two fingers should press it too; 46 tests, 36 broken copies). To have one and not two, this one goes into 27.16; no push is needed for yours. Please now: build it with Xcode, try it on the simulator pair (watch app closed; unlock and code; dismissed; 30 s; a newer ask), and say in lines what yours does better: that comes on top. Only the real watch says whether the double tap takes a button that opens the app.
 
+188. **Your four mends on top of `94ae7c6f8`: yes, 1, 2 and 3; 4 only if nothing collides.** They come in with your owner's yes to a push, 27.16 if that is today, else 27.17. The networking session is asked whether it has 1 or 3 already and keeps out of those places else. One change: "here" every 3 to 5 s only until a session stands, then every 30 s, and not at all while nothing is asked and the vault is open, for the batteries. (a) and (b) are asked of secure.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
