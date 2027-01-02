@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..81927d1 100644
+index 654f49b..1889f69 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -160,7 +160,7 @@ index 654f49b..81927d1 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +246,301 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +246,312 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -372,6 +372,17 @@ index 654f49b..81927d1 100644
 +        waitFor("the hold") { seen3.met == 1 }
 +        (field(field(t.phone, "session"), "ch") as Channel).send(mapOf("t" to "bye"))
 +        check(eventually { seen3.ended == 1 } && seen3.back == null, "watch notice: nor the end of a session between two tries")
++        // A hold that only saw a link come, and the watch is taken off.
++        val sent = LinkedBlockingQueue<ByteArray>()
++        val bare = WatchLink(object : MessageLink { override val maxMessage = 60_000; override fun send(message: ByteArray) { sent.put(message) } })
++        bare.declined(CosignHold(pins, Seen()).toSay("wrist"))
++        check(sent.next().let { it.size == 17 && it[0].toInt() == 6 }, "watch notice: whoever only links hears a bare no")
++        val (h4, seen4) = closed(); t.reach(true)
++        thread { unlock("wrist")?.lock() }
++        seen4.asks.next()
++        bare.declined(h4.toSay("wrist"))
++        check(sent.next().let { String(it.copyOfRange(17, it.size)) == "{\"why\":\"wrist\"}" }, "watch notice: the phone whose ask came on its session hears why")
++        h4.end()
 +        t.declined = false; t.watchLink.declined("over")
 +        check(eventually { t.declined }, "watch notice: why it is none goes beside it, and 26.9's phone takes it as the no it knows")
 +        t.declined = false
@@ -393,7 +404,7 @@ index 654f49b..81927d1 100644
 +        check(unlock("wrist") == null, "watch: and a phone that does not know that field takes it as the no it is")
 +        t.front = true
 +    }
-+    check(CosignWatch.state(true) == mapOf("t" to "cosign_state", "alerts" to 1) && CosignWatch.state(false)["alerts"] == 0, "watch: it says whether it can alert its wearer, and nothing else")
++    check(CosignWatch.state(true) == mapOf("t" to "cosign_state", "alerts" to 1, "of" to 1) && CosignWatch.state(false)["alerts"] == 0, "watch: it says whether it can alert its wearer, and nothing else")
 +    run {
 +        val n = NoticeNumber()
 +        check(!n.take(null) && !n.take("") && n.shown == null, "watch press: no notice, no number is good")
@@ -602,10 +613,10 @@ index 89a6871..8abb091 100644
              override fun onScanFailed(code: Int) { Log.w(TAG, "near: no scan ($code)"); heard.countDown() }
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..83439ca
+index 0000000..c5585f5
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,310 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -638,6 +649,10 @@ index 0000000..83439ca
 +    /** A no, or too late: the session ends with nothing answered. */
 +    fun end() = synchronized(this) { if (state == Is.WAITING) state = Is.OVER }
 +
++    @Volatile private var asked = false
++    /** [why] goes beside a no to the own phone alone, one whose ask came in its session: whoever only links hears the bare no. */
++    fun toSay(why: String): String? = why.takeIf { asked }
++
 +    internal fun knows(pin: ByteArray) = pins.any { Pins.same(it, pin) }
 +    internal val owners get() = pins
 +
@@ -660,6 +675,7 @@ index 0000000..83439ca
 +                // One ask at a time, the newest: the one before is answered by nobody.
 +                held?.let { old -> s.drop { it["id"] == old && it !== m }; s.ch.send(mapOf("t" to "cosign_none", "id" to old, "reason" to "locked")) }
 +                held = id
++                asked = true
 +                hooks.asked(a)
 +            }
 +        } catch (e: Exception) { if (state != Is.OVER) hooks.ended(null); return false }
@@ -912,7 +928,7 @@ index 0000000..83439ca
 +    companion object { const val NEW_MS = 3_000L }
 +}
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignWatch.kt b/android/vault/src/main/java/com/vulti/engine/CosignWatch.kt
-index d6e6d21..8e50320 100644
+index d6e6d21..b1a874b 100644
 --- a/android/vault/src/main/java/com/vulti/engine/CosignWatch.kt
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignWatch.kt
 @@ -24,6 +24,12 @@ class CosignWatch(
@@ -998,9 +1014,9 @@ index d6e6d21..8e50320 100644
      /** For the tests: what `cosign_left` names the vault by, in place of `mark` and `marks`. Null outside tests. */
      @Volatile internal var leftFields: ((String) -> Map<String, Any?>)? = null
  
-+    /** A phone that does not know it leaves it aside: it answers no ask. */
++    /** `of`: it keeps one notice for all the tries of one press ([Standing]). A phone that does not know it leaves it aside: it answers no ask. */
 +    private fun sayState(s: CosignSession) { hooks.alerts?.let { try { s.ch.send(state(it)) } catch (e: Exception) { /* the session's end is read where it is waited for */ } } }
-+    companion object { internal fun state(alerts: Boolean) = mapOf("t" to "cosign_state", "alerts" to if (alerts) 1 else 0) }
++    companion object { internal fun state(alerts: Boolean) = mapOf("t" to "cosign_state", "alerts" to if (alerts) 1 else 0, "of" to 1) }
 +
      /** Stop being a co-signer: the share goes, then the phone is told, if it is there (or its session is just opening). */
      fun stop(vaultKey: ByteArray) {
@@ -1650,7 +1666,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..e0205f9 100644
+index fccefbf..c51a2c1 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1789,7 +1805,7 @@ index fccefbf..e0205f9 100644
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +173,221 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +173,218 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -1808,8 +1824,6 @@ index fccefbf..e0205f9 100644
 +        var phones = emptyList<CosignKnown.Phone>()
 +        @Volatile var met = false
 +        var until = 0L
-+        /** It was asked on it. */
-+        var asked = false
 +        @Volatile var said = false
      }
 -    val ready: Boolean get() = connected && allowed && blocked == null && trouble == null
@@ -1894,7 +1908,6 @@ index fccefbf..e0205f9 100644
 +
 +    private fun asked(h: Hold, a: Ask) {
 +        if (holding !== h) return
-+        h.asked = true
 +        when (standing.came(a)) {
 +            Standing.Is.REFUSED -> { end(h, "said no to already", no = "no"); return }
 +            Standing.Is.HAD -> { end(h, "had its press", no = "over"); return }
@@ -1943,7 +1956,7 @@ index fccefbf..e0205f9 100644
 +        h.hold?.end()
 +        if (h.hold != null && !h.met) Wake.pace(app).missed(System.currentTimeMillis())
 +        if (no != null && asked) Wake.pace(app).refused(System.currentTimeMillis())
-+        if (no != null) link.link.declined(no)
++        if (no != null) link.link.declined(h.hold?.toSay(no))
 +        io.execute {
 +            // It goes out first.
 +            if (no != null) Thread.sleep(300)
@@ -2013,7 +2026,7 @@ index fccefbf..e0205f9 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -169,7 +418,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -169,7 +415,7 @@ class WatchModel private constructor(private val app: Context) {
                  else -> tr("Try again on {0}", shownDevice(host))
              })
              joining = failed
@@ -2022,7 +2035,7 @@ index fccefbf..e0205f9 100644
              return
          }
          // Named as the phone names itself, whichever of the vault's devices it is.
-@@ -184,7 +433,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -184,7 +430,7 @@ class WatchModel private constructor(private val app: Context) {
          joining = done
          refresh()
          // It waits a little for the first session, so "Ready" follows it.
@@ -2031,7 +2044,7 @@ index fccefbf..e0205f9 100644
          main.postDelayed({ clear(6) }, 2_000)
      }
  
-@@ -193,11 +442,12 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,11 +439,12 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
@@ -2045,7 +2058,7 @@ index fccefbf..e0205f9 100644
              }
          }
      }
-@@ -219,15 +469,33 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +466,33 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
