@@ -4,7 +4,8 @@
 #   QEMU: qemu-aarch64 (or qemu-arm) of 8.2 with plugins, and its -L; PLUGIN: plugin.c built; CALLS, for 32 bits alone: calls.c built; CASES: mac/differential's program.
 # Says how many calls were held against each other, and what of the core differed that accepted.txt does not explain: ends with 1 then.
 # What it does not see: addresses on the heap; time itself; instructions that take longer for some numbers (none is known of arm64's multiply,
-# and no division is reported here; 32-bit ARM's long multiply is not looked at); code that these cases do not reach.
+# and no division is reported here; 32-bit ARM's long multiply is not looked at); the C library, so a copy called as often with another length is not seen,
+# nor are the insides of 32 bits' helpers, which stand here by their callers; code that these cases do not reach.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); core=$1; mkdir -p "$2"; w=$(cd "$2" && pwd)
 B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
@@ -25,7 +26,7 @@ one() {    # PART FUNCTION ...
         [ "$n" != cosign_unlock ] || continue
         # seal.open_with_x: the device's key gives x alone, so the even point is tried and then the odd one, as the Rust does and says. One bit.
         # On 32 bits p256.decode jumps by a table, by the point's parity, which is public: that makes four ways of two. Looked at once more without that one address.
-        two=$w/$p.report; if [ "$n" = open_enroll_part_finish ] && [ "$target" = android-armv7 ]; then two=$w/$p.pass
+        two=$w/$p.report; if [ "$n" = open_enroll_part_finish ] && [ "$target" = android-armv7 ]; then two=$w/$p.pass; rm -f "$two"
             at=$("$B/llvm-objdump" -d --no-show-raw-insn "$w/driver" | awk '/<blood\$vulti_mac_key_shares.p256.decode\$[0-9a-f]*>:$/{f=1} f&&/lsl #2\]/{sub(":","",$1); print $1; exit}')
             CT_PASS=${at:?p256.decode has no such table} CT_OUT=$two $QEMU -plugin "$PLUGIN" "$w/driver" < "$w/$p.in" > /dev/null 2>&1 || true; fi
         if [ "$n" = open_enroll_part_finish ]; then printf '%s, known to try once or twice: ' "$n"; CT_TWO=1 CT_KIND=$k python3 -I "$here/ct.py" read "$w/driver" "$two" "$B/llvm-nm" > "$w/said" || echo x >> "$w/bad"; head -1 "$w/said"; continue; fi
