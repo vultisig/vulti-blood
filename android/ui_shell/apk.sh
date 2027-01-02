@@ -1,5 +1,7 @@
 #!/bin/sh
-# apk.sh LIBAPP.so OUT.apk [OUT.aab]     the library, the toolkit's View and Main.java as an app, without Gradle: javac, d8 and aapt2 of the SDK.
+# apk.sh LIBAPP.so OUT.apk [OUT.aab [X64.so]]     the library, the toolkit's View and Main.java as an app, without Gradle: javac, d8 and aapt2 of the SDK.
+# X64.so, in a release build alone: the same library for x86-64, as the released app's bundle has it beside arm64. It goes into OUT.aab only, from which Play gives each
+# device its own half; OUT.apk is a phone's.
 # Needs ANDROID_HOME, ANDROID_NDK_HOME, BLOOD_SRC, and WORDS, the app's i18n/words, for more than English; for OUT.aab also VB_BUNDLETOOL, bundletool's jar.
 # The version is release/version's. What it is depends on the build switch (release/lib.sh):
 #   a TEST BUILD (the default): signed with a key made here; it can be debugged. Its id is the lab's, or APP_ID's or
@@ -31,7 +33,7 @@ else
             eval "[ -z \"\${$v:-}\" ]" || vb_die "$v is set: a release build takes no test override and no key"
         done
         [ "${ABI:-arm64-v8a}" = arm64-v8a ] || vb_die "ABI is $ABI: a release build is for arm64-v8a"
-        [ "$#" = 3 ] || vb_die "a release build makes both: apk.sh LIBAPP.so OUT.apk OUT.aab"
+        [ "$#" = 3 ] || [ "$#" = 4 ] || vb_die "a release build makes both: apk.sh LIBAPP.so OUT.apk OUT.aab [X64.so]"
         : "${WORDS:?a release build has the translators words: WORDS}"
         [ "$build" -le 2100000000 ] || vb_die "BUILD is over Play's 2100000000"
     fi
@@ -42,7 +44,8 @@ else
     [ "$APP_ID" != com.vulti.blood ] || APP_ID=
     label=$(vb_id VULTI_APP_NAME "" "the name people see") || exit 64
 fi
-[ "$#" = 2 ] || [ "$#" = 3 ] || { echo "usage: apk.sh LIBAPP.so OUT.apk [OUT.aab]" >&2; exit 2; }
+[ "$#" = 2 ] || [ "$#" = 3 ] || { [ "$#" = 4 ] && [ "$sideload" = no ] && vb_release; } || { echo "usage: apk.sh LIBAPP.so OUT.apk [OUT.aab [X64.so, in a release build]]" >&2; exit 2; }
+x64=; [ -z "${4:-}" ] || x64=$(realpath "$4")
 so=$(realpath "$1"); mkdir -p "$(dirname "$2")"; out=$(realpath "$(dirname "$2")")/$(basename "$2"); aab=
 if [ -n "${3:-}" ]; then mkdir -p "$(dirname "$3")"; aab=$(realpath "$(dirname "$3")")/$(basename "$3"); : "${VB_BUNDLETOOL:?the jar of bundletool, for the bundle}"; fi
 # In the released app's place (decision 74, the owner's alone): its vaults are read and written there and back (runs 53279496961 and 53285372027, emulators and
@@ -60,8 +63,9 @@ if [ "$sideload" = yes ]; then w=$(mktemp -d); trap 'rm -rf "$w"' EXIT; else rm 
 if [ "$sideload" = yes ] || vb_release; then
     # Require the device ABI and 16 KiB-compatible native load segments.
     readelf=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-readelf)
-    "$readelf" -h "$so" | grep -q 'Machine:.*AArch64'
-    "$readelf" -lW "$so" | awk '/^ *LOAD / { n++; if ($NF != "0x4000" && $NF != "0x10000") exit 1 } END { if (!n) exit 1 }'
+    fits() { "$readelf" -h "$1" | grep -q "Machine:.*$2" && "$readelf" -lW "$1" | awk '/^ *LOAD / { n++; if ($NF != "0x4000" && $NF != "0x10000") exit 1 } END { if (!n) exit 1 }'; }
+    fits "$so" AArch64 || vb_die "$so is not for arm64, or not on 16 KiB pages"
+    [ -z "$x64" ] || fits "$x64" X86-64 || vb_die "$x64 is not for x86-64, or not on 16 KiB pages"
 fi
 mkdir -p "$w/c" "$w/stage/lib/$abi"
 # Every list sorted by its bytes: the order the files lie in a folder is not the commit's.
@@ -156,6 +160,9 @@ python3 "$here/pack.py" apk "$w/linked.apk" "$w/stage" "$w/a.apk"
 # Play makes of it and lies on 16 KiB pages, as in the APK.
 if [ -n "$aab" ]; then
     "$bt/aapt2" link --proto-format "$@" -o "$w/proto.apk"
+    if [ -n "$x64" ]; then
+        mkdir -p "$w/stage/lib/x86_64"; "$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip)" --strip-unneeded -o "$w/stage/lib/x86_64/libapp.so" "$x64"
+    fi
     python3 "$here/pack.py" module "$w/proto.apk" "$w/stage" "$w/base.zip"
     echo '{"optimizations": {"uncompressNativeLibraries": {"enabled": true, "alignment": "PAGE_ALIGNMENT_16K"}}}' > "$w/BundleConfig.json"
     rm -f "$w/raw.aab"

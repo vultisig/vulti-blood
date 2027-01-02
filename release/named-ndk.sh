@@ -6,5 +6,5 @@ ndk=$1 to=$2 by=$(cd "$(dirname "$0")" && pwd)/named-cc; p=toolchains/llvm/prebu
 for f in "$ndk"/*; do [ "$(basename "$f")" = toolchains ] || ln -s "$f" "$to/"; done
 for f in "$ndk/$p"/*; do [ "$(basename "$f")" = bin ] || ln -s "$f" "$to/$p/"; done
 for f in "$ndk/$p/bin"/*; do b=$(basename "$f"); case $b in
-    clang|aarch64-linux-android*-clang) printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$by" "$f" > "$to/$p/bin/$b"; chmod +x "$to/$p/bin/$b" ;;
+    clang|aarch64-linux-android*-clang|x86_64-linux-android*-clang) printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$by" "$f" > "$to/$p/bin/$b"; chmod +x "$to/$p/bin/$b" ;;
     *) ln -s "$f" "$to/$p/bin/$b" ;; esac; done
