@@ -10,7 +10,7 @@ D = "abc"[:M]; V = "blood test ways"; SEED = int(os.environ.get("SEED", "1")); S
 SEAT = {"a": 0, "b": 1, "c": 2, "d": 1}; SEATS = 3; WHO = {i: w for i, w in enumerate(D)}   # each device's place on the wire, how many there are, and whose ways are cut by lot
 HOSTS = [f"{n}.relay.n0.iroh.link" for n in ("use1-1", "usw1-1", "euc1-1", "aps1-1")]; kids = []; faults = []; new.mkdir(parents=True); t00 = time.time(); now = lambda: int(time.time() * 1000)
 def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
-def inside(p, c): return ["nsenter", "-t", str(p.pid), "-n", *c]
+def inside(p, c): return ["nsenter", f"--net=/proc/{os.getpid()}/fd/{p.net}", *c]   # by a file that is held open: the number of a process may be another's by now
 def start(c, **k): p = subprocess.Popen(c, start_new_session=True, **k); kids.append(p); return p
 def stop():
     for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -26,7 +26,10 @@ def fault(t):
     with lock: faults.append(t); say("FAULT", t); print("FAULT", t, flush=True)
 def net():
     global cut
-    ns = [start(["unshare", "-n", "sleep", "1000000"]) for _ in range(SEATS + 1)]; time.sleep(.3); f = open(new / "cut", "wb"); f.write(bytes(64)); f.close()
+    ns = [start(["unshare", "-n", "sleep", "1000000"]) for _ in range(SEATS + 1)]; time.sleep(.3)
+    for p in ns: assert p.poll() is None; p.net = os.open(f"/proc/{p.pid}/ns/net", os.O_RDONLY)
+    assert len({os.fstat(p.net).st_ino for p in ns} | {os.stat("/proc/self/ns/net").st_ino}) == len(ns) + 1, "each has a network of its own"
+    f = open(new / "cut", "wb"); f.write(bytes(64)); f.close()
     cut = mmap.mmap(os.open(new / "cut", os.O_RDWR), 64)
     w = start([str(tools / "wire6"), "50000", "25000", *(f"/proc/{p.pid}/ns/net" for p in ns), str(new / "cut")], stdout=open(new / "wire.log", "w"))
     while "up" not in (new / "wire.log").read_text(): time.sleep(.05); assert w.poll() is None, "the wire"
@@ -296,6 +299,8 @@ class Walk:
                         if gap: rem(); time.sleep(gap); add()
                         else: add(); rem()
                         for z in [["ip", "link", "set", "wire0", "up"]]: sh(*inside(p, z))
+                        there = re.findall(r"inet ([0-9.]+)/", sh(*inside(p, a + ["show", "dev", "wire0"])))
+                        if there != [f"198.51.100.{ip[w]}"]: fault(f"the rig: {w} has the addresses {there}, and should have .{ip[w]} alone")
                     except subprocess.CalledProcessError as e: fault(f"the rig: {e.stderr}")
                     s.net.append((now(), i, "address", 1)); s.last = time.time(); say(f"  net: {w} has another address, .{ip[w]}"); s.did["net address"] += 1; continue
                 keys = {"tailcat's relay": [1], "iroh's relay": [2], "both relays": [1, 2], "udp": [3], "offline": [0], "loss": [7], "slow": [8], "pair": [(4, 5, 6, 9)[r.choice([j for j in WHO if j != i])]]}[kind]
