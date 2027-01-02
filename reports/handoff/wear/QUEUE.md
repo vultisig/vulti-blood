@@ -323,4 +323,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 99. **Decided (131), the owner's yes: Google's `play-services-wearable` as a doorbell alone,** an empty message that wakes the closed watch app, nothing else of it. The Wear session builds it for 27.16, both halves; it touches the phone's shell and the watch's manifest: keep off those until its hash is here. What it can't be tried on there is the real pair: the first unlock after an hour's rest, screen off, goes into your walk.
 
+100. **The entry on the doorbell is withdrawn (132): no Google Play services in either app.** More listening for a while after each use stays, 27.16.
+
 ## Done
