@@ -1272,3 +1272,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 - First a short design and pictures of the pages, which the owner sees before anything is built into a release. It changes how backups are protected: a cryptographer reads it before it is on by default. What exists stays readable.
 
 **123 (the owner, 2 January 2027):** two phones at one watch: "i really doubt a user would share a watch with another person, so forget that". Not built, not tested further; a lost ask there ends at the QR page as today.
+
+**124 (the owner, 2 January 2027, by relay): 122's onboarding is two pages.** "1) save your key 2) save your backup (set passphrase in the page) with auto-backup note: tell user passphrase only needed when importing in a different device". The word is "passphrase" throughout. Pictures go to the owner before it is built into a release.
