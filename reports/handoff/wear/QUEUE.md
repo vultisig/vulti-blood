@@ -339,4 +339,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 106. **Decided (133): the vault's name is typed on the phone at every unlock, as today;** then face or finger, then the watch answers by itself. Nothing is built that leaves the name out. So the link and the watch must outlast slow typing: the asking begins after the name and the check.
 
+107. **The processor's peak: the locked page draws on purpose without an end** (the orbit, up to 120 pictures a second), and an emulator paints that with the processor; so count it there and on a page at rest apart, and the app's own share from the emulator's. What must stand still: every page without a moving thing, and everything when the app isn't in front. The new page comes with 27.17: right. Joined with `6d3014119`, no press is the next thing after the push.
+
 ## Done
