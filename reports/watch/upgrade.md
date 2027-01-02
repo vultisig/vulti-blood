@@ -30,7 +30,7 @@ The released app's id is refused everywhere without `REPLACES_RELEASED=yes`, and
 | Check, on Linux | Result |
 |---|---|
 | `ios/lab/check.sh` (XcodeGen 2.49.0): the phone's project without a watch, with ours, under another id, as the rehearsal with each of the two, and in the released app's place by its text alone | 0 faults; 6 wrong ones refused, each for its reason; the old fixed name is caught |
-| `checks/watch/release_check.py`: made-up bundles | ours passes, 26 of 26 broken ones refused; the carried one passes under both names, 5 of 5 wrong ones refused |
+| `checks/watch/release_check.py`: made-up bundles | ours passes, 26 of 26 broken ones refused; the carried one passes under both names and with either kind of Rust std, 15 of 15 wrong ones refused |
 
 ## The build, in one script
 
@@ -41,6 +41,9 @@ name left out, another program than the one named).
 
 In the released app's place `OLD` is needed. The core comes from the tag and is held against its sum. Every development signature lets a debugger attach on a Mac that the phone trusts (`get-task-allow`): it is printed for each of the four, and refused where the kept 26.9 was without.
 `checks/watch/guards.py`: the two build scripts take `org.vulti.app` with the owner's switch alone, and the experiment's ids without it alone; 21 refused.
+
+The released core is known by a source file of Rust's own std in each half. For arm64 that std comes ready made and says `/rustc/…`; for arm64_32 it is built with the core and says where the toolchain's sources lay: the first build on the Mac was refused for that, falsely. The folders of whoever builds are
+mapped to `/build/…`, and "/Users/" is refused. Made here so, 26.9's arm64_32 library has none of them and 199 of the marks (Rust 1.100.1, `rust-src` by rustup, official). The linker's `-S`, which leaves out the debug map with the same folders, has not met Xcode.
 
 **What 26.9 may and ours does not:** a Vulti code opened by the Camera app (`applinks:vulti.org`), and joining a Wi-Fi from its item. Our iPhone app has no code for either, so it does not ask for the right: the system would open it for a link that it cannot read.
 
