@@ -39,11 +39,34 @@ new = {
         ("/// What a co-signer answers on a session with owner device `asker`.\n", "extension CosignConditions { func allows(_ ask: String, _ call: String?) -> Bool { true } }\n\n/// What a co-signer answers on a session with owner device `asker`.\n"),
         ("            // Read at each message: a vault may have joined or left since.\n", """            // Held to one thing: nothing is read for another.
             if m.t != "bye", !conditions.allows(m.t, m["of"] as? String) {
+                // But for the codes that the phone gives as its vault opens: one message, after the yes that opened it (`AfterYes`). Any other ends that.
+                let after = yes; yes = nil
+                if m.t == "cosign_pieces", let after, conditions.foreground, after.takes(m["vault_key"], at: .now) {
+                    guard var s = vaults(of: peer, in: store).first(where: { $0.state.vaultKey == after.vault })?.state else { continue }
+                    if CosignAnswer.takePieces(m, into: &s) { try? store.save(s) }
+                    continue
+                }
                 if m.t == "cosign_enroll" { try? ch.send(["t": "cosign_refused", "reason": "locked"]) }
                 else if m.t != "cosign_pieces", let id = m["id"] as? String { try? ch.send(["t": "cosign_none", "id": id, "reason": "locked"]) }
                 continue
             }
             // Read at each message: a vault may have joined or left since.
+"""),
+        ("        let peer = ch.session.peerIdentity()\n        while true {\n", "        let peer = ch.session.peerIdentity()\n        var yes: AfterYes?\n        while true {\n"),
+        ("                    case \"cosign_partial\": event(.unlocked(asker: from))\n", "                    case \"cosign_partial\": yes = AfterYes(vault: s.vaultKey); event(.unlocked(asker: from))\n"),
+        ("// MARK: - What the co-signer keeps\n", """/// A watch app that a notice opened gives one unlock, and then nothing. Who always opens the vault that way would never have the watch's half of a code that was added
+/// since: so it takes one `cosign_pieces` after its yes, on the session of the yes (this lives in its loop), for the vault of the yes, for thirty seconds. Nothing is
+/// answered to it, no session is opened for it, and only that vault's pieces are changed.
+struct AfterYes {
+    let vault: Data
+    var since = ContinuousClock.now
+    func takes(_ key: Any?, at now: ContinuousClock.Instant) -> Bool {
+        guard let key = key as? String, Data(base64Encoded: key) == vault else { return false }
+        return now - since < .seconds(30)
+    }
+}
+
+// MARK: - What the co-signer keeps
 """)]).replace(LOCKED, 'guard conditions.foreground, conditions.allows(m.t, m["of"] as? String) else { return none("locked") }'),
     engine: change(engine, [
         ("        let foreground: @Sendable () -> Bool\n", "        let foreground: @Sendable () -> Bool\n        /// What it answers now.\n        var allows: @Sendable (_ ask: String, _ call: String?) -> Bool = { _, _ in true }\n"),

@@ -60,5 +60,13 @@ the store read before the question~Cosigner.swift~if m.t != "bye", !conditions.a
 no question in the engine~Cosigner.swift~if m.t != "bye", !conditions.allows(m.t, m["of"] as? String) {~if false {
 a tap opens all~WatchModel.swift~case .notice(let thing): hold(thing)~case .notice: may.value = .all
 an answer ends nothing~WatchModel.swift~may.value = may.value.answered~break
+no codes after a yes~Cosigner.swift~after.takes(m["vault_key"], at: .now)~false
+codes before the yes~Cosigner.swift~        var yes: AfterYes?~        var yes: AfterYes? = vaults(of: peer, in: store).first.map { AfterYes(vault: $0.state.vaultKey) }
+codes after a code's press~Cosigner.swift~case "cosign_piece": event(~case "cosign_piece": yes = AfterYes(vault: s.vaultKey); event(
+a second message with codes~Cosigner.swift~let after = yes; yes = nil~let after = yes
+another vault's codes~Cosigner.swift~Data(base64Encoded: key) == vault else~!key.isEmpty else
+codes over another session~Cosigner.swift~        var yes: AfterYes?~        struct Last { nonisolated(unsafe) static var yes: AfterYes? }; var yes: AfterYes? { get { Last.yes } set { Last.yes = newValue } }
+codes for longer~Cosigner.swift~now - since < .seconds(30)~now - since < .seconds(60)
+a code or an unlock in that time~WatchModel.swift~may.value.allows($0, $1, at: Self.now) }~may.value.allows($0, $1, at: Self.now) || may.value == .nothing }
 B
 echo "notice, joint: $n of $all broken copies caught"; [ "$n" = "$all" ]
