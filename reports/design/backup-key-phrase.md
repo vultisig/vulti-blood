@@ -17,9 +17,10 @@ device where it was set. Every day nothing changes: device and picture key.
 
 **1. What the backup holds.** The same two shares as now, each in a box whose key comes from the picture's key *and* the passphrase. Nothing
 tells which of the two was wrong, so the page says "the picture or the passphrase does not fit".
-*The order of the pages:* the picture is saved first, when no passphrase exists. Until page 2 share 4 lies in the device's slot under the
-picture's key alone, as today. Setting the passphrase seals both shares anew and replaces that box; only then can a backup be written. If the app closes
-in between, it is opened with the picture and goes on at page 2.
+*The order of the pages:* the picture is saved first, when no passphrase exists. Until the passphrase is set everything is in
+memory alone; the vault is first written after that, as today it is first written after the picture was read back. Share 4 is never written under the
+picture's key alone: an old copy of the slot would undo the gain. If the app closes in between, nothing was made, and the page says that the picture
+just saved is of no use. "Make a new key" likewise: the old pair holds until the new one is whole.
 
 **2. The same device.** Kept is not the passphrase but what the slow calculation makes of it (`F` below).
 
@@ -29,6 +30,8 @@ in between, it is opened with the picture and goes on at page 2.
 | Android | the app's folder, under a Keystore key | fingerprint or screen lock. **Gone when the app is removed** |
 | Windows with Hello | a file under the account's protection | Hello, but asked by *our app*: another program of that account is not held back |
 | Windows without Hello, Linux | nowhere: nothing there asks for the person | the passphrase is typed |
+
+Never synchronised, and kept only where the device has a passcode: when that is turned off the system drops it, and the passphrase is typed.
 
 An erased or replaced device is another device. The vault's name is typed at a restore as today; the file does not hold it.
 **After any restore** the vault has new keys, as today: a new picture is saved, and a passphrase set, on the same two pages, before it takes anything in.
@@ -42,7 +45,8 @@ picture key and passphrase of 2 January 2027." Older backups keep the older pair
 **4. The automatic backup** asks for nothing: the boxes are made once, lie in the slot as today's do, and are copied into each backup.
 
 **5. The decoy.** Its file and slot have the same fields and lengths. "Make a new key" does the same work there, slow calculation included. What
-is kept on the device for an older key is never removed, in either vault, so the number of items tells only how many keys were made.
+is kept on the device for an older key stays, in either vault, so the number of items tells only how many keys were made; all go when the
+device's vaults are deleted. What its slot keeps after a new key is still to be settled, before anything is built.
 
 **6. Two and three devices.** Their emergency key is one share, number 4, and needs a surviving device, which already has that share
 sealed. Putting it in the file adds nothing. For "all devices lost" the file needs a second share, 5, dealt by all devices together, each on a
@@ -54,21 +58,26 @@ open, and cannot restore from the file alone (so since decision 81). 27.x before
 code". The new version reads every kind made so far.
 An existing vault moves when its owner makes a new key: offered, not forced. **What never changes is the vault's public key and master secret**,
 so an older backup and its picture still open, and with them every later backup. The passphrase protects an existing vault only once those
-older files are gone, a cloud's earlier versions too; likewise after a change of passphrase. Only a vault made new starts clean.
+older files are gone, a cloud's earlier versions too; an old copy of the device's slot is like
+such a file. The same after a change of passphrase, and the page says it: "An older backup with its picture still opens this vault, and newer
+backups too." Whoever changes it because it leaked needs a new vault and an import, until question (e) below is answered.
 
 ## The bytes
 
-    F   = PBKDF2-HMAC-SHA256(passphrase, trimmed, UTF-8; salt 16 random bytes; 2^20 rounds), 32 bytes     as the code's today
+    F   = PBKDF2-HMAC-SHA256(passphrase in its one form; salt 16 random bytes; 2^20 rounds), 32 bytes     as the code's today
     K   = the picture's 16 bytes                                                                          as today
     key = HKDF-SHA256(no salt; input F || K; info "vulti/emergency/key/v3"), 32 bytes                     new label, new input
     box = 5 (1) || nonce (12) || ChaCha20-Poly1305(key, nonce, epoch || s || k_s || r_s, AAD) || tag (16)     145 bytes; 5 is new
-    AAD = "vulti/emergency/key/v3" || share number (1) || 5 (1) || log2 rounds (1) || salt (16) || since (8, big-endian)
+    AAD = "vulti/emergency/key/v3" || share number (1) || 5 (1) || log2 rounds (1) || salt (16) || since (8, big-endian) || p3 as in the file
 
     public part: {"p3":..,"wrapped_m":"..","locked":{"log2":20,"salt":"<hex>","since":<seconds>,"keys":["<share 4>","<share 5>"]}}
 
 - **New and unavoidable:** the label, box number 5, the member `locked`, and the same fields in the slot. No new primitive. The backup stays version 2.
 - Today's member `keys` is left out: with it the picture alone would open the file.
-- Share 5 for every day stays under `K` alone in the slot. Share 4 does not, once the passphrase is set.
+- Share 5 for every day stays under `K` alone in the slot. Share 4 is never written so.
+- **One form.** The same é or Japanese word can be different bytes on two systems, which would show years later. The five words: small letters, one space
+  between. One's own: trimmed, and in the first version only the letters, digits and signs of ASCII. Others need one normal form (NFKC), which we do
+  not have; each system's own may differ. To be written with known answers, or left out: for the owner.
 - A reader takes 2^20 to 2^24 rounds and refuses others before it calculates.
 - `F` on the device is named by the salt. It opens nothing without picture and backup, but allows guesses at the passphrase.
 - Not taken: a box under the passphrase around one under `K`. The file alone would then let anybody test guesses.
@@ -90,7 +99,7 @@ remedy for 2: the question after 30 days asks for the picture *and* the passphra
 stored. Whoever has forgotten it makes a new key while the device still works.
 
 **The smallest version that gives what was asked:** one-device vaults, new ones and at "Make a new key"; five words proposed, one's own allowed;
-changed only with the picture; the same-device way on Mac and iPhone first, typed elsewhere; the 30-day question for both; vaults on several
+changed only with the picture; the same-device way on Mac and iPhone first, typed elsewhere; the 30-day question for both, as a condition; vaults on several
 devices unchanged.
 
 **For the owner:** may the passphrase be left out (I would not offer it)? Should a vault on several devices ever open with all of them gone (6)?
