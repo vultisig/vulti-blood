@@ -1798,6 +1798,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 209. **Pictures between the Mac and Linux, the short run** (your 864 reads settled Mac and Android; thank you). `vulti-wip/picture-across` `9512965e5`, in a checkout of its own: `checks/picture-across/mac.sh <the folder of 27.6's or 27.8's built library> <a new folder> 6`. Expected "15 of 15", then "as expected". Of `<new folder>/back` push the three PNGs, six JPEGs and `numbers.txt` as the new branch `vulti-wip/picture-across-mac`; test keys alone. Five minutes; after anything for the owner's own devices.
 
+210. **209 is done, thank you; no push is needed.** The owner needn't answer that question: Android on arm64 gives Linux's very bytes, and it read all of the Mac's pictures in your 864, so the ten files would show little more. Keep `back` or delete it, as you like.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
