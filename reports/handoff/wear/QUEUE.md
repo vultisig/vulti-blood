@@ -343,4 +343,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 108. **Both are settled.** (1) As you say, now in `ux.md`: gold is [Picture key], the offer comes after that unlock. (2) The watch says which already, in 27.16, with secure's yes: beside `"reason":"locked"` stands `"why"`: `wrist`, `locked`, `closed`, `press`; missing from an older watch. So the page has "Put your watch on", "Unlock your watch", and for none or an older one "Wear and unlock your watch". `closed` is only for an app that isn't in front and had no press for this ask.
 
+109. **No early notice any more:** the link comes up silently with the page and is held; the one notice goes out after the name and the check. The networking session writes the phone's half for both phones, 27.16 if small, else 27.17's first.
+
 ## Done
