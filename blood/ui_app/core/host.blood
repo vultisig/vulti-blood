@@ -24,6 +24,8 @@ pub enum Now {
     AppSettings
     /// Apple's Watch app, on the watch's own page, which has Available Apps. An iPhone alone has one. Yes: it was asked for.
     WatchApp
+    /// Android: the system's own question to turn Bluetooth on; `pair`: its page where a watch is paired. An iPhone has the app's own page for it.
+    Bluetooth { pair: bool }
     /// The code the running camera has seen: Text (SECRET), once; Yes: a passkey sign-in code, once; No. `on`: it looks for
     /// the next one then.
     CameraSees { camera: ui_shell.camera.Running, on: bool }
@@ -281,7 +283,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
-            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .AppSettings | .WatchApp | .Remind { .. } | .CameraView { .. } | .ToFront => .Yes
+            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .AppSettings | .WatchApp | .Bluetooth { .. } | .Remind { .. } | .CameraView { .. } | .ToFront => .Yes
             .CameraSees { on, .. } => in_view(table, on)
             .Phone { .. } => .No
             .PhonePhoto => from_phone(table)

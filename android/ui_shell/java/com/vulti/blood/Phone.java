@@ -184,7 +184,11 @@ final class Phone {
                     }));
                 }
                 case RING: tell(RANG); return yes(true);
-                case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
+                case SETTINGS:
+                    // Without the permission for it Android has no question to ask: then its page.
+                    if (a.length == 1 && a[0] == 1 && go(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))) return yes(true);
+                    if (a.length == 1) return yes(go(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+                    return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
                 case AWAKE: {
                     Main m = front;
                     if (m == null || a.length != 1 || (a[0] != 0 && a[0] != 1)) return null;

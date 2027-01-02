@@ -184,7 +184,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { FirstRunDone, AppSettings, WatchApp, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, AskWatchAgain }
+pub enum Do { FirstRunDone, AppSettings, WatchApp, Bluetooth { pair: bool }, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, AskWatchAgain }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -316,6 +316,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .FirstRunDone => { let _ = app.host.Host.now(.SetFlag { key: FIRST_RUN, on: true }) }
         .AppSettings => { let _ = app.host.Host.now(.AppSettings) }
         .WatchApp => { let _ = app.host.Host.now(.WatchApp) }
+        .Bluetooth { pair } => { let _ = app.host.Host.now(.Bluetooth { pair }) }
         .BotAsk { member, first } => set_ask(mut s, member, first)?
         .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
         .BotEnd { id } => end_bot(mut s, id)?

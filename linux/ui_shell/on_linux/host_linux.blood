@@ -94,7 +94,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .Permits => .Text { text: "browsers" }
             .Joins => can_join(desk)
             // Minimised, or on Wayland not in sight at all, where the desktop says so.
-            .WatchApp => .No
+            .WatchApp | .Bluetooth { .. } => .No
             .ToFront => yes(Opener.in_front(std.bytes.of_str(""), std.bytes.of_str("")) == 1)
             .Hidden => yes(Opener.out_of_sight() == 1)
             .LetGo => .Yes

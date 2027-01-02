@@ -538,6 +538,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .Site { url } => yes(ui_shell.open.is_web(url) && asked(SITE, std.bytes.of_str(url), []).is_some())
             .Mail { url } => yes(url.lower().starts_with("mailto:") && asked(MAIL, std.bytes.of_str(url), []).is_some())
             .CameraSettings | .AppSettings => yes(asked(SETTINGS, [], []).is_some())
+            .Bluetooth { pair } => yes(asked(SETTINGS, [if pair { 2 } else { 1 }], []).is_some())
             .Ago { at, now } => told(WHEN, moment(0, at, now), [])
             .Day { at } => told(WHEN, moment(1, at, 0), [])
             .DayAndTime { at } => told(WHEN, moment(2, at, 0), [])
