@@ -18,7 +18,7 @@ const NONE: u8 = 64
 struct Wrist {
     keys: app.device.Soft
     /// It says nothing to an ask; it says no to one; the part of the vault it holds.
-    mute: bool = false, why: str = "", refuses: bool = false, near: str = "uwb"
+    mute: bool = false, more: str = "", why: str = "", refuses: bool = false, near: str = "uwb"
     half: u64 = 0, session: u64 = 0, sent: u32 = 0, id: Vec<u8>, buffer: Vec<u8> = []
     got: Vec<app.link.In> = [], offers: u64 = 0, refused: u64 = 0
     share: u64 = 0, open: Vec<Vec<u8>> = [], pieces: Vec<u8> = [], me: u64 = 0
@@ -156,6 +156,7 @@ fn Wrist.said(mut w: Wrist, m: app.link.In) -> Option<Vec<u8>> needs { key_share
             let o = app.link.message(if w.refuses { "cosign_none" } else { "cosign_partial" })
             o.text("id", m.maybe("id") ?? "")
             if w.refuses && !w.why.is_empty() { o.text("reason", w.why) }
+            if w.refuses && !w.more.is_empty() { o.text("why", w.more) }
             if !w.refuses {
                 o.bytes("partial", app.call.bytes(4096, |mut out| mac.cosign.vb_mac_cosign_unlock(share, asked, all, mut out))?)
                 o.text("near", w.near)
@@ -516,7 +517,7 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
         go(mut t, mut w, 2)?
         assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && t.a.flow.stored.vault == 0
         let y = seen(mut t.a)
-        for l in ["AXHeading Your watch didn't answer", "AXStaticText Open Vulti on your watch and hold it near, or scan your code", "AXButton Try again", "AXButton Scan code", "AXButton Use a picture key", "AXButton Cancel"] { assert has(y, l) }
+        for l in ["AXHeading Ask your watch again", "AXStaticText Open Vulti on your watch and hold it near, or scan your code", "AXButton Try again", "AXButton Scan code", "AXButton Use a picture key", "AXButton Cancel"] { assert has(y, l) }
         // Try again asks for the same vault, with no name to type.
         w.refuses = false
         w.near = "ble"
@@ -734,6 +735,8 @@ test "an iPhone whose watch may come in a moment waits for it with an unlock, an
     } catch { e => app.devices_tests.told(e) } }
 }
 
+/// The presses before are more than ten minutes ago: of notices there are three in that time.
+fn long_after(mut t: app.two_tests.Two) { t.a.system.watch.notices = [] }
 /// The watch took the link with its app closed, and waits for a tap (kind 7), or its wearer said no (6).
 fn kind(mut t: app.two_tests.Two, k: u8) needs { key_shares.Vc } { heard(mut t, app.WATCH_HEARD, message(k, [0u8; 16], [])) }
 
@@ -785,7 +788,7 @@ test "an Android phone calls the watch at the press of Unlock, before the name a
     } catch { e => app.devices_tests.told(e) } }
 }
 
-test "an Android phone calls a closed watch app: once for an ask, 20 s at most; the code is there meanwhile; it waits for the tap; a no, Cancel and the link end it" {
+test "an Android phone calls a closed watch app for as long as it may be asked, 20 s at a time; the code is there meanwhile; it waits for the tap; a no, Cancel and the link end it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
         errdefer app.two_tests.Two.end(move t)
@@ -800,6 +803,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert !t.a.system.watch.called()
         locked(mut t, mut w)?
         // In front: nobody is called.
+        long_after(mut t)
         unlock(mut t)
         assert !t.a.system.watch.called()
         go(mut t, mut w, 6, 400)?
@@ -808,6 +812,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         // Away, tried and not there. It is called from the first press on, whichever vault the name opens.
         state(mut t, PAIRED | APP_)
         assert !t.a.system.watch.called()
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 1)?
         assert t.a.system.watch.called()
@@ -827,10 +832,13 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert w.asked("cosign_unlock") == n + 1 && !t.a.system.watch.called() && t.a.flow.stored.vault != 0
         go(mut t, mut w, 9, 3000)?
         assert has(seen(mut t.a), beside)
-        // Said again and again, it is no longer than 30 s from the ask: this comes outside a session.
+        // Said again and again, the ask is no longer than 30 s: this comes outside a session. It is not asked a second time, for that would be a second notice.
         for _ in 0..20 { kind(mut t, 7); go(mut t, mut w, 1, 400)? }
-        assert t.a.screen == code && t.a.flow.stored.vault == 0
+        assert t.a.screen == code && t.a.system.watch.phone[0].unlocking.is_empty() && has(seen(mut t.a), "AXHeading Searching for your watch…")
+        go(mut t, mut w, 90, 1000)?
+        assert w.asked("cosign_unlock") == n + 1 && t.a.flow.stored.vault == 0 && has(seen(mut t.a), "AXHeading Ask your watch again")
         state(mut t, PAIRED | APP_)
+        long_after(mut t)
         watch(mut t, .Again)
         go(mut t, mut w, 4, 1000)?
         state(mut t, REACH | PAIRED | APP_)
@@ -847,6 +855,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert !t.a.system.watch.called()
         // Another press is another ask. This time it answers.
         w.mute = false
+        long_after(mut t)
         watch(mut t, .Again)
         go(mut t, mut w, 1)?
         assert t.a.system.watch.called()
@@ -860,6 +869,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         // Cancel while it is held: its session is closed, which takes the notice from the watch.
         w.mute = true
         state(mut t, PAIRED | APP_)
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 1)?
         state(mut t, REACH | PAIRED | APP_)
@@ -872,6 +882,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert t.a.screen == .Scanning && w.session == 0 && t.a.flow.stored.vault == 0 && !t.a.system.wrist.both
         do(mut t, .Done)
         state(mut t, PAIRED | APP_)
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 1)?
         state(mut t, REACH | PAIRED | APP_)
@@ -883,17 +894,23 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert t.a.screen == .Locked && w.session == 0 && t.a.flow.stored.vault == 0 && !t.a.system.watch.called()
         // Cancel while it is called, and nobody came: off the air. The same by the time.
         state(mut t, PAIRED | APP_)
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 1)?
         do(mut t, .Done)
         assert !t.a.system.watch.called()
         go(mut t, mut w, 1)?
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 1)?
         go(mut t, mut w, 12, 1600)?
         assert t.a.screen == code && t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), "AXHeading Searching for your watch…")
-        go(mut t, mut w, 2, 1000)?
-        assert t.a.screen == code && !t.a.system.watch.called() && t.a.flow.stored.vault == 0
+        // Its radio calls for 20 s at a time: off and on again, until the asking is over.
+        let calls = (0u64, 0u64)
+        for _ in 0..480 { let was = t.a.system.watch.called(); go(mut t, mut w, 1, 200)?; let is = t.a.system.watch.called(); if is && !was { calls.0 += 1 }; if !is { calls.1 += 1 } }
+        assert calls.0 >= 4 && calls.0 <= 6 && calls.1 <= 12 && t.a.flow.stored.vault != 0
+        go(mut t, mut w, 6, 1000)?
+        assert t.a.screen == code && t.a.flow.stored.vault == 0 && t.a.system.wrist.rests
         // A watch that comes now is asked nothing.
         let m = w.asked("cosign_unlock")
         w.mute = false
@@ -947,7 +964,7 @@ test "an iPhone tells a closed watch app once for a press, for 40 s at most; the
             state(mut t, bits)
             unlock(mut t)
             go(mut t, mut w, 1)?
-            assert !t.a.system.watch.called() && t.a.screen == code && t.a.flow.stored.vault == 0 && has(seen(mut t.a), "AXHeading Your watch didn't answer")
+            assert !t.a.system.watch.called() && t.a.screen == code && t.a.flow.stored.vault == 0 && has(seen(mut t.a), "AXHeading Ask your watch again")
             do(mut t, .Done)
         }
         // Closed: it is told from the press on, and the code stands beside it at once.
@@ -968,14 +985,17 @@ test "an iPhone tells a closed watch app once for a press, for 40 s at most; the
         go(mut t, mut w, 6, 300)?
         assert w.asked("cosign_unlock") == n + 1 && t.a.open.there() && t.a.flow.stored.vault == 0
         locked(mut t, mut w)?
-        // Nobody taps: 40 s, then the page says so, and nothing of the vault is kept. A watch that comes then is asked nothing.
+        // Nobody taps: the notice is taken back after 40 s, and there is no other. Two minutes, then the page says so, and nothing of the vault is kept. A watch that comes then is
+        // asked nothing.
         state(mut t, PAIRED | APP_)
         unlock(mut t)
         go(mut t, mut w, 39, 1000)?
         assert t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), beside)
         go(mut t, mut w, 2, 1000)?
+        assert !t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), beside)
+        for _ in 0..80 { go(mut t, mut w, 1, 1000)?; assert !t.a.system.watch.called() }
         let over = seen(mut t.a)
-        assert !t.a.system.watch.called() && t.a.screen == code && t.a.flow.stored.vault == 0 && has(over, "AXHeading Your watch didn't answer") && has(over, "AXButton Try again")
+        assert !t.a.system.watch.called() && t.a.screen == code && t.a.flow.stored.vault == 0 && has(over, "AXHeading Ask your watch again") && has(over, "AXButton Try again")
         state(mut t, REACH | PAIRED | APP_)
         go(mut t, mut w, 4, 300)?
         assert w.asked("cosign_unlock") == n + 1 && !t.a.open.there()
@@ -1027,11 +1047,414 @@ test "an iPhone tells a closed watch app once for a press, for 40 s at most; the
     } catch { e => app.devices_tests.told(e) } }
 }
 
+/// A phone whose vault has a watch, locked.
+fn ready(mut t: app.two_tests.Two, os: app.os.Os, mut w: Wrist) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.a.words.os = os
+    helped(mut t, mut w)?
+    locked(mut t, mut w)?
+}
+/// When it was asked, in ms from the press, in so many rounds of 200 ms.
+fn asked_at(mut t: app.two_tests.Two, mut w: Wrist, rounds: u64) -> Vec<u64> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let (out, began, n) = (Vec.new<u64>(), t.a.system.watch.now, w.asked("cosign_unlock"))
+    for _ in 0..rounds { go(mut t, mut w, 1, 200)?; let k = w.asked("cosign_unlock"); while n < k { out.push(t.a.system.watch.now - began); n += 1 } }
+    out
+}
+
+test "a press asks a watch with Vulti in front eight times and no more, three seconds apart or longer, each over a session of its own, and not after two minutes; then the link is kept and nobody is asked" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, .Android] {
+            let w = Wrist.new()?
+            defer w.end()
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            ready(mut t, os, mut w)?
+            w.mute = true
+            let sessions = w.offers
+            unlock(mut t)
+            let at = asked_at(mut t, mut w, 595)?
+            assert at.len() == 8 && w.offers >= sessions + 7
+            for i in 1..at.len() { assert at[i] >= at[i - 1] + 3000 }
+            // The last one is late: who comes after a minute and a half is asked still.
+            assert at[7] > 80_000 && at[7] < 120_000
+            go(mut t, mut w, 10, 1000)?
+            assert app.system.watch_over(t.a) && t.a.system.wrist.rests && t.a.flow.stored.vault == 0
+            w.mute = false
+            go(mut t, mut w, 30, 1000)?
+            // Its session stands, and it is asked nothing until the person presses, with a check of their own.
+            assert asked_at(mut t, mut w, 100)?.is_empty() && !t.a.open.there() && t.a.system.watch.phone[0].connected().is_some()
+            watch(mut t, .Again)
+            let again = asked_at(mut t, mut w, 20)?
+            assert again.len() == 1 && again[0] <= 400 && t.a.open.there()
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "three times too far in a row and it is not asked by itself; one that was only locked between them counts anew; the line says to bring it closer" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Ios, mut w)?
+        w.refuses = true
+        w.why = "far"
+        unlock(mut t)
+        assert asked_at(mut t, mut w, 500)?.len() == 3 && app.system.watch_over(t.a) && app.system.watch_do(t.a) == "Bring your watch closer"
+        watch(mut t, .Again)
+        let n = w.asked("cosign_unlock")
+        while w.asked("cosign_unlock") < n + 2 { go(mut t, mut w, 1, 200)? }
+        w.why = "locked"
+        while w.asked("cosign_unlock") < n + 3 { go(mut t, mut w, 1, 200)? }
+        w.why = "far"
+        assert asked_at(mut t, mut w, 400)?.len() == 3 && app.system.watch_over(t.a)
+        // The link goes before an answer, again and again: that is no "too far".
+        watch(mut t, .Again)
+        w.mute = true
+        for _ in 0..4 {
+            go(mut t, mut w, 4, 200)?
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 20, 200)?
+            state(mut t, REACH | PAIRED | APP_)
+        }
+        assert t.a.system.wrist.fars == 0
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the link goes before the answer: it is found again and the watch asked anew with nothing pressed; what comes of the first ask is nothing; and an answer after the two minutes opens nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, .Android] {
+            let w = Wrist.new()?
+            defer w.end()
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            ready(mut t, os, mut w)?
+            w.mute = true
+            unlock(mut t)
+            go(mut t, mut w, 5, 200)?
+            let n = w.asked("cosign_unlock")
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 200, 200)?
+            assert !t.a.open.there() && !app.system.watch_over(t.a) && has(seen(mut t.a), "AXStaticText Open Vulti on your watch and hold it near, or scan your code")
+            w.mute = false
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12, 200)?
+            assert t.a.open.there() && w.asked("cosign_unlock") == n + 1
+            locked(mut t, mut w)?
+            // Asked a moment before the end; the phone sleeps with the answer under way.
+            w.mute = true
+            unlock(mut t)
+            go(mut t, mut w, 2)?
+            t.a.system.wrist.seek = t.a.system.watch.now + 1000
+            t.a.system.watch.phone[0].asks_until(t.a.system.watch.now + 1000)
+            assert !t.a.system.watch.phone[0].unlocking.is_empty()
+            let ask = app.link.In {}
+            ask.fields = w.last("cosign_unlock").fields.clone()
+            w.mute = false
+            let .Some(late) = move w.said(ask)? else { assert false; return }
+            t.a.system.watch.now += 1001
+            heard(mut t, app.WATCH_HEARD, late)
+            go(mut t, mut w, 8, 200)?
+            assert !t.a.open.there() && app.system.watch_over(t.a)
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+fn notices(w: Wrist) -> (u64, u64) { (w.asked("cosign_press"), w.asked("cosign_unlock")) }
+test "one notice for a press, though the link breaks; asked again once Vulti is in front there; three in ten minutes and then none" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Android, mut w)?
+        w.mute = true
+        // Both are notices on a closed watch app: the press it is told of and the ask after it are one, over one session.
+        for i in 1..6u64 {
+            state(mut t, PAIRED | APP_)
+            let (was, n) = (notices(w), t.a.system.watch.now)
+            unlock(mut t)
+            for _ in 0..3 {
+                go(mut t, mut w, 2, 200)?
+                state(mut t, REACH | PAIRED | APP_)
+                kind(mut t, 7)
+                go(mut t, mut w, 6, 500)?
+                state(mut t, PAIRED | APP_)
+            }
+            let is = notices(w)
+            if i <= 3 { assert is.1 == was.1 + 1 && is.0 <= was.0 + 1 && t.a.system.watch.notices.len() == i } else { assert is == was && t.a.system.watch.notices.len() == 3 }
+            state(mut t, REACH | PAIRED | APP_)
+            kind(mut t, 7)
+            go(mut t, mut w, 3, 500)?
+            assert app.system.watch_do(t.a) == "Open Vulti on your watch" && notices(w) == is
+            if i == 4 {
+                // Its wearer opens Vulti: no notice is needed for that one.
+                w.mute = false
+                kind(mut t, 2)
+                go(mut t, mut w, 10, 500)?
+                assert t.a.open.there() && w.asked("cosign_unlock") == is.1 + 1
+                w.mute = true
+                locked(mut t, mut w)?
+            } else { do(mut t, .Done); go(mut t, mut w, 2)? }
+            assert t.a.system.watch.now < n + 60_000
+        }
+        // Ten minutes after the first there may be another.
+        t.a.system.watch.now += 600_000
+        state(mut t, PAIRED | APP_)
+        let was = notices(w)
+        unlock(mut t)
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        go(mut t, mut w, 6, 500)?
+        assert notices(w).1 == was.1 + 1
+        do(mut t, .Done)
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+test "an iPhone's closed watch app gets one notice for a press too, and three in ten minutes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Ios, mut w)?
+        state(mut t, PAIRED | APP_)
+        for i in 1..5u64 {
+            unlock(mut t)
+            go(mut t, mut w, 2)?
+            assert t.a.system.watch.called() == (i <= 3)
+            // Two minutes on the page, and it is told once.
+            let calls: u64 = 0
+            for _ in 0..110 { let was = t.a.system.watch.called(); go(mut t, mut w, 1, 1000)?; if t.a.system.watch.called() && !was { calls += 1 } }
+            assert calls == 0
+            do(mut t, .Done)
+            go(mut t, mut w, 2)?
+        }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "with the asking over an Android phone calls its closed watch every 15 s without a word, and a watch that answers it is shown nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Android, mut w)?
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 122, 1000)?
+        assert t.a.system.wrist.rests && t.a.flow.stored.vault == 0
+        let (calls, on) = (0u64, 0u64)
+        for _ in 0..300 { let was = t.a.system.watch.called(); go(mut t, mut w, 1, 200)?; if t.a.system.watch.called() { on += 1; assert t.a.system.watch.greets; if !was { calls += 1 } } }
+        assert calls == 4 && on >= 60 && on <= 90
+        let (press, ask) = (w.asked("cosign_press"), w.asked("cosign_unlock"))
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        go(mut t, mut w, 20, 500)?
+        assert w.asked("cosign_press") == press && w.asked("cosign_unlock") == ask && !t.a.system.watch.drops && t.a.system.watch.phone[0].connected().is_some()
+        // The page goes, and nobody is called any more.
+        state(mut t, PAIRED | APP_)
+        do(mut t, .Done)
+        go(mut t, mut w, 20, 1000)?
+        assert !t.a.system.watch.called() && !t.a.system.wrist.rests
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "nobody answers the notice for 30 s: that is no no; the page looks on, gives no second notice, and the vault opens once Vulti is in front there; a no a while before that is one" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Android, mut w)?
+        w.mute = true
+        for (after, no) in [(56u64, false), (59, false), (62, false), (20, true), (50, true)] {
+            t.a.system.watch.notices = []
+            state(mut t, PAIRED | APP_)
+            unlock(mut t)
+            go(mut t, mut w, 1)?
+            let n = w.asked("cosign_unlock")
+            state(mut t, REACH | PAIRED | APP_)
+            kind(mut t, 7)
+            go(mut t, mut w, after, 500)?
+            kind(mut t, 6)
+            go(mut t, mut w, 8, 500)?
+            let x = seen(mut t.a)
+            assert has(x, if no { "AXHeading Declined on your watch" } else { "AXHeading Searching for your watch…" }) && w.asked("cosign_unlock") == n + 1 && w.asked("cosign_press") == 0
+            if after == 62 {
+                w.mute = false
+                kind(mut t, 2)
+                go(mut t, mut w, 12, 500)?
+                assert t.a.open.there() && w.asked("cosign_unlock") == n + 2
+                w.mute = true
+                locked(mut t, mut w)?
+            } else { do(mut t, .Done); go(mut t, mut w, 2)? }
+        }
+        // Nobody at all: at the end of the two minutes it says what it always does.
+        t.a.system.watch.notices = []
+        unlock(mut t)
+        kind(mut t, 7)
+        go(mut t, mut w, 60, 500)?
+        kind(mut t, 6)
+        go(mut t, mut w, 200, 500)?
+        assert has(seen(mut t.a), "AXHeading Ask your watch again") && !t.a.system.wrist.declined
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the name and the PIN take a minute: the asking begins at the check; the watch is called again and has its notice, and its tap opens the vault; quick ones have one notice" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Android, mut w)?
+        for typed in [2u64, 15, 31, 60] {
+            t.a.system.watch.notices = []
+            w.mute = false
+            state(mut t, PAIRED | APP_)
+            let (press, ask) = (w.asked("cosign_press"), w.asked("cosign_unlock"))
+            do(mut t, .AskUnlock)
+            go(mut t, mut w, 1)?
+            state(mut t, REACH | PAIRED | APP_)
+            kind(mut t, 7)
+            for i in 0..typed {
+                go(mut t, mut w, 1, 1000)?
+                // Its notice goes, and it lets go of the link.
+                if i == 30 { kind(mut t, 6); go(mut t, mut w, 1)?; state(mut t, PAIRED | APP_) }
+            }
+            assert w.asked("cosign_press") == press + 1 && w.asked("cosign_unlock") == ask
+            t.a.typed[app.NAME].set(NAME)
+            do(mut t, .Submit)
+            go(mut t, mut w, 1)?
+            if typed > 30 {
+                assert t.a.system.watch.called() && t.a.system.wrist.seek == t.a.system.watch.now + SEEK_FOR
+                go(mut t, mut w, 3, 1000)?
+                state(mut t, REACH | PAIRED | APP_)
+                kind(mut t, 7)
+            }
+            go(mut t, mut w, 12, 300)?
+            assert t.a.open.there() && w.asked("cosign_unlock") == ask + 1 && t.a.system.watch.notices.len() == (if typed > 30 { 2u64 } else { 1 })
+            locked(mut t, mut w)?
+        }
+        // An Apple Watch: told at the press, and again after the check if that was over.
+        t.a.words.os = .Ios
+        for typed in [5u64, 45] {
+            t.a.system.watch.notices = []
+            state(mut t, PAIRED | APP_)
+            do(mut t, .AskUnlock)
+            go(mut t, mut w, typed, 1000)?
+            assert t.a.system.watch.called() == (typed < 40)
+            t.a.typed[app.NAME].set(NAME)
+            do(mut t, .Submit)
+            go(mut t, mut w, 2)?
+            assert t.a.system.watch.called() && t.a.system.watch.notices.len() == (if typed < 40 { 1u64 } else { 2 })
+            go(mut t, mut w, 45, 1000)?
+            assert !t.a.system.watch.called() && has(seen(mut t.a), "AXHeading Searching for your watch…")
+            do(mut t, .Done)
+            go(mut t, mut w, 2)?
+        }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+const SEEK_FOR: u64 = 120_000
+
+test "what is in the way on the watch, as it says it; an older one's word is as before; a closed one that answers nothing for five seconds may be off or locked; and it goes on by itself" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Android, mut w)?
+        w.why = "locked"
+        for (more, says) in [("wrist", "Put your watch on"), ("locked", "Unlock your watch"), ("closed", "Open Vulti on your watch"), ("press", "Open Vulti on your watch"), ("", "Open Vulti on your watch")] {
+            w.refuses = true
+            w.more = more.clone()
+            unlock(mut t)
+            go(mut t, mut w, 5, 200)?
+            assert app.system.watch_do(t.a) == says && t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && has(seen(mut t.a), "AXHeading Searching for your watch…")
+            // That is done: the next ask opens it, with nothing pressed here.
+            w.refuses = false
+            go(mut t, mut w, 20, 300)?
+            assert t.a.open.there()
+            locked(mut t, mut w)?
+        }
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 23, 200)?
+        assert app.system.watch_do(t.a) == "Open Vulti on your watch"
+        let drawn = t.a.version
+        go(mut t, mut w, 4, 200)?
+        assert app.system.watch_do(t.a) == "Put your watch on and unlock it" && t.a.version > drawn && has(seen(mut t.a), "AXStaticText Put your watch on and unlock it") && has(seen(mut t.a), "AXButton Use a picture key")
+        // What the phone knows better is said instead.
+        state(mut t, PAIRED | APP_ | OFF)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_do(t.a) == "Turn on Bluetooth"
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 20, 300)?
+        assert t.a.open.there()
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// The watch ends its session; how long until it is offered the next one, in ms, or 0 in 20 s.
+fn offered_after(mut t: app.two_tests.Two, mut w: Wrist) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let (n, began) = (w.offers, t.a.system.watch.now)
+    let id = w.id.clone()
+    heard(mut t, app.WATCH_HEARD, message(5, id, []))
+    for _ in 0..200 { if w.offers > n { return t.a.system.watch.now - began }; go(mut t, mut w, 1, 100)? }
+    0
+}
+test "a session that ends is offered again at once the first time after a press, then after a second; with the asking over every 15 s" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Ios, mut w)?
+        w.mute = true
+        unlock(mut t)
+        go(mut t, mut w, 2)?
+        let first = offered_after(mut t, mut w)?
+        assert first > 0 && first <= 200
+        // The next ask would look for its link itself: not now.
+        go(mut t, mut w, 3, 100)?
+        t.a.system.wrist.next_ask = t.a.system.watch.now + 60_000
+        go(mut t, mut w, 20, 100)?
+        let next = offered_after(mut t, mut w)?
+        assert next >= 900 && next <= 1300
+        go(mut t, mut w, 125, 1000)?
+        assert t.a.system.wrist.rests && t.a.system.watch.phone[0].connected().is_some()
+        for _ in 0..2 {
+            let late = offered_after(mut t, mut w)?
+            assert late >= 14_900 && late <= 15_300
+            go(mut t, mut w, 3, 100)?
+        }
+        // The page is left: a second, as ever.
+        do(mut t, .Done)
+        go(mut t, mut w, 3, 100)?
+        let left = offered_after(mut t, mut w)?
+        assert left >= 900 && left <= 1300
+        // The next press: at once again.
+        unlock(mut t)
+        go(mut t, mut w, 2)?
+        let again = offered_after(mut t, mut w)?
+        assert again > 0 && again <= 200
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 /// An unlock with `name` on the ways that a closed watch app brings, and what there was to see, by round: the screen, whether it is called, what it was asked.
 fn traced(mut t: app.two_tests.Two, mut w: Wrist, name: str, way: u8) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let asked = w.asked("cosign_unlock")
     let all = ""
     w.mute = way != 1
+    // The presses before this one were long ago: three notices in ten minutes are all.
+    t.a.system.watch.notices = []
     state(mut t, PAIRED | APP_)
     do(mut t, .AskUnlock)
     t.a.typed[app.NAME].set(name)
@@ -1193,7 +1616,8 @@ test "a vault of two devices: this one's code shows while the watch is called, a
         assert t.a.screen == .Locked && !t.a.open.there()
         for first in [true, false] {
             state(mut t, PAIRED | APP_)
-            unlock(mut t)
+            long_after(mut t)
+        unlock(mut t)
             go(mut t, mut w, 1)?
             assert t.a.system.watch.called()
             go(mut t, mut w, 3, 1000)?
@@ -1223,6 +1647,7 @@ test "a vault of two devices: this one's code shows while the watch is called, a
         }
         // At once in reach and held: the code stands beside it from then on. A no is said there, and the code stays.
         w.mute = true
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 1)?
         // The session went with the ask that was let go of: no name until the next one is there.
@@ -1244,6 +1669,7 @@ test "a vault of two devices: this one's code shows while the watch is called, a
         kind(mut t, 7)
         go(mut t, mut w, 2)?
         t.a.system.watch.drops = false
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 3)?
         assert t.a.screen == .Hosting && t.a.system.wrist.both && has(seen(mut t.a), "AXStaticText Answer on your watch") && !t.a.system.watch.drops
@@ -1259,6 +1685,7 @@ test "a vault of two devices: this one's code shows while the watch is called, a
         go(mut t, mut w, 2)?
         assert t.a.system.watch.drops
         state(mut t, PAIRED | APP_)
+        long_after(mut t)
         unlock(mut t)
         go(mut t, mut w, 4, 1000)?
         assert t.a.screen == .Hosting
@@ -1270,9 +1697,7 @@ test "a vault of two devices: this one's code shows while the watch is called, a
 }
 
 /// A watch that is too far, silent or says no at first: what is seen and asked beside the code.
-fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
-    let t = app.two_tests.two()?
-    errdefer app.two_tests.Two.end(move t)
+fn sought(mut t: app.two_tests.Two, os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let w = Wrist.new()?
     defer w.end()
     t.a.words.os = os
@@ -1315,7 +1740,7 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
     go(mut t, mut w, 2)?
     assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Searching for your watch…")
     w.mute = false
-    go(mut t, mut w, 12, 600)?
+    go(mut t, mut w, 18, 600)?
     assert t.a.open.there() && t.a.screen == .Unlocked
     do(mut t, .Lock)
     go(mut t, mut w, 4)?
@@ -1337,16 +1762,15 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
     let cancelled = w.asked("cosign_unlock")
     go(mut t, mut w, 5, 1000)?
     assert t.a.screen == .Locked && w.asked("cosign_unlock") == cancelled && t.a.flow.stored.vault == 0 && !t.a.system.wrist.later
-    // It never comes near: the line says so at the end, and nobody is asked any more.
+    // It never comes near: three times it says so, then the page says what to do and nobody is asked by itself any more.
     unlock(mut t)
     go(mut t, mut w, 2)?
     go(mut t, mut w, 40, 1000)?
     let last = w.asked("cosign_unlock")
-    // Four times for one press, not more.
-    assert last == cancelled + 4
-    assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Your watch didn't answer")
+    assert last == cancelled + 3
+    assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Ask your watch again")
     // Why, under it; it is for no other page.
-    assert app.system.watch_do(t.a) == "Couldn't measure the distance in time" && has(seen(mut t.a), "AXStaticText Couldn't measure the distance in time") && has(seen(mut t.a), "AXButton Try again")
+    assert app.system.watch_do(t.a) == "Bring your watch closer" && has(seen(mut t.a), "AXStaticText Bring your watch closer") && has(seen(mut t.a), "AXButton Try again")
     go(mut t, mut w, 5, 1000)?
     assert w.asked("cosign_unlock") == last
     // "Try again" is another press: a new code, and the watch is looked for anew. Its app is closed now, and the page says what to do from the first moment.
@@ -1356,10 +1780,11 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
     assert w.asked("cosign_unlock") == last + 1 && t.a.screen == .Hosting && t.a.flow.qr != old && !has(seen(mut t.a), "AXButton Try again")
     state(mut t, PAIRED | APP_)
     go(mut t, mut w, 1)?
-    // An Android phone that calls nobody has lost it with the link.
-    assert has(seen(mut t.a), if t.a.words.os == .Ios { "AXStaticText Searching for your watch…" } else { "AXStaticText Your watch didn't answer" }) && has(seen(mut t.a), "AXStaticText Open Vulti on your watch")
-    go(mut t, mut w, 36, 1000)?
-    assert has(seen(mut t.a), "AXStaticText Your watch didn't answer") && has(seen(mut t.a), "AXStaticText Open Vulti on your watch") && has(seen(mut t.a), "AXButton Try again")
+    assert has(seen(mut t.a), "AXStaticText Searching for your watch…") && has(seen(mut t.a), "AXStaticText Open Vulti on your watch")
+    go(mut t, mut w, 110, 1000)?
+    assert has(seen(mut t.a), "AXStaticText Searching for your watch…")
+    go(mut t, mut w, 10, 1000)?
+    assert has(seen(mut t.a), "AXStaticText Ask your watch again") && has(seen(mut t.a), if t.a.words.os == .Ios { "AXStaticText Open Vulti on your watch" } else { "AXStaticText Put your watch on and unlock it" }) && has(seen(mut t.a), "AXButton Try again")
     state(mut t, REACH | PAIRED | APP_)
     go(mut t, mut w, 2)?
     // A no on the watch between two asks: it is not asked again.
@@ -1388,7 +1813,7 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
         }
         ways.push(all)
     }
-    assert ways[0] == ways[1] && ways[0].contains(" 4 ")
+    assert ways[0] == ways[1] && ways[0].contains(" 3 ") && !ways[0].contains(" 4 ")
     // The other device is first: the watch is asked no more.
     do(mut t, .Done)
     go(mut t, mut w, 2)?
@@ -1400,16 +1825,21 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
     let over = w.asked("cosign_unlock")
     go(mut t, mut w, 5, 1000)?
     assert w.asked("cosign_unlock") == over
-    t.end()
 }
 test "an iPhone looks for a watch that is too far or silent at first beside the code, and it opens the vault with nothing pressed; a no ends that" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        sought(.Ios)?
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        sought(mut t, .Ios)?
+        t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
 test "an Android phone looks for a watch that is too far or silent at first beside the code, and it opens the vault with nothing pressed; a no ends that" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        sought(.Android)?
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        sought(mut t, .Android)?
+        t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
 test "an iPhone whose watch has the app closed shows the code at once, looks for it beside that, and opens when it comes; the Inbox says how the link stands" {
@@ -1504,7 +1934,7 @@ test "a vault with a picture and no code: the watch opens it, and nothing asks f
         go(mut t, mut w, 2)?
         assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: false } })
         let x = seen(mut t.a)
-        for l in ["AXHeading Your watch didn't answer", "AXStaticText Choose the picture key you saved, or drop it here", "AXButton Try again", "AXButton Use a picture key", "AXButton Cancel"] { assert has(x, l) }
+        for l in ["AXHeading Ask your watch again", "AXStaticText Choose the picture key you saved, or drop it here", "AXButton Try again", "AXButton Use a picture key", "AXButton Cancel"] { assert has(x, l) }
         assert !has(x, "AXButton Scan code")
         watch(mut t, .Picture)
         assert t.a.screen == .KeyOpen
