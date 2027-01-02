@@ -42,7 +42,7 @@ fn AddChoice.high(x: AddChoice, mut v: ui.View<app.Msg>, room: f32) -> f32 {
 fn words_high(mut v: ui.View<app.Msg>, text: str, room: f32) -> f32 {
     let font = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
     let words: Vec<str> = []
-    for w in text.split(" ") { words.push(w.to_str()) }
+    for w in text.split(" ") { words.push(w.clone()) }
     if words.len() > 2 {
         let last = words.pop() ?? ""
         let before = words.pop() ?? ""
