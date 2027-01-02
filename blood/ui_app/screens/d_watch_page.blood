@@ -28,6 +28,8 @@ pub struct WatchPage {
     was: app.wrist.Miss = .Nothing
     /// The phone knows by itself that its watches have no part that fits this vault's keys.
     left_out: bool = false
+    /// The watch has to be set up again: offered by itself once the vault is open.
+    offers: bool = false
     /// The app is not in front: nothing of the page moves.
     hidden: bool = false
 }
@@ -169,6 +171,17 @@ pub fn page_seen(mut s: app.App, on: bool) -> bool {
     s.version += 1
     true
 }
+/// Each round: a watch that was seen to need setting up again is offered that right after the unlock.
+fn page_round(mut s: app.App) {
+    let x = watch_stand(s)
+    if x == .Old { s.system.wrist.page.offers = true }
+    if !s.system.wrist.page.offers { return }
+    if !s.open.there() { if s.screen == .Locked && !s.asked_over() { s.system.wrist.page.offers = false }; return }
+    if s.screen != .Unlocked || s.sheet != .None || !s.path.is_empty() { return }
+    s.system.wrist.page.offers = false
+    if can_add_watch(s) { s.screen = .System { screen: .WatchOffer { name: "" } }; s.version += 1 }
+}
+
 /// The state's sign, the small one at its corner, its colour, and whether it is struck through.
 fn stand_sign(x: WatchStand, c: app.look.Ink) -> (str, str, ui.Color, bool) {
     let amber = app.look.waits(c)
@@ -273,4 +286,17 @@ pub fn add_sign(s: app.App) -> app.Beside {
     let w = s.system.watch
     let adds = s.screen == (app.Screen.System { screen: .WatchAdd })
     if !w.paired || w.trouble != 0 || to_watch_app(s) || (!adds && s.words.os == .Android) { .Gone } else if adds && w.reachable { .Held } else { .Searching }
+}
+
+// ------------------------------------------------------------- the offer (step 2)
+
+fn at_offer(s: app.App) -> bool { if s.screen is .System { screen } { screen is .WatchOffer { .. } } else { false } }
+/// One line and one button on the vault that was just opened. `name`: the watch's, as its maker calls it; "": where a watch has to be set up again (`page_round`).
+fn draw_watch_offer(s: app.App, mut v: ui.View<app.Msg>, name: str, c: app.look.Ink) {
+    app.page(s, mut v, 8.0) { mut v =>
+        draw_sign(mut v, "applewatch", "lock.open.fill", app.look.brand(), false, false, s.still, "", c)
+        v.col("line", ui.Box { w: .Fill, min_h: 80.0, align: .Center, justify: .Center }) { mut v => app.look.guide(mut v, if name.is_empty() { s.t("Unlock with your watch?") } else { s.words.with("Unlock with your {0}?", [name.clone()]) }, "", c) }
+        place(mut v, "on") { mut v => app.say_button(s, mut v, "turn", "Turn on", .Primary, can_add_watch(s), c, .System { msg: .Watch { msg: .Add } }) }
+        place(mut v, "no") { mut v => app.say_button(s, mut v, "later", "Not now", .Quiet, true, c, .Done) }
+    }
 }

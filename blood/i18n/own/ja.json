@@ -235,5 +235,8 @@
   "Fix it": "解決する",
   "Turn on": "オンにする",
   "Picture key": "画像キー",
-  "Ask your watch again": "ウォッチにもう一度確認してください"
+  "Ask your watch again": "ウォッチにもう一度確認してください",
+  "Unlock with your {0}?": "{0}でロックを解除しますか？",
+  "Wear and unlock your watch": "ウォッチを着けてロック解除",
+  "Unlock with your watch?": "ウォッチでロックを解除しますか？"
 }

@@ -241,5 +241,8 @@
   "Fix it": "Napraw",
   "Turn on": "Włącz",
   "Picture key": "Klucz w obrazku",
-  "Ask your watch again": "Zapytaj zegarek ponownie"
+  "Ask your watch again": "Zapytaj zegarek ponownie",
+  "Unlock with your {0}?": "Odblokowywać za pomocą {0}?",
+  "Wear and unlock your watch": "Załóż i odblokuj zegarek",
+  "Unlock with your watch?": "Odblokowywać zegarkiem?"
 }

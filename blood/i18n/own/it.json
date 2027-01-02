@@ -238,5 +238,8 @@
   "Fix it": "Risolvi",
   "Turn on": "Attiva",
   "Picture key": "Chiave immagine",
-  "Ask your watch again": "Chiedi di nuovo all’orologio"
+  "Ask your watch again": "Chiedi di nuovo all’orologio",
+  "Unlock with your {0}?": "Sbloccare con {0}?",
+  "Wear and unlock your watch": "Indossa e sblocca l’orologio",
+  "Unlock with your watch?": "Sbloccare con l’orologio?"
 }

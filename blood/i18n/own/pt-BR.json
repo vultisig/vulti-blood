@@ -238,5 +238,8 @@
   "Fix it": "Resolver",
   "Turn on": "Ativar",
   "Picture key": "Chave em imagem",
-  "Ask your watch again": "Pergunte de novo ao seu relógio"
+  "Ask your watch again": "Pergunte de novo ao seu relógio",
+  "Unlock with your {0}?": "Desbloquear com seu {0}?",
+  "Wear and unlock your watch": "Use e desbloqueie o relógio",
+  "Unlock with your watch?": "Desbloquear com seu relógio?"
 }

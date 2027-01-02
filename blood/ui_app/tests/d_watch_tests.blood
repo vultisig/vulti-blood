@@ -2440,6 +2440,47 @@ test "the watch's own word is one line each, and no word or an unknown one an ol
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "a watch that has to be set up again is offered by itself right after that unlock, and only then" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        helped(mut t, mut w)?
+        let offer = app.Screen.System { screen: .WatchOffer { name: "" } }
+        for stays in [true, false] {
+            locked(mut t, mut w)?
+            w.refuses = true
+            w.why = "epoch"
+            unlock(mut t)
+            go(mut t, mut w, 3)?
+            assert app.system.watch_stand(t.a) == .Old && t.a.system.wrist.page.offers
+            w.refuses = false
+            do(mut t, .Done)
+            // Left for the locked home it is forgotten; else it waits for the vault.
+            if !stays { go(mut t, mut w, 2)?; assert !t.a.system.wrist.page.offers }
+            unlock(mut t)
+            go(mut t, mut w, 6, 400)?
+            assert t.a.open.there() && t.a.screen == if stays { offer.clone() } else { .Unlocked }
+            if stays {
+                assert has(seen(mut t.a), "AXHeading Unlock with your watch?") && has(seen(mut t.a), "AXButton Turn on")
+                do(mut t, .Done)
+                go(mut t, mut w, 2)?
+                assert t.a.screen == .Unlocked
+            }
+        }
+        // A key change left it out: the phone knows that by itself, and asks no watch.
+        locked(mut t, mut w)?
+        let asked = w.asked("cosign_unlock")
+        for k in mut t.a.system.watch.phone[0].known { k.epoch += 1 }
+        unlock(mut t)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_stand(t.a) == .Old && w.asked("cosign_unlock") == asked && t.a.system.wrist.page.offers
+        do(mut t, .Done)
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 /// Whether the page goes on asking for frames once what ends by itself has ended (as `fits_tests.rest`).
 fn goes_on(mut s: app.App) -> bool {
     let w = app.screens_tests.walk(std.mem.replace(mut s, app.App.new(app.words.Words.english())))
@@ -3419,6 +3460,29 @@ test "the times of an unlock by the watch are one line: numbers and steps, once,
         go(mut t, mut w, 2, 1000)?
         let none = t.a.system.watch.told()
         assert none.ends_with(" not answered by the watch") && none.contains("watch there -") && !none.contains("open") && t.a.system.watch.told() == ""
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the offer of a watch after an unlock: one line with the watch's name, Turn on adds it, Not now shows the list" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        state(mut t, REACH | PAIRED | APP_)
+        for (os, name) in [(app.os.Os.Ios, "Apple Watch"), (app.os.Os.Android, "Galaxy Watch")] {
+            t.a.words.os = os
+            let offer = app.Screen.System { screen: .WatchOffer { name: name.clone() } }
+            t.a.screen = offer.clone()
+            let page = seen(mut t.a)
+            assert has(page, "AXHeading Unlock with your $name?") && has(page, "AXButton Turn on") && has(page, "AXButton Not now")
+            t.a.todo = []
+            watch(mut t, .Add)
+            assert t.a.todo.len() == 1 && t.a.todo[0] is .System { work: .AddWatch }
+            t.a.todo = []
+            t.a.screen = offer.clone()
+            do(mut t, .Done)
+            assert t.a.screen == .Unlocked && t.a.open.there()
+        }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

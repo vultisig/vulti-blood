@@ -73,6 +73,11 @@ test "pictures of the watch's pages" {
             app.d_watch_tests.stands_at(mut t.a, .Tap, false)
             t.a.screen = .VaultName { create: false }
             shoot(mut t.a, "$to/$kind-before-the-check", app.draw)
+            // Step 2, drawn alone.
+            t.a.screen = .System { screen: .WatchOffer { name: if os == .Ios { "Apple Watch" } else { "Galaxy Watch" } } }
+            shoot(mut t.a, "$to/$kind-offer", app.draw)
+            t.a.screen = .System { screen: .WatchOffer { name: "" } }
+            shoot(mut t.a, "$to/$kind-offer-again", app.draw)
         }
         // The smallest phone.
         app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: 320.0, h: 548.0 } })
