@@ -3,9 +3,10 @@ import Foundation
 
 @MainActor protocol WKApplicationDelegate: AnyObject {}
 enum WKApplicationState { case active, inactive, background }
-@MainActor final class WKApplication { private static let one = WKApplication(); static func shared() -> WKApplication { one }; var applicationState = WKApplicationState.background }
+@MainActor final class WKApplication { private static let one = WKApplication(); static func shared() -> WKApplication { one }; var applicationState = WKApplicationState.background; var wakes: [Date] = []; func scheduleBackgroundRefresh(withPreferredDate d: Date, userInfo: Any?, scheduledCompletion: @escaping (Error?) -> Void) { wakes.append(d); scheduledCompletion(nil) } }
 @MainActor class WKRefreshBackgroundTask: NSObject { var back = 0; func setTaskCompletedWithSnapshot(_ s: Bool) { back += 1 } }
 final class WKWatchConnectivityRefreshBackgroundTask: WKRefreshBackgroundTask {}
+final class WKApplicationRefreshBackgroundTask: WKRefreshBackgroundTask {}
 
 final class NSKeyValueObservation {}
 enum WCSessionActivationState { case notActivated, activated }
@@ -38,7 +39,8 @@ struct UNNotificationActionOptions: OptionSet { let rawValue: Int; static let fo
 struct UNNotificationCategoryOptions: OptionSet { let rawValue: Int }
 final class UNNotificationAction { let identifier: String, title: String, options: UNNotificationActionOptions; init(identifier: String, title: String, options: UNNotificationActionOptions) { self.identifier = identifier; self.title = title; self.options = options } }
 final class UNNotificationCategory: Hashable { let identifier: String, actions: [UNNotificationAction]; init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], options: UNNotificationCategoryOptions) { self.identifier = identifier; self.actions = actions }; static func == (a: UNNotificationCategory, b: UNNotificationCategory) -> Bool { a === b }; func hash(into h: inout Hasher) { h.combine(identifier) } }
-final class UNNotificationRequest { let identifier: String, content: UNMutableNotificationContent; init(identifier: String, content: UNMutableNotificationContent, trigger: Int?) { self.identifier = identifier; self.content = content } }
+final class UNTimeIntervalNotificationTrigger { let timeInterval: Double; init(timeInterval: Double, repeats: Bool) { self.timeInterval = timeInterval } }
+final class UNNotificationRequest { let when: Double?, identifier: String, content: UNMutableNotificationContent; init(identifier: String, content: UNMutableNotificationContent, trigger: UNTimeIntervalNotificationTrigger?) { when = trigger?.timeInterval; self.identifier = identifier; self.content = content } }
 final class UNNotification { let request: UNNotificationRequest; init(_ r: UNNotificationRequest = UNNotificationRequest(identifier: "", content: UNMutableNotificationContent(), trigger: nil)) { request = r } }
 let UNNotificationDefaultActionIdentifier = "default", UNNotificationDismissActionIdentifier = "dismiss"
 final class UNNotificationResponse { let notification: UNNotification, actionIdentifier: String; init(_ r: UNNotificationRequest? = nil, _ action: String = UNNotificationDefaultActionIdentifier) { actionIdentifier = action; notification = r.map { UNNotification($0) } ?? UNNotification() } }
@@ -52,7 +54,15 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     func requestAuthorization(options: UNAuthorizationOptions, completionHandler: @escaping (Bool, Error?) -> Void) { questions += 1; completionHandler(yes, nil) }
     var categories: Set<UNNotificationCategory> = []
     func setNotificationCategories(_ c: Set<UNNotificationCategory>) { categories = c }
-    func add(_ r: UNNotificationRequest, withCompletionHandler done: @escaping (Error?) -> Void) { shown.append(r); if holds { late.append { done(nil) } } else { done(nil) } }
+    func add(_ r: UNNotificationRequest, withCompletionHandler done: @escaping (Error?) -> Void) { said.append("add " + r.identifier); if waits { coming.append(r) } else { shown.append(r) }; if holds { late.append { done(nil) } } else { done(nil) } }
+    /// For the tests: the person wiped all away. The app itself takes back only what it names.
     func removeAllDeliveredNotifications() { shown = [] }
-    func removeDeliveredNotifications(withIdentifiers ids: [String]) { shown.removeAll { ids.contains($0.identifier) } }
+    /// What the app asked of the system, in its order.
+    var said: [String] = []
+    /// Given and not shown yet. A test lets them wait.
+    var coming: [UNNotificationRequest] = [], waits = false
+    func getPendingNotificationRequests(completionHandler: @escaping ([UNNotificationRequest]) -> Void) { completionHandler(coming) }
+    func removePendingNotificationRequests(withIdentifiers ids: [String]) { coming.removeAll { ids.contains($0.identifier) } }
+    func getDeliveredNotifications(completionHandler: @escaping ([UNNotification]) -> Void) { said.append("which"); completionHandler(shown.map { UNNotification($0) }) }
+    func removeDeliveredNotifications(withIdentifiers ids: [String]) { said.append("remove " + ids.joined(separator: ",")); shown.removeAll { ids.contains($0.identifier) } }
 }

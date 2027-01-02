@@ -85,7 +85,7 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     [self came];
 }
 
-- (void)end { [self callOver]; _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
+- (void)end { [self callOver:NO]; _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
 - (void)taken { _took = YES; }
 
 - (void)put:(int32_t)what bytes:(NSData *)bytes {
@@ -184,7 +184,7 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 /// this). Not sealed: so a number of its own, what for, and the time. It allows nothing; what the watch gives, it gives in the session, once it was tapped.
 - (void)call:(BOOL)code number:(NSString *)number {
     WCSession *s = WCSession.defaultSession;
-    [self callOver];
+    [self callOver:NO];
     if (s.activationState != WCSessionActivationStateActivated || !s.isPaired || !s.isWatchAppInstalled) return;
     if (!number.length) return;
     _ask = number;
@@ -192,10 +192,13 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     _asking = [s transferCurrentComplicationUserInfo:@{ @"t": @"asks", @"id": _ask, @"for": code ? @"code" : @"unlock", @"at": @(NSDate.date.timeIntervalSince1970) }];
 }
 /// Answered, given up, or its time is over. One that never left is taken back, and the watch hears of neither.
-- (void)callOver {
+- (void)callOver:(BOOL)answered {
     if (!_ask) return;
+    NSDictionary *over = @{ @"t": @"over", @"id": _ask };
     if (_asking.isTransferring) [_asking cancel];
-    else [WCSession.defaultSession transferUserInfo:@{ @"t": @"over", @"id": _ask }];
+    // An answered notice went with the press. One that nobody answered stands on the watch: it goes at once, by the same way as it came.
+    else if (answered) [WCSession.defaultSession transferUserInfo:over];
+    else [WCSession.defaultSession transferCurrentComplicationUserInfo:over];
     _ask = nil;
     _asking = nil;
 }
@@ -324,7 +327,7 @@ void vulti_ios_watch_say(const uint8_t *bytes, size_t n) { later(bytes, n, ^(NSD
 void vulti_ios_watch_advertise(const uint8_t *token, size_t n) { if (n == 16) later(token, n, ^(NSData *t) { [VBWatch.one advertise:t]; }); }
 void vulti_ios_watch_range(uint32_t ask, const uint8_t *theirs, size_t n) { later(theirs, n, ^(NSData *t) { [VBWatch.one range:t of:ask]; }); }
 void vulti_ios_watch_call(bool code, const uint8_t *number, size_t n) { later(number, n, ^(NSData *t) { [VBWatch.one call:code number:[[NSString alloc] initWithData:t encoding:NSUTF8StringEncoding]]; }); }
-void vulti_ios_watch_call_over(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one callOver]; }); }
+void vulti_ios_watch_call_over(bool answered) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one callOver:answered]; }); }
 /// Milliseconds and how far an unlock came, no more than that (watch_laps.blood). At `info` the system keeps it in memory and writes no file.
 void vulti_ios_watch_times(const uint8_t *line, size_t n) { os_log_info(OS_LOG_DEFAULT, "%{public}.*s", (int)n, (const char *)line); }
 void vulti_ios_watch_wait(uint64_t ms) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one wait:ms]; }); }

@@ -53,13 +53,15 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     let t = WKWatchConnectivityRefreshBackgroundTask(); s.hasContentPending = true; c.holds = true
     called.handle([t]); ok("awake while the link has something", t.back == 0)
     await says(ask()); ok("shown", c.shown.count == 1 && c.shown[0].content.title == "Ada's iPhone is asking to unlock" && c.shown[0].content.body.isEmpty && c.shown[0].content.sound != nil)
+    Called.longest = 0.2; let long = WKWatchConnectivityRefreshBackgroundTask(); called.handle([long]); await settle(); ok("held", long.back == 0)
+    try? await Task.sleep(nanoseconds: 300_000_000); ok("but not for long, and given back once", long.back == 1 && t.back == 0); Called.longest = 5
     s.hasContentPending = false; await settle(); ok("awake until the system has the notice", t.back == 0)
     c.late.forEach { $0() }; c.late = []; c.holds = false; await settle(); ok("then the task goes back, once", t.back == 1)
     for (k, title) in [("unlock", "Unlock"), ("code", "Send code")] { let b = c.categories.first { $0.identifier == k }?.actions ?? []; ok("one button, which opens the app: \(k)", b.count == 1 && b[0].title == title && b[0].options == [.foreground, .authenticationRequired] && c.categories.count == 2) }
     ok("the notice has its button", c.shown[0].content.categoryIdentifier == "unlock")
     c.removeAllDeliveredNotifications(); await says(ask()); ok("said again it is not given again", c.shown.isEmpty); UserDefaults.standard.removeObject(forKey: "noticeGiven"); await says(ask())
     await says(["t": "over", "id": "other"]); ok("another's end takes nothing away", c.shown.count == 1)
-    await says(ask("a2", "code")); ok("a new one takes the place of the old", c.shown.count == 1 && c.shown[0].content.categoryIdentifier == "code" && c.shown[0].content.title == "Ada's iPhone is asking for a code")
+    c.said = []; await says(ask("a2", "code")); ok("the old one is gone, and known to be, before the new one is given", c.said == ["which", "remove a1", "which", "add a2"]); ok("a new one takes the place of the old", c.shown.count == 1 && c.shown[0].content.categoryIdentifier == "code" && c.shown[0].content.title == "Ada's iPhone is asking for a code")
     await says(["t": "over", "id": "a1"]); ok("the old one's end leaves the new one", c.shown.count == 1)
     await says(["t": "over", "id": "a2"]); ok("its own end takes it away", c.shown.isEmpty)
     await says(ask(ago: 31)); ok("one that lay about", c.shown.isEmpty)
@@ -99,6 +101,21 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     for i in 0..<10 { await says(ask("t\(i)")); ok("ten answered, notice \(i + 1)", c.shown.first?.identifier == "t\(i)"); c.removeAllDeliveredNotifications(); Called.answered() }
     for i in 0..<4 { await says(ask("n\(i)")); ok("nobody answers, \(i + 1)", c.shown.isEmpty == (i == 3)); c.removeAllDeliveredNotifications() }
     counts = false
+    // The two tries, each by itself; and one that is on its way is taken back as one that is there.
+    for (later, first) in [(0.0, false), (1, false), (0, true)] {
+        Called.later = later; Called.handsBackFirst = first; c.holds = true; s.hasContentPending = true
+        let w = WKWatchConnectivityRefreshBackgroundTask(); called.handle([w]); await says(ask("k\(later)\(first)"))
+        ok("given \(later) s later, the task back first: \(first)", c.shown.count == 1 && c.shown[0].when == (later > 0 ? later : nil) && (w.back == 1) == first)
+        s.hasContentPending = false; c.late.forEach { $0() }; c.late = []; c.holds = false; await settle(); ok("and back once", w.back == 1)
+    }
+    Called.later = 1; Called.handsBackFirst = false; fresh(); c.removeAllDeliveredNotifications()
+    c.waits = true; await says(ask("w1")); await says(["t": "over", "id": "w1"]); ok("over before it is shown: it does not come", c.coming.isEmpty)
+    await says(ask("w2")); await says(ask("w3")); ok("the next one takes its place", c.coming.map(\.identifier) == ["w3"]); c.coming = []; c.waits = false
+    // At its end it goes by itself: a wake is asked for, and nothing goes before that.
+    let wakes = WKApplication.shared().wakes.count; await says(ask("e1")); ok("a wake is asked for its end", WKApplication.shared().wakes.count == wakes + 1 && abs(WKApplication.shared().wakes.last!.timeIntervalSinceNow - 40) < 1)
+    let soon = WKApplicationRefreshBackgroundTask(); called.handle([soon]); await settle(); ok("too early: it stands", soon.back == 1 && c.shown.count == 1)
+    aged(41); let end = WKApplicationRefreshBackgroundTask(); called.handle([end]); await settle(); ok("at its end it is gone", end.back == 1 && c.shown.isEmpty)
+    fresh()
     WKApplication.shared().applicationState = .active; await says(ask("a4")); ok("none while the app is in front", c.shown.isEmpty)
     WKApplication.shared().applicationState = .background; await says(ask("a5")); ok("again when it is not", c.shown.count == 1)
     Called.helping(["Ada's iPhone"]); ok("gone once the app is in front", c.shown.isEmpty)
