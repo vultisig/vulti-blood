@@ -39,6 +39,7 @@ fun main(a: Array<String>) {
             "end" -> { val o = waits.remove("w")!!.poll(120, TimeUnit.SECONDS) ?: Outcome.Failed("nothing in 120 s"); val u = d.adopt(o); d.auto.paused = false; d.auto.refresh(); "${o.javaClass.simpleName} ${(o as? Outcome.Failed)?.reason ?: ""} $u" }
             "lock" -> { d.lock(); "locked" }
             "login" -> { d.vault!!.addAll(listOf(login(x[1], x[2], x[3]).copy(totp = if (x.size > 4) totpFromSecret("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", x[1], x[2]) else null))); "saved" }
+            "many" -> { d.vault!!.addAll(List(x[1].toInt()) { login("site%04d.example".format(it), "ada", "Many-$it!word") }); "saved" }
             "mark" -> { val s = d.vault!!; s.setShared(s.contents.entries.first { it.host == x[1] && !it.deleted }, true); "shared" }
             "change" -> { val s = d.vault!!; val e = s.contents.entries.first { it.host == x[1] && !it.deleted }; s.edit(e, e.host, e.username, x[2], e.notes, e.quick, e.totp); "changed" }
             "code" -> { val s = d.vault!!; val e = s.contents.entries.first { it.host == x[1] && !it.deleted }; s.edit(e, e.host, e.username, e.password, e.notes, e.quick, totpFromSecret("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", x[1], "ada")); "a code" }

@@ -362,11 +362,33 @@ def agent(devs, g):
     t = g.saves("elm.example", "Elm-1!word"); told("a new login is in the vault on A", soon(lambda: a.has("elm.example", "Elm-1!word"), 75, t))
     r = g.tool("vulti_edit", site=h, username="ada", password="Cedar-2!new"); t = time.time(); say("a change waits with the owner, who takes it", "Saved" in r and a.updates(h, "Cedar-2!new"), time.time() - t); told("the guest has it so", soon(lambda: "Cedar-2!new" in g.tool("vulti_get", site=h), 30, time.time()))
     a.lock(); t = g.saves("fir.example", "Fir-1!word"); told("the owner locked: a save is with A", since(a, "carried=[1-9]", t, 75)); t = opens(a, b, "second"); b.lock(); told("and unlocked: it is in the vault", soon(lambda: a.has("fir.example", "Fir-1!word"), 75, t))
-    g.close(); t = g.start(); told("started again: it is with the owner", back(t)); say("and still has what it was allowed", "Cedar-2!new" in g.tool("vulti_get", site=h)); kept = []
+    g.close(); t = g.start(); told("started again: it is with the owner", back(t)); told("and has what it was allowed, as it is now", soon(lambda: "Cedar-2!new" in g.tool("vulti_get", site=h), 30, time.time())); kept = []
     for k in range(int(env.get("KILLS", "3"))):
         sites = [(f"oak{k}{n}.example", f"Oak-{k}{n}!word") for n in range(6)]; ms = random.Random(f"{time.time()}").choice([1, 2, 4, 6, 9, 14, 20, 40]); got = g.killed(sites, ms); kept += got; t = g.start(); print(f"      killed after {ms} ms: {len(got)} of 6 saves said to be kept", flush=True)
         told(f"killed while it saves, {k + 1}: it starts again and is with the owner", back(t)); t = time.time(); told("every save it had said yes to is in the vault", soon(lambda: all(a.has(*x) for x in kept), 75, t))
     t = a.remove(); told("removed: the guest hears it", soon(lambda: "Shared by" not in g.tool("vulti_status"), 75, t)); print("     ", g.tool("vulti_status")[:200], flush=True); say("and tells no password any more", "Cedar-2!new" not in g.tool("vulti_get", site=h) + g.tool("vulti_list")); g.close(); g.start(); say("nor after a start", "Cedar-2!new" not in g.tool("vulti_get", site=h) + g.tool("vulti_list")); say("nor does it say that it has access", "Shared by" not in g.tool("vulti_status"))
+def memory(devs, g):
+    """What the guest was given to save, and what it was allowed until the owner's end of it, is nowhere in its memory once the answer is out."""
+    a, b = devs; h = "cedar.example"; shared_once(devs, g, "locked"); time.sleep(1)
+    def copies(word):
+        n = 0
+        with open(f"/proc/{g.p.pid}/mem", "rb", 0) as m:
+            for l in open(f"/proc/{g.p.pid}/maps"):
+                r, mode = l.split()[:2]; lo, hi = (int(v, 16) for v in r.split("-"))
+                if mode.startswith("rw"):
+                    try: m.seek(lo); n += m.read(hi - lo).count(word.encode())
+                    except (OSError, ValueError, OverflowError): pass
+        return n
+    g.saves("elm.example", "Elm-1!Quartz-Residue"); n = copies("Elm-1!Quartz"); print("      copies of a new login's password:", n, flush=True); say("none of a new login's password", n == 0)
+    g.tool("vulti_note", site="elm.example", username="ada", add="Quartz-Line-of-a-note"); n = copies("Quartz-Line"); print("      copies of a note:", n, flush=True); say("none of a note", n == 0)
+    r = g.later("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="use", reason="a test", wait_seconds=40); a.asked_logins(); a.says(True); r(); soon(lambda: "Cedar-1!word" in g.tool("vulti_get", site=h), 20, time.time()); n = copies("Cedar-1!word"); say("the search finds what is there: a password while it is allowed", n > 0)
+    g.tool("vulti_edit", site=h, username="ada", password="Cedar-2!Quartz-Residue"); print("      copies of a changed password, which it keeps in memory until the allowance ends:", copies("Cedar-2!Quartz"), flush=True)
+    t = a.remove(); soon(lambda: "Shared by" not in g.tool("vulti_status"), 75, t); time.sleep(1); n = [copies(w) for w in ("Cedar-1!word", "Cedar-2!Quartz")]; print("      after the removal:", n, flush=True); say("none of an allowed one's, old and changed, after the removal", n == [0, 0])
+def many(devs, g):
+    """MANY logins (1200) of a released owner's are all shared, each ask first; FLOW, flows/agent_mcp.py of vultisig/vulti, then looks at the agent over them."""
+    a, b = devs; opens(a, b, "first"); a.ask("many", env.get("MANY", "1200")); a.ask("all"); time.sleep(1); b.lock(); g.start(); g.join(a.share()); a.yes(); say("joined", g.joined()); a.shared(); t = time.time(); told("all of them are there", soon(lambda: "site1199" in g.tool("vulti_get", site="site1199.example"), 60, t)); g.close()
+    w = new / "vulti-agent"; w.write_text("#!/bin/sh\nexec " + " ".join(map(str, g.place.into([AGENT.absolute() / "vulti-agent"]))) + ' "$@"\n'); w.chmod(0o755)
+    r = subprocess.run([sys.executable, env["FLOW"], "--live", "--strict", "--store", g.dir], env={**g.env, "VULTI_AGENT": str(w)}, capture_output=True, text=True); print(r.stdout[-2500:], r.stderr[-500:], flush=True); say("flows/agent_mcp.py --strict", r.returncode == 0)
 def older(devs, g):
     """The folder of a released agent (AGENT) is taken over by ours (OURS), and by the released one again."""
     a, b = devs; new_, old = AGENT, pathlib.Path(env["AGENT"]); h, w = "cedar.example", "Cedar-1!word"; g.bin = old; shared_once(devs, g, "locked"); r = g.later("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="use", reason="a test", wait_seconds=40); a.asked_logins(); a.says(True); r(); soon(lambda: w in g.tool("vulti_get", site=h), 20, time.time()); g.close()

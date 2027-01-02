@@ -54,5 +54,7 @@ try:
             n += 1; r = subprocess.run(["sh", str(tree / script), "device", str(d / f"out{n}")], env={**clean, **kind, **more}, capture_output=True, text=True); text = r.stdout + r.stderr
             good = on in text and ID not in text if why is None else why in text and on not in text and r.returncode
             print(f"{'goes on' if why is None else 'refused'}: {script}: {what}" if good else f"NO: {script}: {what}: exit {r.returncode}\n{text[-900:]}"); faults += not good
+    r = subprocess.run(["sh", str(tree / "ios/ui_shell/build.sh"), "sim", str(d / "sim")], env={**clean, **TRUE}, capture_output=True, text=True); good = r.returncode and "no simulator gets the released app's id" in r.stderr
+    print("refused: ios/ui_shell/build.sh: the released app's id for a simulator" if good else f"NO: the released app's id for a simulator: {r.stderr[-600:]}"); faults += not good
 finally: shutil.rmtree(d)
 print("guards: faults", faults); sys.exit(faults > 0)

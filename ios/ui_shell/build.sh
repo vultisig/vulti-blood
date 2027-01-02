@@ -25,6 +25,7 @@ own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.b
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 # Shut both ways: the released app's id, that one alone, with the owner's switch, and the experiment's without it.
 case "${REPLACES_RELEASED:-}:$id" in yes:org.vulti.app|:org.vulti.blood|:org.vulti.blood.*) ;; *) die "the id $id does not go with REPLACES_RELEASED=${REPLACES_RELEASED:-}" ;; esac
+[ "$kind $id" != "sim org.vulti.app" ] || die "no simulator gets the released app's id"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" ${VB_PACKAGED:+--strip-blame} --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
@@ -62,8 +63,8 @@ fi
 objects=$(cd "$o" && ls ./*.o)
 # Smaller, with no other code in it (reports/handoff/ios/opt-1.md): local names and the table of where functions start go, equal functions are one.
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
-small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
-(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a $swiftflags $looks -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
+small=$(cat "$root/ios/link-flags"); [ -z "${VB_DEBUG:-}" ] || small=-Wl,-dead_strip
+(cd "$o" && cc -fobjc-arc $small -Wl,-map,"$o/vulti-blood.map" $objects libapp.a $swiftflags $looks -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
     -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
@@ -134,7 +135,7 @@ xcrun --sdk "$sdk" actool "$here/Assets.xcassets" --compile "$app" --platform "$
 plutil -lint "$app/Info.plist" >/dev/null
 # What iOS does not have, or does not want named.
 xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"
-[ -n "${VB_DEBUG:-}" ] || xcrun strip "$app/vulti-blood"
+[ -n "${VB_DEBUG:-}" ] || { xcrun strip "$app/vulti-blood"; python3 "$root/ios/lab/stripped.py" "$app"; }
 # From what the program calls; it stops at a call that is not public, or that has no reason written.
 python3 "$root/apple-store/privacy.py" write "$app"
 if [ -n "${VB_WATCH_APP:-}" ]; then
