@@ -1,6 +1,6 @@
 # Packages without the crash text (decision 116, from 27.8)
 
-**Limits first.** No cryptographer has read this. The iPhone's and the Mac's code was compared as clang-18 makes it from Blood's, not as Xcode's clang does, so those are not the bytes a Mac builds. Names and counts show what differs; they are no proof. Constant time for the Wear app's two processors was not run: the Wear app keeps the text in 27.8.
+**Limits first.** No cryptographer has read this. The iPhone's and the Mac's code was compared as clang-18 makes it from Blood's, not as Xcode's clang does, so those are not the bytes a Mac builds. The code for Windows, x64 and arm64, was not compared at all: the same back end builds it from the same source, in Windows' own object format and by its own calling rules. Names and counts show what differs; they are no proof. Constant time for the Wear app's two processors was not run: the Wear app keeps the text in 27.8.
 
 **What it is.** `blood build --strip-blame`, by `VB_PACKAGED=yes` (`release/lib.sh`): file, line and name of each place that can trap leave the program. Our apps print them nowhere. The suites, walks and fuzzers keep them. `release/check.py` refuses a package that has the text; `checks/crash/text-broken.py` shows that it does. A program for the web or for an Apple Watch has the text's mark in no case, so there it goes by what the package says it was built with.
 
