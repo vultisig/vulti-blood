@@ -1858,6 +1858,15 @@ test "a code the watch was called for, then another over its link, and the first
                 assert w.asked("cosign_code") == n && !of.is_empty() && of != had && t.a.system.wrist.code.of != was
                 assert n == 2 || of != call
             }
+            // The same with no turn between them in which none is shown: the watch was called for the one that is shown, and another had the last number.
+            let last = w.last("cosign_code").maybe("of") ?? ""
+            t.a.system.wrist.called_for = t.a.system.wrist.code.of.clone()
+            t.a.system.watch.phone[0].stop_code()
+            t.a.system.wrist.code.wipe()
+            t.a.system.wrist.numbered = "another"
+            go(mut t, mut w, 4)?
+            let of = w.last("cosign_code").maybe("of") ?? ""
+            assert w.asked("cosign_code") == 4 && !of.is_empty() && of != last
             t.end()
         }
     } catch { e => app.devices_tests.told(e) } }
