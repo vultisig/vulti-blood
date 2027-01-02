@@ -165,6 +165,8 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
             w.settle()
             assert w.s.screen == .EmergencyPicture && app.system.renewing(w.s) && !w.s.open.there()
             let new = mac.emergency.read_back_for_tests(w.s.alone.picture)?
+            // For the two openings after a restart.
+            let again: Vec<u64> = if auto { [] } else { [mac.emergency.read_back_for_tests(w.s.alone.picture)?, mac.emergency.read_back_for_tests(w.s.alone.picture)?] }
             w.s.show_picture(app.key_pictures_tests.grey(24))
             for _ in 0..2 { w.s.copy_saved("") }
             // Two copies were saved meanwhile.
@@ -189,6 +191,18 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
             // The old picture is not to be destroyed while its backups are the only ones.
             if !auto {
                 assert w.s.screen == .KeepBackup && w.s.open.stored.owes_backup() && seen(mut w).contains(app.BOTH_PICTURES) && !seen(mut w).contains("Destroy")
+                // The same once the app was closed in between, for its decoy too.
+                for (name, key) in [("another name", again[0]), (NAME, again[1])] {
+                    assert w.press("Lock") == ""
+                    w.settle()
+                    assert w.s.screen == .Locked && w.s.came_from == .None
+                    w.s.key = key
+                    w.s.screen = .EmergencyOpen { code: false }
+                    assert w.type_into("Vault name", name) == ""
+                    w.send(.Submit)
+                    w.settle()
+                    assert w.s.open.there() && w.s.open.stored.decoy == (name != NAME) && w.s.screen == .KeepBackup && seen(mut w).contains(app.BOTH_PICTURES)
+                }
                 assert w.press("Save a backup…") == ""
                 w.settle()
             } else {

@@ -350,6 +350,7 @@ Package {
             "removeAllCredentialIdentitiesWithCompletion:",
             "removeCredentialIdentityEntries:completion:",
             "removeDeliveredNotificationsWithIdentifiers:",
+            "removeItemAtURL:error:",
             "removeObserver:",
             "removePendingNotificationRequestsWithIdentifiers:",
             "replaceCredentialIdentityEntries:completion:",

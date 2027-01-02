@@ -165,7 +165,7 @@ test "a key's copy that was read back comes with its document, and with the earl
     let .CheckedSave { gone: two, .. } = move answered(b) else { assert false; return }
     assert two == ["cloud/77", "files/two"]
     b[0] = 18
-    assert answered(b) is .CheckedSave { picture: false, .. }
+    assert answered(b) is .CheckedSave { picture: false, path } && path == at
     b[0] = 6
     assert answered(b) is .Saved { .. }
 }

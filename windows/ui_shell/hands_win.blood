@@ -152,7 +152,7 @@ fn work(move h: Hand) needs { app.host.Win32, std.sys.Fs, std.os.Libc, std.sys.T
                         .None
                     })
                     if one is .Some(w) { app.camera_win.stop(eye, w) }
-                } else if job is .Trash { path } { a = app.host.recycle(path) }
+                } else if job is .Trash { path, .. } { a = app.host.recycle(path) }
                 else if app.folder_desktop.handles(job) { a = app.folder_desktop.run(move job) }
                 else { a = provide { app.device.Wic, app.device.Http } { done(move job) } }
             }

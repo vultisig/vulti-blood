@@ -37,8 +37,9 @@ layer SyntheticPicker(mode: u64): app.PhoneSheets {
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { assert (kind == .Csv && most == 4) || (mode == 6 && kind == .Folder && most == 0); mode }
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer> {
         assert handle == mode
-        match mode { 6 => .Some(.Folder { path: "Downloads", bookmark: [1, 2] }), 5 => .Some(.Saved { path: "one" }), 1 => .None, 2 => .Some(.Cancelled), 3 => .Some(.File { path: "sample.csv", bytes: [1, 2] }), _ => .Some(.TooLarge { path: "sample.csv" }) }
+        match mode { 6 => .Some(.Folder { path: "Downloads", bookmark: [1, 2] }), 5 | 7 => .Some(.Saved { path: "one" }), 8 => .Some(.File { path: "sample.csv", bytes: [1, 2] }), 1 => .None, 2 => .Some(.Cancelled), 3 => .Some(.File { path: "sample.csv", bytes: [1, 2] }), _ => .Some(.TooLarge { path: "sample.csv" }) }
     }
+    fn right(handle: u64) -> Option<(str, Vec<u8>)> { assert handle == mode; match mode { 7 => .Some(("/a folder/one.csv", [7])), 8 => .Some(("/elsewhere/sample.csv", [8])), _ => .None } }
     fn stop_file(handle: u64) { assert handle == mode }
     fn temporary() -> Option<str> { .Some("/fixture") }
     fn preview(path: str) -> u64 { assert path == "sample"; mode }
@@ -216,6 +217,42 @@ test "Files save is pending until the user chooses a destination" {
     close(q)
     release(move q)
 }
+
+/// What the worker is asked next, if it is to delete: the bookmark.
+fn to_delete(q: Queue) -> Option<Vec<u8>> {
+    let out: Option<Vec<u8>> = .None
+    q.line.with({ c =>
+        let next: Option<Request> = match move c.try_recv() { .Ok(x) => .Some(move x), .Err(_) => .None }
+        if move next is .Some(r) {
+            let Request { job, .. } = move r
+            match move job { .Trash { path: _, place } => { out = .Some(move place) }, j => app.host.spent(move j) }
+        }
+    })
+    out
+}
+
+test "a list of passwords that was saved or read can be deleted by the right that its picker gave, until that is let go; nothing else can" {
+    let q = empty(.None)
+    assert poll_failed(q, delete(q, "/a folder/one.csv"))
+    provide { SyntheticPicker(7) } {
+        let id = save(q, sample_save())
+        assert staged(q, id, "/fixture/one") && poll(q, id).is_none()
+        assert poll(q, id) is .Some(.Saved { path }) && path == "/a folder/one.csv"
+    }
+    provide { SyntheticPicker(8) } {
+        let id = document(q, ui_shell.panel.Ask { kind: .Csv }, 4)
+        assert poll(q, id) is .Some(.File { path, .. }) && path == "/elsewhere/sample.csv"
+    }
+    // The save's own request lies in the line first.
+    let _ = to_delete(q)
+    for (path, place) in [("/a folder/one.csv", 7u8), ("/elsewhere/sample.csv", 8)] { assert owns(delete(q, path)) && to_delete(q) == .Some([place]) }
+    for path in ["one.csv", "/a folder/two.csv", ""] { assert poll_failed(q, delete(q, path)) && to_delete(q).is_none() }
+    let_go(q)
+    assert poll_failed(q, delete(q, "/a folder/one.csv")) && q.inbox.with_mutex({ mut box => box.rights.is_empty() })
+    close(q)
+    release(move q)
+}
+fn poll_failed(q: Queue, ticket: u64) -> bool { take(q, ticket) is .Some(.Failed) }
 
 test "iOS scanner cancellation returns once and prevents concurrent presentation" {
     let q = empty(.None)

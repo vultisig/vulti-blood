@@ -470,6 +470,11 @@ late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/
 late passcode: a new key beside the vault here opens the way for another~app/own_keys.blood~s/(app.device_keys.vault_here() || (app.device.Disk.vaults/((app.device.Disk.vaults/~a new key beside a vault, here or
 late passcode: a new key beside the other place's vault opens the way for another~app/own_keys.blood~s/ || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0)/)/~a new key beside a vault, here or
 late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
+a list of passwords: the right to it stays after Lock~app/groups/sharing.blood~s/State { holds: s.sharing.holds, left/State { left/~the CSV: asked first
+a list of passwords: the right to it is never let go~app/jobs.blood~s/^    app.sharing.let_go(mut s)$//~the CSV: asked first
+a list of passwords: one that will not go is told as Failed~app/groups/sharing.blood~s/^    if !s.words.os.phone() || name.is_empty() { return unwritten() }$/    if true { return unwritten() }/~the CSV: asked first
+a new key: after a restart nothing says to keep both pictures~app/work.blood~s/^        if s.open.stored.owes_after_new_key() .*$//~a new key that the disk refuses
+a new key: its decoy does not say it after a restart~app/core/keychange.blood~s/^        d.boxed_anew(boxed, now)$/        d.keep_box(boxed, now); d.forget_backup()/~a new key that the disk refuses
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
 a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first

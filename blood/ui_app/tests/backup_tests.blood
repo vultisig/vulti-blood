@@ -262,6 +262,24 @@ test "the CSV: asked first, saved, then to the Trash or kept" {
         t.turn(100)
         let out = if t.w.s.sharing.csv is .Some(f) { f.0.clone() } else { "" }
         assert out.starts_with("Vulti passwords 2025-12-25 ") && out.len() == "Vulti passwords 2025-12-25 0000.csv".len() && get(t.f, "files/${out}").is_some()
+        // One that will not go: what the person can do, with its name. The right to it is let go once no page speaks of it, and at Lock.
+        put(t.f, "panel/broken", "")
+        t.w.send(.Sharing { msg: .TrashCsv })
+        t.turn(100)
+        assert t.w.s.error == "$out is still there. Delete it in Files yourself, also under Recently Deleted." && get(t.f, out).is_none()
+        t.w.s.error = ""
+        drop(t.f, "panel/broken")
+        t.turn(100)
+        assert get(t.f, "clerk/let go") == .Some(b"1".to_vec()) && !t.w.s.sharing.holds
+        t.w.s.todo.push(.Sharing { work: .Csv })
+        t.turn(100)
+        assert t.w.s.sharing.holds && t.w.s.sharing.csv is .Some(_)
+        t.turn(100)
+        assert get(t.f, "clerk/let go") == .Some(b"1".to_vec())
+        t.w.send(.Sharing { msg: .TrashCsv })
+        t.turn(100)
+        t.turn(100)
+        assert t.w.s.error.is_empty() && t.w.s.sharing.said == "The CSV is gone." && get(t.f, "clerk/let go") == .Some(b"2".to_vec())
         // No random: nothing goes out, it is said, and the page can be used.
         for csv in [true, false] {
             t.w.s.sharing.csv = .None
@@ -270,6 +288,12 @@ test "the CSV: asked first, saved, then to the Trash or kept" {
             assert !t.w.s.error.is_empty() && !t.w.s.sharing.busy && t.w.s.sharing.csv is .None && t.w.s.asks.is_empty()
             t.w.s.error = ""
         }
+        t.w.s.todo.push(.Sharing { work: .Csv })
+        t.turn(100)
+        assert t.w.s.sharing.holds
+        t.w.s.close()
+        t.turn(100)
+        assert !t.w.s.sharing.holds && get(t.f, "clerk/let go") == .Some(b"3".to_vec())
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

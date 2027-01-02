@@ -276,7 +276,7 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
         .AutofillSettings => { tell(panel, "AutoFill", ""); .Yes }
         .SafariSettings { .. } => { tell(panel, "Safari", ""); .Yes }
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
-        .Trash { path } => { tell(panel, "Trash", path); .Yes }
+        .Trash { path, place: _ } => { tell(panel, "Trash", path); .Yes }
         .SafariOn { .. } => .Unknown
         // A PDF's page (`.Page`): no browser gives it to a page. The app shows what it shows where a system cannot.
         x => { app.host.spent(move x); .Failed }

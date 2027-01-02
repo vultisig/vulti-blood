@@ -15,11 +15,11 @@ backup: asked for each day~app/core/backup.blood~s/now - m.at >= REMIND_AFTER/no
 backup: the folder is forgotten~app/core/backup.blood~s/^    k.auto = auto_of(d)$//~when a backup is asked for
 backup: the mark is not kept~app/core/alone_key.blood~s/^    k.mark = .Some(mark)$//~the list asks for a backup
 backup: a panel that was closed counts as saved~app/groups/sharing.blood~s/.Cancelled => { s.sharing.said = more.clone(); s.lay_out() }/.Cancelled => s.backed_up(mark)?/~the list asks for a backup
-backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
+backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { holds: s.sharing.holds, left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
 backup: automatic, with no wait~app/groups/sharing.blood~s/s.now + AUTO_AFTER/s.now/~the page: a backup
 backup: a failure is not said~app/groups/sharing.blood~s/s.sharing.auto_failed = !good || (try { s.backed_up(mark)?; false } catch { app.call.Fault { .. } => true })/s.sharing.auto_failed = false/~the page: a backup
 csv: written without a word~app/groups/sharing.blood~s/s.sheet = .Sharing { sheet: .AskCsv }/s.sheet = .Sharing { sheet: .AskCsv }; s.todo.push(.Sharing { work: .Csv })/~the CSV: asked first
-csv: a Trash that refuses is not told~app/groups/sharing.blood~s/when you are done with it.", \[f.0\]); fail unwritten() }/when you are done with it.", [f.0]) }/~the CSV: asked first
+csv: a Trash that refuses is not told~app/groups/sharing.blood~s/\[f.0.clone()\]); fail undeleted(s, f.0) }/[f.0.clone()]) }/~the CSV: asked first
 import: a password is listed~app/core/bring.blood~s/p.listed.push((j.text() ?? "", j.secret() ?? ""))/p.listed.push((j.text() ?? "", "${j.secret() ?? ""} Fresh-7"))/~import: the sheet
 import: the core keeps it~app/core/bring.blood~s/^        app.call.end(p.made)$//; s/let _ = mac.imports.vb_mac_login_import_wipe(p.made, mut out)/let _ = out/~import: the sheet
 import: twice what came meanwhile~app/core/bring.blood~s/let there = app.backup.framed(o.contents.entries)/let there = app.backup.framed([])/~the CSV: written

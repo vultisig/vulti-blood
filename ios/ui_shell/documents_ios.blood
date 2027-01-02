@@ -29,7 +29,7 @@ pub fn document_cancel(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64) 
     provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { picked(word_of(this), 0) } }
 }
 
-struct Document { source: str = "", saving: bool, folder: bool, delegate_box: u64, most: u64, progress: Option<ui_shell.cf.Ref> = .None, slot: u64 = 0, shown: Shown = Shown {} }
+struct Document { source: str = "", saving: bool, folder: bool, delegate_box: u64, most: u64, progress: Option<ui_shell.cf.Ref> = .None, slot: u64 = 0, shown: Shown = Shown {}, lists: bool = false, right: Option<(str, Vec<u8>)> = .None }
 struct DocumentResult { source: str = "", answer: Option<ui_shell.jobs.Answer> = .None }
 
 fn document_types(kind: ui_shell.panel.Kind) -> Vec<str> {
@@ -52,7 +52,9 @@ fn document_begin(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { DocumentK
     }
     if Kit.count(types.lend()) == 0 { return 0 }
     let .Some(picker) = DocumentKit.open(Kit.alloc(DocumentKit.picker()), types.lend(), false) else { return 0 }
-    document_present(parent, move picker, most, false, kind == .Folder, "")
+    let h = document_present(parent, move picker, most, false, kind == .Folder, "")
+    if h != 0 && kind == .Csv { lists_passwords(h) }
+    h
 }
 
 fn save_begin(path: str) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
@@ -65,8 +67,12 @@ fn save_begin(path: str) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime
     Kit.push(urls.lend(), file)
     let .Some(picker) = DocumentKit.save(Kit.alloc(DocumentKit.picker()), urls.lend(), true) else { return 0 }
     let name = std.path.file_name_in(.Posix,path) ?? ""
-    document_present(parent, move picker, 0, true, false, if ui_shell.jobs.recovery_file(name) { path.clone() } else { "" })
+    let h = document_present(parent, move picker, 0, true, false, if ui_shell.jobs.recovery_file(name) { path.clone() } else { "" })
+    if h != 0 && name.ends_with(".csv") { lists_passwords(h) }
+    h
 }
+/// Every password lies in it in the clear: the app offers to delete it, and the right to do so is taken while the picker's answer is there.
+fn lists_passwords(h: u64) { std.hot.with_box_mut<Document, ()>(h) { mut d => d.lists = true } }
 
 fn document_present(parent: ui_shell.cf.Ref, move picker: ui_shell.cf.Own, most: u64, saving: bool, folder: bool, source: str) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
     let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { picker.drop(); return 0 }
@@ -210,6 +216,7 @@ fn document_poll(mut state: Document, now: u64) -> Option<ui_shell.jobs.Answer> 
     }
     let .Some(all) = chosen else { return .Some(.Cancelled) }
     if Kit.count(all) != 1 { return .Some(.Failed) }
+    if state.lists { state.right = ui_shell.kept.phone_right(Kit.at(all, 0)) }
     if state.folder { return .Some(ui_shell.kept.phone_folder(Kit.at(all, 0))) }
     if state.saving {
         let .Some(path) = ui_shell.cf.url_path(Kit.at(all, 0)) else { return .Some(.Failed) }
@@ -234,6 +241,10 @@ pub fn document_next(h: u64, now: u64) -> Option<ui_shell.jobs.Answer> needs { s
     std.hot.with_box_mut<Document, Option<ui_shell.jobs.Answer>>(h, |mut state: Document| -> Option<ui_shell.jobs.Answer> {
         provide { PhotoKit, DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockSys } { document_with_block(mut state, now) }
     })
+}
+/// The right to the file of a list of passwords, once: where it is, and the bookmark.
+pub fn document_right(h: u64) -> Option<(str, Vec<u8>)> {
+    std.hot.with_box_mut<Document, Option<(str, Vec<u8>)>>(h, |mut state: Document| -> Option<(str, Vec<u8>)> { std.mem.replace(mut state.right, .None) })
 }
 pub fn document_end(h: u64) needs { std.Unsafe, std.os.Libc } {
     let .Some(state) = move std.hot.try_box_into_inner<Document>(h) else { return }
