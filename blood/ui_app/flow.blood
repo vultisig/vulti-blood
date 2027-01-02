@@ -38,6 +38,8 @@ pub struct Flow {
     bare: str = ""
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
+    /// The bytes that have come, and when the last of them did: a long frame on a slow line is no silence.
+    brought: Mark = Mark {}
     /// How much had come by it when a person last asked something (`App.mark_asked`); none: nothing was asked since it began.
     came_then: Option<u64> = .None
     /// How much had come by the link when this device woke last; none: it has not slept since the link began.
@@ -75,6 +77,8 @@ pub struct Flow {
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
     early: app.aside.Early = app.aside.Early {}
+    /// What this side retired has not been sent: the other one most likely has done the same by itself (`App.both_retired`).
+    retires: bool = false
     sketches: Sketches = Sketches {}
     files: LinkedFiles = LinkedFiles {}
     old_files: OldFiles = OldFiles {}
@@ -466,12 +470,14 @@ pub const FIRST_WORD: u64 = 15
 /// The open link's time: says that this device is still there, and notices when the other is not.
 fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked { return }
+    let brought = s.flow.ch.brought()
+    if s.flow.brought.count != brought { s.flow.brought = Mark { at: s.now, count: brought } }
     if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
-    if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
+    if s.now >= std.num.max(s.flow.heard.at, s.flow.brought.at) + LOST_AFTER { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
     if s.flow.first is .Some(f) {
         if s.flow.ch.got != f.count { s.flow.first = .None }
-        else if s.now >= f.at + FIRST_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
+        else if s.now >= std.num.max(f.at, s.flow.brought.at) + FIRST_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
     }
     if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
         try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.ch.ends("the ping did not go"); s.flow.end(); s.version_up() } }
@@ -659,11 +665,13 @@ fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.de
 fn want(m: app.link.In, t: str) fails { app.call.Fault } { if m.t() != t { fail app.call.Fault { tag: app.call.OTHER, why: "Unexpected: ${m.t()}" } } }
 
 /// A log's records the other side lacks, in parts that fit a frame.
-fn parts_for(log: u64, summary: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
-    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(log, summary, 1 << 19, mut out))?)?
+fn parts_for(log: u64, summary: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } { parts_of(log, summary, A_PART)? }
+/// Each at most so long.
+fn parts_of(log: u64, summary: [u8], most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(log, summary, most, mut out))?)?
 }
-fn parts_for_sketch(log: u64, sketch: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
-    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for_sketch(log, sketch, 1 << 19, mut out))?)?
+fn parts_for_sketch(log: u64, sketch: [u8], most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for_sketch(log, sketch, most, mut out))?)?
 }
 fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let i = mac.wire.In.new(b.view_of()[1..])
@@ -676,12 +684,12 @@ fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
 /// The order in which the open vault's log sends them. One delta: all in it, and behind it this device's activity, each alone, where it is long. Several: the records, then
 /// what is retired, then the deleted ones, then the activity, and last what waits for the owner. `first`: the other side takes what is retired first
 /// (`Channel.takes_first`): it goes as the core parts it, and only what waits is behind.
-pub fn in_order(s: App, parts: [Vec<u8>], first: bool) -> Vec<Vec<u8>> fails { app.call.Fault } {
+pub fn in_order(s: App, parts: [Vec<u8>], first: bool, most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let all = parts.to_vec()
     let few = all.len() == 1
     if all.is_empty() || few && all[0].len() <= SMALL { return all }
     // Not read yet: which records are deleted is not known, as on a locked device.
-    if !s.open.shows_all()? { return if first { all } else { retired_last(all)? } }
+    if !s.open.shows_all()? { return if first { all } else { retired_last(all, most)? } }
     let waits = those_waiting(s)?
     if few { return if waits.is_empty() { small_first(s.open.unlocked, all[0])? } else { all } }
     // A first sync has nothing retired: it goes as it is.
@@ -699,7 +707,7 @@ pub fn in_order(s: App, parts: [Vec<u8>], first: bool) -> Vec<Vec<u8>> fails { a
     if first { for m in gone { out.push(m.whole()) } }
     for i in 0..5u64 {
         if i == 1 && !first { for m in gone { out.push(m.whole()) } }
-        packed(mut out, kinds[i])
+        packed(mut out, kinds[i], most)
     }
     out
 }
@@ -730,7 +738,7 @@ fn rank_of(unlocked: u64, raw: str) -> u64 fails { app.call.Fault } {
 pub fn has_retired(m: app.link.In) -> bool { let t = std.text.from_utf8_slice(m.raw("retired") ?? []) ?? ""; !(t.is_empty() || t == "{}" || t == "null") }
 fn is_any_retired(parts: [Vec<u8>]) -> bool fails { app.call.Fault } { for p in parts { if has_retired(app.link.read(p)?) { return true } }; false }
 /// The order of a locked device, which cannot look at the records: what is retired goes behind them all.
-pub fn retired_last(parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
+pub fn retired_last(parts: [Vec<u8>], most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
     if parts.len() < 2 || !is_any_retired(parts)? { return parts.to_vec() }
     let (gone, records): (Vec<Vec<u8>>, Vec<str>) = ([], [])
     for p in parts {
@@ -739,15 +747,15 @@ pub fn retired_last(parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
         if has_retired(m) { m.set("records", std.bytes.of_str("[]")); gone.push(m.whole()) }
     }
     let out: Vec<Vec<u8>> = []
-    packed(mut out, records)
+    packed(mut out, records, most)
     for p in gone { out.push(p.clone()) }
     out
 }
 /// Deltas of these records alone, each as long as a part.
-fn packed(mut out: Vec<Vec<u8>>, records: [str]) {
+fn packed(mut out: Vec<Vec<u8>>, records: [str], most: u64) {
     let (some, size): (Vec<str>, u64) = ([], 0)
     for x in records {
-        if size != 0 && size + x.len() > A_PART { out.push(of_records(some)); some = []; size = 0 }
+        if size != 0 && size + x.len() > most { out.push(of_records(some)); some = []; size = 0 }
         size += x.len() + 1
         some.push(x.clone())
     }
@@ -756,6 +764,10 @@ fn packed(mut out: Vec<Vec<u8>>, records: [str]) {
 fn of_records(some: Vec<str>) -> Vec<u8> { std.bytes.of_str("{\"records\":[${std.text.join(some, ",")}],\"retired\":{}}") }
 
 const A_PART: u64 = 1 << 19
+/// For a device that does not say `p`: as long as the parts that it sends.
+const SHORT_PART: u64 = 1 << 16
+/// How long a part may be for whoever is at the other end.
+pub fn part_for(c: app.link.Channel) -> u64 { if c.blood { A_PART } else { SHORT_PART } }
 /// What fits the first packets of a connection that was quiet, packed: more waits a whole way there and back, or two.
 const SMALL: u64 = 16384
 /// A login that was saved is 4 KB, and with it goes this device's Recent, up to 60: the login was seen when both had come. So what is activity goes behind it, the smallest
@@ -1077,7 +1089,7 @@ fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.b
 /// What this side has and the sketch surely lacks, the first part with the number of all changes; then the fingerprint, by which the two see whether that was all.
 fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { app.call.Fault } {
     s.flow.sketches.theirs = fingerprint_in(theirs)?
-    let parts = in_order(s, parts_for_sketch(s.open.stored.log, theirs)?, s.flow.ch.takes_first)?
+    let parts = in_order(s, parts_for_sketch(s.open.stored.log, theirs, part_for(s.flow.ch))?, s.flow.ch.takes_first, part_for(s.flow.ch))?
     let n: u64 = 0
     for p in parts { n += app.fetching.changes(p)? }
     for i in 0..parts.len() {
@@ -1124,6 +1136,7 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     if s.refused || s.is_running("write") || s.came.is_some() || s.reads_after || s.flow.early.any() || s.todo.any({ d => if d is .Sharing { work } { work is .Again { .. } } else { false } }) { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
+    if s.flow.retires && !s.both_retired(mine)? { return }
     let through = std.mem.replace(mut s.flow.sketches.through, false)
     if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || (!through && s.now < s.flow.sketches.moved + 2) { return }
     let both = mine.clone()
@@ -1133,10 +1146,22 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     s.send_summary()?
 }
 
+/// Seconds after something went or came, in which the other side's fingerprint says whether it retired the same.
+const RETIRED_WAITS: u64 = 6
+fn only_retired(parts: [Vec<u8>]) -> bool fails { app.call.Fault } { for p in parts { if !app.link.read(p)?.raws("records").is_empty() { return false } }; true }
+/// It has: both logs are the same, and nothing goes. It has not in that time: it gets it. False: it is still waited for.
+fn App.both_retired(mut s: App, mine: [u8]) -> bool needs { app.link.Link } fails { app.call.Fault } {
+    if s.flow.sketches.theirs == mine { s.flow.has = .Some(summary_of(s.open.stored.log)?); s.flow.retires = false; return true }
+    if s.now < s.flow.sketches.moved + RETIRED_WAITS { return false }
+    s.push_change()?
+    false
+}
+
 /// After a change here: the other devices are told, and ask for it.
 pub fn App.tell(mut s: App) needs { app.link.Link } {
     s.tell_flow()
     s.each_link() { mut s => s.tell_flow() }
+    s.settles = false
 }
 
 /// The same before the disk has it, for this vault's own devices alone.
@@ -1159,7 +1184,10 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
     let .Some(had) = std.mem.replace(mut s.flow.has, .None) else { s.flow.ch.send(app.link.message("changed"))?; return }
     let now = summary_of(s.open.stored.log)?
     if now != had {
-        let parts = in_order(s, parts_for(s.open.stored.log, had)?, s.flow.ch.takes_first)?
+        let parts = in_order(s, parts_of(s.open.stored.log, had, part_for(s.flow.ch))?, s.flow.ch.takes_first, part_for(s.flow.ch))?
+        // The reading of what came retires what it replaces, on each device by itself; the signatures are 7 KB each time. Whatever else goes takes along what waits here.
+        if !s.settles && s.flow.ch.sketches && s.now < s.flow.sketches.moved + RETIRED_WAITS && !parts.is_empty() && only_retired(parts)? { s.flow.has = .Some(move had); s.flow.retires = true; return }
+        s.flow.retires = false
         for i in 0..parts.len() {
             let d = app.link.message("delta")
             d.log("delta", parts[i])
@@ -1213,7 +1241,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         let theirs = m.log("summary")?
         // One that counts goes on: what this says is what comes in any case.
         if !s.flow.fetch.on() { s.flow.fetch = app.fetching.begin(s.open.stored.log, theirs)?; if s.flow.fetch.on() { s.version_up() } }
-        let parts = in_order(s, parts_for(s.open.stored.log, theirs)?, s.flow.ch.takes_first)?
+        let parts = in_order(s, parts_of(s.open.stored.log, theirs, part_for(s.flow.ch))?, s.flow.ch.takes_first, part_for(s.flow.ch))?
         for i in 0..parts.len() {
             let d = app.link.message("delta")
             d.log("delta", parts[i])

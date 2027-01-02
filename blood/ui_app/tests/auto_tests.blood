@@ -457,6 +457,11 @@ test "a link that ended on one side without a word: the other lets it go for the
     } catch { e => why(e) } }
 }
 
+/// How many its log has retired.
+pub fn retired(o: app.setup_screens_tests.One) -> u64 { app.auto.ids_of(app.summary_of(o.w.s.open.stored.log) catch { app.call.Fault { .. } => return 0 }).retired.len() }
+/// `all` with no more retired than `had` has.
+pub fn without_retired(all: [u8], had: [u8]) -> Vec<u8> { let x = app.auto.ids_of(all); x.retired = app.auto.ids_of(had).retired; x.whole() }
+
 /// What it knows the other to have is what both have now.
 fn knows_all(o: app.setup_screens_tests.One) -> bool {
     let .Some(h) = o.w.s.flow.has else { return false }
@@ -506,7 +511,7 @@ test "a change goes over an open link at once, and the other side need not ask f
 
 fn delete_there(mut o: app.setup_screens_tests.One, site: str) { let id = ""; for e in o.w.s.open.contents.entries { if e.host == site { id = e.id.clone() } }; o.w.s.todo.push(.Delete { id }) }
 /// How many changes this one would send now, by what it believes the other has.
-fn goes_next(o: app.setup_screens_tests.One) -> u64 {
+pub fn goes_next(o: app.setup_screens_tests.One) -> u64 {
     try { let n: u64 = 0; for p in app.parts_for(o.w.s.open.stored.log, o.w.s.flow.has.clone() ?? [])? { n += app.fetching.changes(p)? }; n } catch { app.call.Fault { .. } => 999 }
 }
 fn said(t: Three) -> (u64, u64) { (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent) }

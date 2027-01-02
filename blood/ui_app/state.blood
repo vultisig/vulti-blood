@@ -602,6 +602,8 @@ pub struct App {
     /// Changes came over a link and are in the log, and not in the list yet (`App.poll`): who shows as synced with. And when that was last done in a long one.
     came: Option<(u8, str)> = .None
     came_shown: u64 = 0
+    /// The person settled a save: that may be nothing but a retirement, and the other devices cannot know of it by themselves (`App.push_change`).
+    settles: bool = false
     /// The vault is to be read anew once a run of parts has ended (`App.is_half`).
     reads_after: bool = false
     /// What was read last is all that the log had, when a use was put into it.
