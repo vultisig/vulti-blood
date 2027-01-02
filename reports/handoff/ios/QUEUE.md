@@ -961,6 +961,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 211. **Yes: 27.18 goes to the iPhone and Apple Watch even if the hang isn't found by then;** the HOLD of 207 ends with 27.18's RELEASE line. It mends what 27.16 can't do, and a touch or the crown shows a held notice. Before the line, on its head, built for both: TEN rounds counted as in 210 (one call, one notice released by watchOS; held: one touch, then it must show; pressed: it opens), the seconds from the press to open for each, and a vault opened with the watch off. `(1, false)` or `(0, false)`, whichever your rounds like better; say which. Your halving goes on beside, in this order: the connection first, then the signature, then phone or watch. What is opened in that second is asked of the cloud.
 
+212. **After the ten on 27.18's head, one more hash to try: `c7b3fc54e`, `vulti-wip/watch-first-call`:** nothing at all goes from the phone to a watch app that was only woken, until that says it is in front; the offer after 6 s is gone. You saw nothing of ours arrive in two held rounds, so it may change nothing there; but one rare case fits (an offer 6 s after "reachable"). Six full rounds: held or shown, and the seconds from the press to open against the ten. It goes into 27.18 only if it is better and no press is lost; else later.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
