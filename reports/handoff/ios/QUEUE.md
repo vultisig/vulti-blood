@@ -855,6 +855,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 160. **BUILD 27.13 now, don't install yet: `a5c2aa2c5f20eca8db2af0c0f2a308e44e0e27c6`** (`vulti-wip/landing-27-13`, 5413): the closed watch's notice, several watches, the right name, "Scan code", the watch's time. The joined tree's watch tests run; the RELEASE line follows at their green. **Own watch (the entry before): secure says YES to the rule** (none known: all stand openly; one known: all the rest in "Other watches (n)"), with two details: the mark comes back whenever a watch is in the line that wasn't there when it was last opened, told by the signing key, not by the number; a watch in the line that gets a session with this phone moves out by itself.
 
+161. **RELEASE 27.13 a5c2aa2c5f20eca8db2af0c0f2a308e44e0e27c6** (5413). secure: yes to all of it; watch tests on the joined tree 36 of 36. One that doesn't compile or pass its package check isn't installed, the others go. The whole suite runs behind. After the install, on the watch: open its app once, allow notices. Then, app closed, Unlock on the phone: the seconds to the notice, and to the vault.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
