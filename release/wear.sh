@@ -6,6 +6,12 @@
 # A release build stops without them: many watches are 32-bit. A rehearsal without them has the 64-bit half alone, and says so.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+# A release's log says nothing of a use. WEAR_LOG_USE=1: it does, for the owner's own watch; never in what takes the released app's place or is called reviewed.
+if [ -n "${WEAR_LOG_USE:-}" ]; then
+    [ "$WEAR_LOG_USE" = 1 ] || vb_die "WEAR_LOG_USE is $WEAR_LOG_USE: 1, or not set"
+    if vb_reviewed || vb_replaces; then vb_die "WEAR_LOG_USE: this build is for other people, its log says nothing of a use"; fi
+    echo "release: WEAR_LOG_USE=1: this watch app's log says when it was used. NOT TO BE PUBLISHED" >&2
+fi
 # 27.8 alone: the Wear app keeps the crash text, as constant time on the code without it has not been run for its two processors. 27.9 takes this line out (and KEEPS of check.py).
 unset VB_PACKAGED
 mkdir -p "${1:?the folder for the packages}"; out=$(cd "$1" && pwd); w=$out/work; rm -rf "$w"; mkdir -p "$w"

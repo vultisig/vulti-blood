@@ -416,7 +416,7 @@ index 654f49b..4c2e748 100644
      m.biometrics()
      val nk = OneDevice.newKeys(m.vaults.locate("wrist"), setup.qrKey)
 diff --git a/android/shared/com/vulti/app/BluetoothLink.kt b/android/shared/com/vulti/app/BluetoothLink.kt
-index 4d2daa3..41540a0 100644
+index 4d2daa3..70acf9c 100644
 --- a/android/shared/com/vulti/app/BluetoothLink.kt
 +++ b/android/shared/com/vulti/app/BluetoothLink.kt
 @@ -14,6 +14,7 @@ import android.bluetooth.BluetoothSocket
@@ -485,7 +485,7 @@ index 4d2daa3..41540a0 100644
 +            }
 +            old?.let { try { it.close() } catch (e: Exception) {} }
 +            if (mayGo == null) return
-+            if (!told) { told = true; if (!mayGo) Log.i(TAG, "watch link: another waits"); try { waits()?.let { write(s, it) } } catch (e: Exception) {} }
++            if (!told) { told = true; if (!mayGo && com.vulti.watch.BuildConfig.SAYS_USE) Log.i(TAG, "watch link: another waits"); try { waits()?.let { write(s, it) } } catch (e: Exception) {} }
 +            if (mayGo) { serve(s, mine); return }
 +            Thread.sleep(100)
 +        }
@@ -494,7 +494,7 @@ index 4d2daa3..41540a0 100644
      // ------------------------------------------------------------- the phone
  
      @SuppressLint("MissingPermission")
-@@ -148,7 +172,7 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+@@ -148,11 +172,11 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
      /** Reads [s] until it ends. */
      private fun serve(s: BluetoothSocket, mine: Int) {
          val old = synchronized(lock) {
@@ -503,6 +503,20 @@ index 4d2daa3..41540a0 100644
          }
          if (old == null) { try { s.close() } catch (e: Exception) {}; return }
          if (old !== s) { try { old.close() } catch (e: Exception) {}; link.closeAll() }
+-        Log.i(TAG, "watch link: connected")
++        if (com.vulti.watch.BuildConfig.SAYS_USE) Log.i(TAG, "watch link: connected")
+         changed()
+         try {
+             val input = DataInputStream(s.inputStream)
+@@ -162,7 +186,7 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+                 link.received(ByteArray(n).also { input.readFully(it) })
+             }
+         } catch (e: Exception) {
+-            Log.i(TAG, "watch link: ended")
++            if (com.vulti.watch.BuildConfig.SAYS_USE) Log.i(TAG, "watch link: ended")
+         } finally {
+             val was = synchronized(lock) { (socket === s).also { if (it) socket = null } }
+             try { s.close() } catch (e: Exception) {}
 @@ -173,15 +197,19 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
      /** One caller at a time ([WatchLink]). */
      override fun send(message: ByteArray) {
@@ -526,6 +540,19 @@ index 4d2daa3..41540a0 100644
      companion object {
          private const val TAG = "Vulti"
          private const val LAST = "last"
+diff --git a/android/shared/com/vulti/app/DeviceRadio.kt b/android/shared/com/vulti/app/DeviceRadio.kt
+index 89a6871..8abb091 100644
+--- a/android/shared/com/vulti/app/DeviceRadio.kt
++++ b/android/shared/com/vulti/app/DeviceRadio.kt
+@@ -38,7 +38,7 @@ class DeviceRadio(private val context: Context) : NearRadio {
+         val near = java.util.concurrent.atomic.AtomicBoolean(false)
+         val callback = object : ScanCallback() {
+             override fun onScanResult(type: Int, r: ScanResult) {
+-                Log.i(TAG, "near: token at ${r.rssi} dBm")
++                if (com.vulti.watch.BuildConfig.SAYS_USE) Log.i(TAG, "near: token at ${r.rssi} dBm")
+                 if (r.rssi in NEAREST..20) { near.set(true); heard.countDown() }
+             }
+             override fun onScanFailed(code: Int) { Log.w(TAG, "near: no scan ($code)"); heard.countDown() }
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
 index 0000000..36156e8
@@ -1129,7 +1156,7 @@ index 0000000..fef9456
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/Wake.kt b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 new file mode 100644
-index 0000000..7f5cd23
+index 0000000..d166487
 --- /dev/null
 +++ b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 @@ -0,0 +1,190 @@
@@ -1231,7 +1258,7 @@ index 0000000..7f5cd23
 +    /** It has just helped, and will often be asked again soon: for [QUICK_MS] it listens about a quarter of the time in place of a twentieth. */
 +    fun used(c: Context) = quicker(c).used()
 +    internal fun rest(c: Context) = quicker(c).rest()
-+    /** For the log of a test build and the owner's: in any other it says nothing of a use (WEAR_SAYS). */
++    /** For the log of a test build, or one that was told to (WEAR_LOG_USE): in any other it says nothing of a use. */
 +    internal fun note(text: String) { if (BuildConfig.SAYS_USE) Log.i(TAG, text) }
 +    /** A scan that runs keeps its pace: it is ended first. */
 +    @SuppressLint("MissingPermission")
