@@ -2,8 +2,9 @@
 # release/elsewhere.sh WHAT OUT THEIRS [THEIRS.named]      makes Android's library on this machine and holds it against the one the Linux release build made.
 #   WHAT   phone: libapp.so for arm64-v8a      wear64, wear32: libvulti_blood.a of the watch app for arm64-v8a or armeabi-v7a
 #   OUT    a new folder, outside the checkout. The library lies in it afterwards, and BUILT-WITH beside it.
-#   THEIRS the Linux build's: lib/arm64-v8a/libapp.so of its .apk, or work/core/ and work/core32/libvulti_blood.a. THEIRS.named: its work/names/libapp.so.named, without
+#   THEIRS the Linux build's: work/ws/libapp.so (the one in its .apk was stripped once more: another file, the same code and data), or work/core/ and work/core32/libvulti_blood.a. THEIRS.named: its work/names/libapp.so.named, without
 #          which two phone libraries that are not the same can't be compared function by function. It is never published (decision 116).
+#          Or the list of their sums, which needs no second file: reports/production/same-code/<version>-<WHAT>.txt, made by `same_code.py --list` on Linux.
 # Red unless the machine code is the same: checks/packages/same_code.py says how far it is. Ends with its number, 4 where nothing differs but code that checks/packages/may-differ.txt names.
 #
 # On a Mac with Apple silicon: Xcode's command line tools, python3, git, 12 GB of disk; `blood` on the path made from release/pins' commit (BLOOD_COMPILER; for wear32
@@ -72,6 +73,7 @@ esac
 for f in clang-21 lld llvm-objcopy; do vb_made_by "$w" "$f" "$B/$f"; done
 vb_built_with "$w/c-compilers" > "$out/BUILT-WITH"; rm -rf "$w/cache"
 set -- "$theirs" "$ours" --may-differ "$vb_root/checks/packages/$([ "$what" = phone ] && echo may-differ.txt || echo may-differ-wear.txt)"
+case $(head -c 16 "$theirs" | tr -d '\000') in "same_code list 1") named=${named:--} ;; esac
 [ -z "$named" ] || [ -z "$n" ] || set -- "$@" --names "$named" "$n"
 code=0; python3 -I "$vb_root/checks/packages/same_code.py" "$@" | tee "$out/SAME" || true; grep -qE '^SAME (FILE|CODE AND DATA)' "$out/SAME" || { code=1; ! grep -q '^WHAT IS HELD IS THE SAME' "$out/SAME" || code=4; }
 exit $code

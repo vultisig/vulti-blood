@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """same_code.py THEIRS OURS [--names THEIRS.named OURS.named] [--may-differ FILE]      is OURS the library that THEIRS is, machine code for machine code?
+same_code.py --list LIBRARY [NAMED] --may-differ FILE      writes what is needed of THEIRS for that: a text of sums, which stands for it as THEIRS (then --names - OURS.named).
 
 THEIRS: the library the Linux release build made. OURS: the same commit's, made elsewhere (a Mac). Two shared arm64 libraries, or two archives (.a) for either processor.
 It says the first of these that is true, and ends with that number:
@@ -15,6 +16,10 @@ A function is compared by its instructions. Where one holds an address (a call, 
 an object by its name and the distance into it, other bytes by their content up to the next thing that has a name or is pointed at. What cannot be told apart this way counts as
 different, never as the same. Needs Python alone: no tool of the machine it runs on has a say."""
 import bisect, hashlib, re, struct, sys
+
+LIST = "same_code list 1"
+# In a list a function has no name, only the name's sum; an address or a size is not in it either.
+def short(name): return hashlib.sha256(name.encode()).hexdigest()[:16]
 
 AARCH64, ARM = 183, 40
 def sha(b): return hashlib.sha256(b).hexdigest()
@@ -189,47 +194,91 @@ def may_of(path):
     return lambda name: any(w.search(name) for w in want)
 
 
+def taken(b, name, named=None):
+    """What is compared of a library: its sum, its kind, its sections, its functions (None: a linked library without its names)."""
+    out = {"sum": sha(b), "size": len(b)}
+    if b[:8] == b"!<arch>\n":
+        every = members(b, name); es = [(k, Elf(x, k)) for k, x in every if x[:4] == b"\x7fELF"]; out["kind"] = "archive"
+        if len(es) != len(every): raise Bad(f"{name}: not only objects in it")
+        # One sum for each object, over its sections with their names, kinds and bytes: that one is missing or is there once more is a difference too.
+        out["sections"] = {k: sha(repr([(e.machine, x["name"], x["type"], x["flags"], sha(e.data(x))) for x in e.sec if x["name"] not in (".comment", ".shstrtab")]).encode()) for k, e in es}
+        out["functions"] = {}
+        for k, e in es:
+            for f, h in object_functions(e).items(): put(out["functions"], f, h)
+        return out
+    e = Elf(b, name); out["kind"] = f"linked {e.machine}"; l = e.loaded(); out["sections"] = {k: sha(repr(v).encode()) for k, v in l.items()}; out["functions"] = None
+    if not l: raise Bad(f"{name}: nothing in it is loaded")
+    if named:
+        if e.machine != AARCH64: raise Bad("a linked library can be compared for arm64 alone")
+        n = Elf(open(named, "rb").read(), named)
+        if n.loaded() != l: raise Bad(f"{named} is not the same link as its library")
+        out["functions"] = Linked(n).functions()
+    return out
+
+
+def listed(t, may):
+    fs = t["functions"]
+    if fs is None: raise Bad("a list needs the link with names")
+    lines = [LIST, f"library {t['sum']} {t['size']}", f"kind {t['kind']}", f"counts {len(t['sections'])} {len(fs)}"] + [f"section {h} {k}" for k, h in t["sections"].items()]
+    return "\n".join(lines + sorted(f"{'may' if may(k) else 'held'} {short(k)} {h[:32]}" for k, h in fs.items())) + "\n"
+
+
+def read_list(text, name):
+    ls = text.splitlines(); out = {"sections": {}, "functions": {}, "may": set()}
+    for l in ls[1:]:
+        k, _, v = l.partition(" ")
+        if k == "library": out["sum"], out["size"] = v.split()[0], int(v.split()[1])
+        elif k == "kind": out["kind"] = v
+        elif k == "counts": n = [int(x) for x in v.split()]
+        elif k == "section": out["sections"][v.partition(" ")[2]] = v.partition(" ")[0]
+        elif k in ("held", "may"):
+            a, h = v.split(); out["functions"][a] = h
+            if k == "may": out["may"].add(a)
+        else: raise Bad(f"{name}: what is {l[:60]!r}?")
+    # Cut short or changed by hand, it says so itself.
+    if [len(out["sections"]), len(out["functions"])] != n or not n[0] or not n[1]: raise Bad(f"{name}: not as many lines as it says")
+    return out
+
+
 def main(argv):
-    names, may, files = None, None, []
+    names, may, files, makes = None, None, [], False
     while argv:
         a = argv.pop(0)
         if a == "--names": names = [argv.pop(0), argv.pop(0)]
         elif a == "--may-differ": may = argv.pop(0)
+        elif a == "--list": makes = True
         else: files.append(a)
+    may = may_of(may)
+    if makes:
+        if len(files) not in (1, 2): print(__doc__); return 2
+        sys.stdout.write(listed(taken(open(files[0], "rb").read(), files[0], files[1] if len(files) == 2 else None), may)); return 0
     if len(files) != 2: print(__doc__); return 2
-    a, b = (open(f, "rb").read() for f in files)
-    for f, x in zip(files, (a, b)): print(f"{sha(x)}  {len(x):>11,}  {f}")
-    if a == b: print("SAME FILE: every byte"); return 0
-    archive = a[:8] == b"!<arch>\n"
-    if archive != (b[:8] == b"!<arch>\n"): raise Bad("one is an archive, the other is not")
-    if archive:
-        m, n = members(a, files[0]), members(b, files[1]); ea, eb = [[(k, Elf(x, k)) for k, x in y if x[:4] == b"\x7fELF"] for y in (m, n)]
-        odd = [k for (k, x), (j, y) in zip(ea, eb) if k != j or x.machine != y.machine or [(s["name"], s["flags"], x.data(s)) for s in x.sec if s["name"] != ".comment"] != [(s["name"], s["flags"], y.data(s)) for s in y.sec if s["name"] != ".comment"]]
-        if len(ea) == len(eb) == len(m) == len(n) and not odd: print(f"SAME CODE AND DATA: {len(ea)} objects, all but .comment, where the compiler writes its name"); return 0
-        fa, fb = {}, {}
-        for side, out in ((ea, fa), (eb, fb)):
-            for k, e in side:
-                for f, h in object_functions(e).items(): put(out, f, h)
-    else:
-        ea, eb = Elf(a, files[0]), Elf(b, files[1])
-        if ea.machine != eb.machine: raise Bad("two processors")
-        la, lb = ea.loaded(), eb.loaded(); odd = sorted(k for k in set(la) | set(lb) if la.get(k) != lb.get(k))
-        if not odd and la: print(f"SAME CODE AND DATA: {len(la)} loaded sections; not the same: {', '.join(x['name'] for x, y in zip(ea.sec, eb.sec) if not x['flags'] & 2 and ea.data(x) != eb.data(y)) or 'the tables around them'}"); return 0
-        print("sections that differ: " + ", ".join(odd))
-        if not names: print("DIFFERENT: and without --names nothing can be said of a function"); return 1
-        if ea.machine != AARCH64: raise Bad("a linked library can be compared for arm64 alone")
-        na, nb = (Elf(open(f, "rb").read(), f) for f in names)
-        for n, l, f in ((na, la, names[0]), (nb, lb, names[1])):
-            if n.loaded() != l: raise Bad(f"{f} is not the same link as its library")
-        fa, fb = Linked(na).functions(), Linked(nb).functions()
+    a, b = (open(f, "rb").read() for f in files); given = a.startswith(LIST.encode() + b"\n")
+    ta = read_list(a.decode(), files[0]) if given else {"sum": sha(a), "size": len(a)}
+    for f, t in zip(files, (ta, {"sum": sha(b), "size": len(b)})): print(f"{t['sum']}  {t['size']:>11,}  {f}{' (a list)' if given and t is ta else ''}")
+    if ta["sum"] == sha(b): print("SAME FILE: every byte"); return 0
+    tb = taken(b, files[1], names and names[1])
+    if not given: ta = taken(a, files[0], names and names[0])
+    if ta["kind"] != tb["kind"]: raise Bad(f"{ta['kind']} and {tb['kind']}")
+    odd = sorted(k for k in set(ta["sections"]) | set(tb["sections"]) if ta["sections"].get(k) != tb["sections"].get(k))
+    if not odd: print(f"SAME CODE AND DATA: {len(tb['sections'])} sections, every byte; what differs is in none that is loaded, such as .comment, where the compiler writes its name"); return 0
+    print("sections that differ: " + ", ".join(odd[:40]) + (f" and {len(odd) - 40} more" if len(odd) > 40 else ""))
+    fa, fb = ta["functions"], tb["functions"]
+    if fa is None or fb is None: print("DIFFERENT: and without --names nothing can be said of a function"); return 1
+    if given:
+        # Its names are sums: ours are made the same, and told by ours where we have them.
+        ours = {short(k): k for k in fb}
+        if len(ours) != len(fb): raise Bad("two names with one sum")
+        fb = {short(k): h[:32] for k, h in fb.items()}; tell = lambda k: ours.get(k, f"(only its name's sum: {k})"); by_name = may; may = lambda k: k in ta["may"] and (k not in ours or by_name(ours[k])) or k not in fa and by_name(ours[k])
+    else: tell = lambda k: k
     missing, more = sorted(set(fa) - set(fb)), sorted(set(fb) - set(fa)); differ = sorted(k for k in set(fa) & set(fb) if fa[k] != fb[k])
     print(f"{len(fa):,} functions and {len(fb):,}: {len(differ):,} differ, {len(missing):,} missing, {len(more):,} more")
-    may = may_of(may); bad = [(w, k) for w, l in (("differs", differ), ("missing", missing), ("more", more)) for k in l if not may(k)]; n = sum(1 for k in fa if not may(k))
-    for w, k in bad: print(f"  {w}: {k}")
+    bad = [(w, k) for w, l in (("differs", differ), ("missing", missing), ("more", more)) for k in l if not may(k)]; n = sum(1 for k in fa if not may(k))
+    for w, k in bad: print(f"  {w}: {tell(k)}")
     if bad: print(f"DIFFERENT: {len(bad):,} functions that are held, of {n:,}"); return 1
     left = [(w, k) for w, l in (("differs", differ), ("missing", missing), ("more", more)) for k in l]
     if not left: print("DIFFERENT: no function differs, and the sections do: what differs lies outside them"); return 1
-    for w, k in left: print(f"  may differ, {w}: {k}")
+    for w, k in left: print(f"  may differ, {w}: {tell(k)}")
     print(f"WHAT IS HELD IS THE SAME, {n:,} functions; other code is not: {len(left):,}"); return 4
 
 

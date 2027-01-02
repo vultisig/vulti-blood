@@ -12,10 +12,13 @@ def patched(at):    # {address: byte to turn}
         for a in at: c[off(elf, a)] ^= 1
         out.append(bytes(c))
     return out
-def case(what, want, says, l, m, names=True, list_=here / "may-differ.txt"):
-    global bad; (to / "x.so").write_bytes(l); (to / "x.named").write_bytes(m)
-    r = subprocess.run([sys.executable, here / "same_code.py", sys.argv[1], to / "x.so", *(["--names", sys.argv[2], to / "x.named"] if names else []), "--may-differ", list_], capture_output=True, text=True)
-    ok = r.returncode == want and says in r.stdout; bad += not ok; print(f"{'ok ' if ok else 'BAD'} {what}: {r.returncode}, {r.stdout.strip().splitlines()[-1] if r.stdout else r.stderr[-300:]}")
+# Each against the library itself, and against the list of its sums.
+made = subprocess.run([sys.executable, here / "same_code.py", "--list", sys.argv[1], sys.argv[2], "--may-differ", here / "may-differ.txt"], capture_output=True, text=True, check=True).stdout
+def case(what, want, says, l, m, names=True, list_=here / "may-differ.txt", sums=None):
+    global bad; (to / "x.so").write_bytes(l); (to / "x.named").write_bytes(m); (to / "sums").write_text(sums or made)
+    for theirs in ([] if sums else [sys.argv[1]]) + [to / "sums"]:
+        r = subprocess.run([sys.executable, here / "same_code.py", theirs, to / "x.so", *(["--names", sys.argv[2], to / "x.named"] if names else []), "--may-differ", list_], capture_output=True, text=True)
+        ok = r.returncode == want and says in r.stdout; bad += not ok; print(f"{'ok ' if ok else 'BAD'} {what}{', by the list' if theirs != sys.argv[1] else ''}: {r.returncode}, {r.stdout.strip().splitlines()[-1] if r.stdout else r.stderr[-300:]}")
 fns = [(v, z, k) for v, z, k, t in L.syms if t == 2 and z > 64]
 one = lambda p: next(x for x in fns if re.search(p, x[2]))
 case("the same", 0, "SAME FILE", lib, named)
@@ -42,4 +45,8 @@ for what, p in (("a seal of the sync", r"^blood\$vulti_app_sync\."), ("a wipe of
     v, z, k = one(p); case(what, 1, k, *patched([v + 32]))
 (to / "none.txt").write_text("# nothing\n"); v, z, k = one(r"^blood\$ui_ui\.")
 case("the window, where nothing may differ", 1, k, *patched([v + 32]), list_=to / "none.txt")
+ls = made.splitlines(keepends=True); held = next(i for i, x in enumerate(ls) if x.startswith("held ")); v, z, k = one(r"^blood\$ui_ui\."); two = patched([v + 32])
+case("a list that was cut", 2, "not as many lines", *two, sums="".join(ls[:-5]))
+case("a list without one function", 1, "more", *two, sums="".join(ls[:held] + ls[held + 1:]).replace(ls[3], f"counts {ls[3].split()[1]} {int(ls[3].split()[2]) - 1}\n"))
+case("a list with one function that is not here", 1, "only its name's sum", *two, sums="".join(ls[:held]) .replace(ls[3], f"counts {ls[3].split()[1]} {int(ls[3].split()[2]) + 1}\n") + "held 0123456789abcdef " + "0" * 32 + "\n" + "".join(ls[held:]))
 sys.exit(bad != 0)
