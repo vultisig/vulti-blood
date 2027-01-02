@@ -82,6 +82,9 @@ pub struct Run {
     /// Whether the main vault was open here when it began, or when an unlock came before that was said: a lock ends it, and any other unlock.
     open: bool = false
     heard: app.Mark = app.Mark {}
+    /// As `Flow.later` and `Flow.opens`.
+    later: Option<app.link.In> = .None
+    opens: u64 = 0
     /// As `Flow.came_then`.
     came_then: Option<u64> = .None
     spoke: app.Mark = app.Mark {}
@@ -711,10 +714,19 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
         for n in 0..16 {
             if r.step == .Over || s.saving() || !taken(mut s, mut r)? { break }
             if r.step == .Yield { yielded(mut s, mut r)?; if r.step == .Yield { break } }
-            let came = r.ch.next()?
+            if r.later.is_some() && s.runs(r.opens) { break }
+            if opened(s) && s.opens_again(r.opens) { if r.later is .Some(x) { let d = x.log("delta")?; r.opens = s.opens_first(d)?; if r.opens != 0 { break } } }
+            let came = if r.later.is_some() { std.mem.replace(mut r.later, .None) } else { r.ch.next()? }
+            let waited = r.opens != 0
+            r.opens = 0
             let .Some(got) = move came else { break }
             let m = move got
             defer m.wipe()
+            // Many records are opened beside the window first, and what comes behind them waits.
+            if !waited && r.step == .Kept && r.role != .Member && r.role != .Shared && opened(s) && m.t() == "records" {
+                r.opens = s.opens_first(m.log("delta")?)?
+                if r.opens != 0 { r.later = .Some(std.mem.replace(mut m, app.link.In {})); break }
+            }
             step(mut s, mut r, m)?
             if n == 15 { s.more = true }
         }

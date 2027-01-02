@@ -590,6 +590,8 @@ pub struct App {
     jobs: Vec<(u64, Job)> = []
     running: Vec<Running> = []
     last_job: u64 = 0
+    /// The last of them that read the vault.
+    last_read: u64 = 0
     last_ask: u64 = 0
     /// Jobs handed out whose answers have not come, forgotten ones too.
     out: u64 = 0

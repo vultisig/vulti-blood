@@ -272,7 +272,7 @@ leaving: a save made while locked is not told~app/screens/inbox.blood~s/if all.l
 inbox: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.names.learn(r.pin, called(s, r))/false/~the Inbox says who
 inbox: nobody connected is not said~app/screens/inbox.blood~s/if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }/if rows.is_empty() { }/~the Inbox says who
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
-fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.more = true; s.keep_link(); return },/(),/~a first sync says
+fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() || s.flow.later.is_some() { s.more = true; s.keep_link(); return true },/(),/; s/^        s.flow.opens = s.opens_first(m.log("delta")?)?$//~a first sync says
 fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
@@ -360,6 +360,10 @@ last session: the roster keeps its own time~app/core/places.blood~s/"main.roster
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 shown first: the other device waits for this disk~app/saves.blood~s/^    if s.open.there() \&\& s.open.unlocked == o.unlocked { s.tell_unread() }$//~a change is shown here
 told first: many records in one part are opened by the window~app/flow.blood~s/{ parts.len() > 1 || .* > 16 }$/{ parts.len() > 1 }/~a change of many parts, or of many
+opened beside: the window opens them all~app/core/aside.blood~s/^const IN_A_TURN: u64 = 12$/const IN_A_TURN: u64 = 100000/~many logins that come at once
+opened beside: what is behind them goes first~app/flow.blood~s/^    if s.flow.later.is_some() \&\& s.runs(s.flow.opens) { return false }$//~many logins that come at once
+opened beside: a reading in between is not seen~app/jobs.blood~s/{ id != 0 \&\& s.last_read > id }/{ false }/~many logins that come at once
+parts that came: what is made here after them is taken for the other's~app/flow.blood~s/^    defer s.note_theirs()$//; s/^    if t != "delta" { s.note_theirs() }$//~a change goes over an open link at once
 told first: many parts go before their order is known~app/flow.blood~s/^        if s.tells_unread \&\& is_long(parts)? {.*$//~a change of many parts, or of many
 told first: many parts wait for the disk~app/saves.blood~s/^        s.tell_read()$//~a change of many parts, or of many
 told first: the other device waits until it is read here~app/saves.blood~s/^    o.stops = s.own_linked()$//~has a change before it is read here

@@ -113,6 +113,7 @@ pub fn ahead(move job: Job) -> (Job, bool) needs { std.tasks.Tasks, key_shares.V
             }
             (.Save { open: move o, all: move x, notes, now, then: move then }, more)
         }
+        .Opens { unlocked, log } => { let more = app.aside.open_some(unlocked, log, 2); (.Opens { unlocked, log }, more) }
         j => (move j, false)
     }
 }

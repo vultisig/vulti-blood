@@ -12,6 +12,24 @@ const KEPT: u64 = 512
 /// `of`: the vault that is open. `tried`: its version as they were last looked at. `file`: what came while it was locked, as it lies there, if some of it is among them; `looked`: whether that was seen; `more`: it has more than are here.
 pub struct Aside { of: u64 = 0, records: Vec<Vec<u8>> = [], tried: u64 = 0, file: Option<Vec<u8>> = .None, looked: bool = false, more: bool = false }
 
+/// Of a part with more records than these, all are opened beside the window first (`Job.Opens`), and then it is taken: to open one takes 0.4 ms, and there may be hundreds.
+const IN_A_TURN: u64 = 12
+/// Those records as a log of their own, for that; 0: they are few.
+pub fn to_open(vault: u64, delta: [u8]) -> u64 fails { app.call.Fault } {
+    // One record has more than a thousand bytes, in hex.
+    if delta.len() < 1024 * IN_A_TURN { return 0 }
+    let m = app.link.read(delta)?
+    if m.texts("records").len() <= IN_A_TURN { return 0 }
+    // What is retired is no matter of opening, and its signatures are looked at as the part is taken.
+    m.set("retired", std.bytes.of_str("{}"))
+    m.drop("batches")
+    let log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    try { let _ = app.beside.apply(log, vault, m.whole())? } catch { e => { app.call.end(log); fail e } }
+    log
+}
+/// A few more of them, kept in the open vault's session, where `parted` and the reading find them. False: none is left.
+pub fn open_some(unlocked: u64, log: u64, most: u64) -> bool needs { std.tasks.Tasks } { try { app.call.flag(|mut out| mac.reconcile.vb_mac_unlocked_vault_open_some(unlocked, log, most, mut out))? == 1 } catch { app.call.Fault { .. } => false } }
+
 /// The delta without those, and they.
 pub fn parted(unlocked: u64, delta: [u8]) -> (Vec<u8>, Vec<Vec<u8>>) fails { app.call.Fault } {
     let m = app.link.read(delta)?
