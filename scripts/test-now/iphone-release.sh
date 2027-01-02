@@ -41,13 +41,13 @@ if [ -z "${WATCH_KIT:-}" ] && [ ! -d "$kit" ]; then
     [ ! -f "$HOME/.cargo/env" ] || . "$HOME/.cargo/env"
     command -v rustup > /dev/null || die "rustup is not on the PATH"
     [ -d "$(rustc --print sysroot)/lib/rustlib/src/rust/library/std" ] || die "rust-src is not installed (rustup component add rust-src): without it there is no app for Series 6 to 8, SE 2 and Ultra"
-    rm -rf "${W:?}/watch-core-26.9"; git clone -q "$clone" "$W/watch-core-26.9"; git -C "$W/watch-core-26.9" checkout -q --detach $TAG
+    rm -rf "${W:?}/watch-core-26.9"; git clone -q --no-checkout "$clone" "$W/watch-core-26.9"; git -C "$W/watch-core-26.9" checkout -q --detach $TAG
     echo "iphone-release: 26.9's core, once: some minutes, $W/watch-core.txt"
     (cd "$W/watch-core-26.9" && sh scripts/build-ios.sh) > "$W/watch-core.txt" 2>&1 || { tail -20 "$W/watch-core.txt" >&2; rm -rf "$kit"; die "26.9's core was not built"; }
     rustc --version > "$W/watch-core.rustc"
 fi
 # ---- 26.9's watch app, with this build's names, version and number, and nothing else changed
-git clone -q "$clone" "$at/watch"; git -C "$at/watch" checkout -q --detach $TAG
+git clone -q --no-checkout "$clone" "$at/watch"; git -C "$at/watch" checkout -q --detach $TAG
 python3 -B "$root/watch/project.py" "$at/watch" --rust
 [ -z "$(git -C "$at/watch" status --porcelain | grep -v '^ M apple/' || :)" ] || die "more than apple/ was changed in the released sources"
 mkdir -p "$at/watch/bindings/ios"; cp -R "$kit" "$at/watch/bindings/ios/VultiFFI.xcframework"
