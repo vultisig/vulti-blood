@@ -138,7 +138,7 @@ COPIES = [
     ("an iPhone says nothing of a watch without a word", G, "    k.trouble == 0 && k.paired && !k.ready() && (", "    !(BROKEN && s.words.os == .Ios) && k.trouble == 0 && k.paired && !k.ready() && (", None),
     ("an iPhone says it before its watch had the time to answer", G, "{ NO_WORD_APPLE } else", "{ if BROKEN { 1000 } else { NO_WORD_APPLE } } else", None),
     ("a watch without a word is said not to be worn", G, "return if silent_long(s) { .Some(.Open) }", "return if silent_long(s) { .Some(if BROKEN { .Worn } else { .Open }) }", None),
-    ("an iPhone is said to turn Bluetooth on", G, "if os == .Ios { \"Settings\" } else { \"Turn on\" }, .Refused", "if os == .Ios && !BROKEN { \"Settings\" } else { \"Turn on\" }, .Refused", None),
+    ("an iPhone is said to turn Bluetooth on", W, '("", if ios { "Settings" }', '("", if ios && !BROKEN { "Settings" }', None),
     ("one that was too far each time is said not to answer", G, "told > ASK_AGAIN.len() { .Away }", "told > ASK_AGAIN.len() && !BROKEN { .Away }", None),
     ("it locks while a watch answers, as if nobody did anything", S, "app.system.wrist_on(s) && !waits,", "app.system.wrist_on(s) && !waits && !BROKEN,", None),
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),

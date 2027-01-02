@@ -1033,7 +1033,7 @@ test "an iPhone tells a closed watch app once for a press, for the two minutes; 
         assert number.len() == 36 && t.a.system.watch.call_number() == number
         // Tapped after a while: it is asked for the one thing, and opens the vault.
         go(mut t, mut w, 5, 4000)?
-        assert t.a.system.watch.called() && has(seen(mut t.a), beside)
+        assert t.a.system.watch.called() && has(seen(mut t.a), "AXHeading Open Vulti on your watch")
         let n = w.asked("cosign_unlock")
         fronted(mut t)
         go(mut t, mut w, 6, 300)?
@@ -1050,7 +1050,7 @@ test "an iPhone tells a closed watch app once for a press, for the two minutes; 
         state(mut t, PAIRED | APP_)
         unlock(mut t)
         go(mut t, mut w, 39, 1000)?
-        assert t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), beside)
+        assert t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), "AXHeading Open Vulti on your watch")
         for _ in 0..80 { go(mut t, mut w, 1, 1000)?; assert t.a.system.watch.called() }
         go(mut t, mut w, 2, 1000)?
         let over = seen(mut t.a)
@@ -1897,7 +1897,7 @@ test "no watch is paired: the page says so, and it changes as one is, or Bluetoo
             t.a.words.os = os
             code(mut t)?
             assert app.system.watch_need(t.a) == .Pair && !app.system.looks_for_watch(t.a)
-            let steps: Vec<(u8, app.system.Need)> = if os == .Android { [(APP_ | NONE, .Pair), (PAIRED | APP_ | NOT_ALLOWED, .Allow), (PAIRED | APP_ | OFF, .Bluetooth), (APP_ | NONE, .Pair)] } else { [(0u8, .Pair), (PAIRED, .Install), (0, .Pair)] }
+            let steps: Vec<(u8, app.system.Need)> = if os == .Android { [(APP_ | NONE, .Pair), (PAIRED | APP_ | NOT_ALLOWED, .Allow), (PAIRED | APP_ | OFF, .Bluetooth), (APP_ | NONE, .Pair)] } else { [(0u8, .Pair), (PAIRED, .Install), (PAIRED | APP_ | OFF, .Bluetooth), (0, .Pair)] }
             state(mut t, steps[0].0)
             start(mut t)
             for (bits, need) in steps {
@@ -1906,9 +1906,9 @@ test "no watch is paired: the page says so, and it changes as one is, or Bluetoo
                 assert t.a.screen == (app.Screen.System { screen: .WatchStart }) && app.system.watch_need(t.a) == need && app.system.looks_for_watch(t.a) && w.offers == 0
                 // One line and one button for each, in place; the first of Android's own question comes with the adding.
                 let page = seen(mut t.a)
-                let (line, does) = match need { .Allow => ("Open Vulti on your watch", "Continue"), .Bluetooth => ("Bluetooth is off", "Turn on"), .Pair => ("No watch paired", if os == .Ios { "Open Watch app" } else { "Pair a watch" }), .Install => ("Vulti isn't on your watch", "Open Watch app"), .Nothing => ("", "") }
+                let (line, does) = match need { .Allow => ("Open Vulti on your watch", "Continue"), .Bluetooth => ("Bluetooth is off", if os == .Ios { "Settings" } else { "Turn on" }), .Pair => ("No watch paired", if os == .Ios { "Open Watch app" } else { "Pair a watch" }), .Install => ("Vulti isn't on your watch", "Open Watch app"), .Nothing => ("", "") }
                 assert page.contains(line) && has(page, "AXButton $does") && has(page, "AXButton Cancel")
-                for b in ["Continue", "Turn on", "Pair a watch", "Open Watch app", "Open Settings"] { assert b == does || !has(page, "AXButton $b") }
+                for b in ["Continue", "Turn on", "Settings", "Pair a watch", "Open Watch app", "Open Settings"] { assert b == does || !has(page, "AXButton $b") }
             }
             state(mut t, REACH | PAIRED | APP_)
             go(mut t, mut w, 2)?
@@ -2851,6 +2851,8 @@ test "every state of the watch at an unlock: its line, its button, the other way
         } } } }
         // Android has no page to put Vulti on a watch from: no such button there.
         assert app.system.stand_mends(.Missing, .Ios) == "Install" && app.system.stand_mends(.Missing, .Android).is_empty()
+        // Nor can an iPhone's app turn Bluetooth on.
+        assert app.system.stand_mends(.Bluetooth, .Ios) == "Settings" && app.system.stand_mends(.Bluetooth, .Android) == "Turn on"
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
