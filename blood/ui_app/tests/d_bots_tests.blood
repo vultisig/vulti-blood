@@ -547,6 +547,34 @@ fn pages(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, app.devi
 
 test "a bot asks: the person ticks and allows, the bot opens what was ticked and no more, until its end" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(1)? } }
 test "a bot asks: declined, closed, answered elsewhere, changed meanwhile, locked: nothing goes out" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(2)? } }
+fn says(id: str) -> app.link.In fails { app.call.Fault } { read(hello([ask(id, ["x"], "")]))? }
+fn noted(m: app.bots.Model) -> u64 { let n: u64 = 0; for d in m.did { if d.kind == "login_ask" { n += 1 } }; n }
+test "an ask that waits at the lock is there again when the bot says it once more: as old as it was, counted and noted once; one that is over stays over" { try {
+    let m = app.bots.Model {}
+    let bot = app.bots.Member { id: "bot", name: "Helper", logins: [app.bots.Login { id: "x", host: "bank.com", username: "ada" }] }
+    m.hello(says("a")?, .Some(bot.clone()), 0, T0)
+    assert waiting(m) == "a"
+    m.locked()
+    // While it is locked nothing is taken.
+    m.hello(says("a")?, .None, 0, T0 + 30)
+    assert waiting(m) == ""
+    m.hello(says("a")?, .Some(bot.clone()), 0, T0 + 60)
+    assert waiting(m) == "a" && m.pending[0].at == T0 && m.taken.len() == 1 && noted(m) == 1
+    // Its time goes on through a lock.
+    m.locked()
+    m.hello(says("a")?, .Some(bot.clone()), 0, T0 + app.bots.LIFETIME - 1)
+    assert waiting(m) == "a"
+    m.locked()
+    m.hello(says("a")?, .Some(bot.clone()), 0, T0 + app.bots.LIFETIME)
+    assert waiting(m) == "" && noted(m) == 1
+    // Answered on another device while this one is locked: over.
+    m.hello(says("b")?, .Some(bot.clone()), 0, T0 + 700)
+    assert waiting(m) == "b"
+    m.locked()
+    let _ = m.heard_own(read("{\"t\":\"login_ask_done\",\"id\":\"b\",\"member\":\"bot\",\"declined\":true}")?, T0 + 710)
+    m.hello(says("b")?, .Some(bot.clone()), 0, T0 + 720)
+    assert waiting(m) == "" && noted(m) == 2
+} catch { app.call.Fault { .. } => assert false } }
 test "a change grant answers a bot's asks for a 2FA code, for 8 hours and its own logins" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(3)? } }
 test "a bot's page: always available, a grant's logins, ask first" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(4)? } }
 

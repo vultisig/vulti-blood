@@ -621,7 +621,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             // A new pass looks at all of them; its later parts go past those that wait.
             if !s.sharing.auto.later_on { s.sharing.auto.later = []; s.sharing.auto.later_at = s.open.version }
             s.sharing.auto.later_on = false
-            app.inbox.of_members(s.open, mut t, mut theirs.saves, mut theirs.came, s.sharing.auto.later)?
+            app.inbox.of_members(s.open, mut t, mut theirs.saves, mut theirs.came, mut theirs.whose, s.sharing.auto.later)?
             if t.names.is_empty() { return }
             // The vault's own are read first. Nothing of these is kept or gone yet: all of it once more then.
             if !theirs.saves.is_empty() && !app.share.ready(mut s)? { if s.saving() { s.todo.push(.Sharing { work: .Take }) }; return }

@@ -57,6 +57,8 @@ pub struct Model {
     /// The ways each waiting ask came over.
     holders: Vec<(str, u64)> = []
     taken: Vec<(str, u64)> = []
+    /// When each ask was first taken: one that comes again after a lock keeps its time, counts once toward the hour and is noted once.
+    first: Vec<(str, u64)> = []
     /// Asks answered or dropped here: not taken again.
     finished: Vec<(str, u64)> = []
     /// Sent again when the member asks again, while its ask could still be open there.
@@ -184,6 +186,7 @@ pub fn Model.prune(mut m: Model, now: u64) {
     m.answers.retain { a => a.until > now }
     m.own.retain { o => o.until > now }
     m.finished.retain { f => now < f.1 + 2 * LIFETIME }
+    m.first.retain { f => now < f.1 + 2 * LIFETIME }
     m.taken.retain { t => now < t.1 + 3600 }
     m.used_seen.retain { u => now < u.1 + 3600 }
 }
@@ -299,14 +302,20 @@ fn Model.take(mut m: Model, asks: [Asked], who: Member, way: u64, now: u64) {
         for id in a.ids { for l in who.logins { if l.id == id { logins.push(l.clone()); break } } }
         let n: u64 = 0
         for t in m.taken { if t.0 == who.id { n += 1 } }
-        if logins.is_empty() || n >= PER_HOUR { continue }
+        let before: Option<u64> = .None
+        for f in m.first { if f.0 == a.id { before = .Some(f.1) } }
+        let may = if before is .Some(at) { now < at + LIFETIME } else { n < PER_HOUR }
+        if logins.is_empty() || !may { continue }
         // One open for each member: a new one takes the place of the one before.
         let old: Vec<str> = []
         for p in m.pending { if p.member == who.id { old.push(p.id.clone()) } }
         for id in old { let _ = m.drop(id, now) }
-        m.taken.push((who.id.clone(), now))
-        m.did_it("login_ask", who.name, "", logins.len())
-        m.pending.push(Pending { id: a.id.clone(), member: who.id.clone(), name: who.name.clone(), change: a.change, reason: a.reason.clone(), logins, at: now })
+        if before.is_none() {
+            m.taken.push((who.id.clone(), now))
+            m.first.push((a.id.clone(), now))
+            m.did_it("login_ask", who.name, "", logins.len())
+        }
+        m.pending.push(Pending { id: a.id.clone(), member: who.id.clone(), name: who.name.clone(), change: a.change, reason: a.reason.clone(), logins, at: before ?? now })
         m.hold(a.id, way)
         m.changed()
     }
@@ -509,11 +518,13 @@ fn Model.end_here(mut m: Model, id: str, member: str, until: u64, now: u64) {
     m.changed()
 }
 
-/// Lock: what waits here leaves; grants and ends stay, to be passed on.
-pub fn Model.locked(mut m: Model, now: u64) {
-    let ids: Vec<str> = []
-    for p in m.pending { ids.push(p.id.clone()) }
-    for id in ids { let _ = m.drop(id, now); m.changed() }
+/// Lock: what waits here leaves, and is not over by that: the bot says the same ask again on its next session, and the vault, open again, takes it then
+/// (`first`). Grants and ends stay, to be passed on.
+pub fn Model.locked(mut m: Model) {
+    if m.pending.is_empty() { return }
+    m.pending = []
+    m.holders = []
+    m.changed()
 }
 
 // --------------------------------------------- the vault, and its own devices

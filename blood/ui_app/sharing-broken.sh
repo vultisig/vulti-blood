@@ -171,7 +171,12 @@ owner: any file is given~app/core/share.blood~s/h.may.contains(h.going\[0\].0))?
 owner: up to date before it said so~app/core/share.blood~s/^        "share_progress" => {$/        "share_progress" => { done(mut s, mut h)?; return/~a new person
 owner: the code is not the offer alone~app/core/share.blood~s/^    side.qr = if address.is_empty() { vault.text.own(side.bare) }/    side.qr = if address.is_empty() { "x${side.bare}" }/~a new person
 owner: a save of what it may not change~app/core/share.blood~s/^    if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed.*{$/    if true {/~a member again
-owner: what it saved is not its own~app/core/share.blood~s/let next = if t.ids.is_empty()/let next = if true/~a member again
+owner: what it saved is not its own~app/core/share.blood~s/^        if !its.is_empty() { next = .*$//~a member again
+carried: each by the default~app/core/share.blood~s/^    if app.shares.state(s.open).place(id).is_some() { return .Some(id.clone()) }$//~what other devices carried goes
+carried: one that is a member no more~app/core/share.blood~s/^    if app.ended.gone(s.open.contents) is .*$//~what other devices carried goes
+carried: one that is not known yet is dropped~app/core/share.blood~s/^    .Some(\x22\x22)$/    .None/~what other devices carried goes
+carried: whose each is does not come with it~app/core/inbox.blood~s/whose.push(if is_member_id(member) { member } else { \x22\x22 })/whose.push(\x22\x22)/~what other devices carried goes
+grants: a passkey counts as a login~app/mac/grants.blood~s/ || save.passkey.is_some() { return false }/ { return false }/~a member's passkey
 owner: the number it holds~app/core/share.blood~s/if h.joined { 0 } else { h.held }/0/~a member again
 owner: the old key~app/core/share.blood~s/^    h.member.key = key$//~a member again
 owner: a member by its id alone~app/core/share.blood~s/app.pair.same(x.identity, h.side.pin) \&\& (x.key/(x.key/~a member again
@@ -190,7 +195,7 @@ member: it is heard as a device of the vault~app/core/auto.blood~s/^    if r.rol
 member: its saves are looked at before the vault is read again~app/core/share.blood~s/^    if s\.open\.shows_all()? { return true }$/    if s.open.there() { return true }/~a member's save for a site and user that came into
 member: its saves are not looked at~app/core/auto.blood~s/if c.member.is_empty() { app.session.add(s.open.stored.log, c.item\[8..\])?; .*$/app.session.add(s.open.stored.log, c.item[8..])?/~a member at a locked device
 member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves, mut theirs.came, s.sharing.auto.later)?$//~a member at a locked device
-member: a save counts from when it was taken in~app/core/share.blood~s/t.ids.push((id, says.at))/t.ids.push((id, s.now))/~an owner ends the share of a login that a member had saved
+member: a save counts from when it was taken in~app/core/share.blood~s/t.ids.push((id, says.at, who/t.ids.push((id, s.now, who/~an owner ends the share of a login that a member had saved
 member: a save's own clock is believed~app/core/shares.blood~s/at: if at > came { 0 } else { at }/at: at/~an owner ends the share of a login that a member had saved
 member: a save is marked over what the owner said~app/mac/sharing.blood~s/.Some(o) => m.at > o.at, .None => true }$/.Some(_) => true, .None => true }/~a member with a choice of its own
 member: its change of a login not here yet is a new login~app/core/share.blood~s/^                if says.edit {$/                if false {/~a member changes a login of its own that this device
