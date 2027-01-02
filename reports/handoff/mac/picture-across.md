@@ -7,7 +7,7 @@ real key, no person's picture. Mac: arm64. Android: an emulator of this session'
 
 | Made by, on the Mac and on Android | Read by, on the Mac and on Android | As made | As a shared photo |
 |---|---|---|---|
-| 26.9 (Rust, `87ef1ecc`), 27.6 (`60619c3ce`), `told-place` (`04fa1d0e6`) | the same three | 432 of 432 | 432 of 432 |
+| 26.9 (Rust, build 11's source), 27.6 (`60619c3ce`), `told-place` (`04fa1d0e6`) | the same three | 432 of 432 | 432 of 432 |
 
 That is 6 makers x 6 readers x 12 pictures, twice. "As a shared photo" is 1080 pixels wide, JPEG at quality 60 (`sips`). "The same key"
 is the key itself compared, not only "a key". A black picture, tried on the Mac with 26.9 and 27.6, gives no key.
