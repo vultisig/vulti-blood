@@ -247,4 +247,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 61. **27.11 (5411) is `0bd724ece51dee022fe37a3bd06eeeb6ff1bc3f1`** (`vulti-wip/landing-27-11`): 27.10, the iPhone's and the watches' link mends, Galaxy Watch's false "Declined", `apk.sh`'s refusal out. **Build, package check, install.** 27.12 follows with the iPhone's watch time. The real pair's unsigned packages come from the release session to the owner's chat some minutes after the owner's line there; sign, install over, phone first.
 
+62. **27.12, what comes:** `vulti-wip/names-and-letters` `50bf0d475` (a computer is called `user@computer`, as in 26.9; a letter's tile scrolls to what it opened) and the watch link's mend, for which it waits. Hash follows here.
+
 ## Done

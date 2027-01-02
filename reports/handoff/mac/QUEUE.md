@@ -1842,6 +1842,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 231. **27.11 (5411) is `0bd724ece51dee022fe37a3bd06eeeb6ff1bc3f1`** (`vulti-wip/landing-27-11`): 27.10, the iPhone's and the watches' link mends, Galaxy Watch's false "Declined", `apk.sh`'s refusal out. **Build, package check, install.** 27.12 follows with the iPhone's watch time.
 
+232. **27.12, what comes:** `vulti-wip/names-and-letters` `50bf0d475` (a computer is called `user@computer`, as in 26.9; a letter's tile scrolls to what it opened) and the watch link's mend, for which it waits. Hash follows here.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
