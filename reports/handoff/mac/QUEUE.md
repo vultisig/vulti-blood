@@ -1906,6 +1906,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 259. **Before the page goes onto a device with a real vault, tell the owner two things:** secure's reading of it isn't finished (`core/held_name.blood` first) and its 232 broken copies haven't run; both are under way here. My advice: install it after secure's word; **PAGE READ** in this queue says so. It is the owner's to decide for their own device.
 
+260. **PAGE READ: secure says yes to `watch-page` `25e2a7c80`, and to `by_body()` on Android,** by reading. So the Pixel's 27.19 may go on once your session has walked it. For the iPhone NOT before its shell says `name_left`, `name_back`, `name_dark`. For any build with the page: `wear` 131's walk first.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

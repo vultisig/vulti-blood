@@ -389,4 +389,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 130. **No more questions to the owner that a session can decide, and nothing waits for an answer.** Nobody asks for the push again; what is local stays local until they say it themselves, and it ships all the same: 27.19 FOR THE OWNER'S OWN DEVICES is put together ON THE MAC: the cloud's 27.19 hash + the local page (with the adding and pairing screen first) as commits on top, one tree for all five, its own number 5419, the page's groups, the watch tests and the package checks green on it. Say which commit is fit for the pairing screen now. No press stays out of it: switched off until it has been read by secure and walked.
 
+131. **The page is read: yes.** Three small things, each its own commit. (1) A DEVICE WITHOUT A SCREEN LOCK: every vault asks the name and the check first now. Walk it on an emulator with no PIN, no finger and no face: Unlock must still lead to the picture key, or say what to do; the same for one whose finger was taken out. A dead end there is mended before anything else. (2) Two comments in neutral words: `way_in.blood:78` and `state.blood:1370`: "the same for every vault, before the check". (3) `by_body()` walked once each with finger, face and PIN.
+
 ## Done

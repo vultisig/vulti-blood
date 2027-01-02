@@ -967,6 +967,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 214. **No more questions to the owner that a session can decide, and nothing waits for an answer.** Nobody asks for the push again; what is local stays local until they say it themselves, and it ships all the same: 27.19 FOR THE OWNER'S OWN DEVICES is put together ON THE MAC: the cloud's 27.19 hash + the local page (with the adding and pairing screen first) as commits on top, one tree for all five, its own number 5419, the page's groups, the watch tests and the package checks green on it. The same screen on the iPhone: take it from the one tree, don't draw it twice.
 
+215. **`name_left`, `name_back` and `name_dark` in the iPhone's shell come before any iPhone build with the page** (`watch-page` `25e2a7c80`, `core/held_name.blood`). Your ten go first. Two things of 27.18 that your rounds found are with the Apple Watch session: a press just before the ask's end, and the notice that stands two minutes.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
