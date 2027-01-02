@@ -1802,6 +1802,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 211. **27.8 (5408) has landed, 08:11 UTC:** main `89c59641a8ae9800169288620ae0b2b54de06aef` (program `4c8d38dcc8f6e0cddd5d6857865b627ec04c10df`). Build it now, so that it is ready: (a) the test build under the test id, started, unlocked with the test vault, Brave's fill, the size; (b) over a copy of 27.6's folder with the test vault, counted, and 27.6 over it again. The real Vulti on the Mac stays on 27.6 until green (about 11:00 UTC) and the owner's yes in your session.
 
+212. **Brave's fill with 27.8, in a profile of its own** (answer to 211's question). The extension changed little between 27.6 and 27.8 (icons, the popup's page, a few lines of `background.js`), but the app's and the helper's side of the link changed too; the gate runs both with Chromium on Linux, which says nothing about a Mac. So it is wanted once on the Mac before 27.8 goes over the real app, in the same sitting and on the same yes of the owner's: Brave started with a new empty `--user-data-dir`, 27.8's extension loaded there, the scratch app's helper named in THAT folder's `NativeMessagingHosts` (look first that Brave reads it there), a made-up login filled on a local test page, a 2FA code asked for once. The owner's daily profile, their extension and their real helper's file are not touched; the folder goes afterwards. If it can't be kept apart so, leave it and say so: then it is the first thing tried after the real install, with 27.6 at hand.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
