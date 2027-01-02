@@ -16,10 +16,10 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | linux-arm64 .deb | program | not measured | 14,817,408 | not measured |
 | linux-arm64 .rpm | package | not measured | 8,035,417 | not measured |
 | linux-arm64 .AppImage | package | not measured | 11,815,432 | not measured |
-| windows-x64 .exe | package | not measured | 8,736,067 | 7,269,856 |
-| windows-x64 .msi | package | not measured | 13,118,464 | 10,215,936 |
-| windows-arm64 .exe | package | not measured | 7,921,762 | 6,537,575 |
-| windows-arm64 .msi | package | not measured | 12,678,656 | 9,758,720 |
+| windows-x64 .exe | package | not measured | 8,736,067 | not measured |
+| windows-x64 .msi | package | not measured | 13,118,464 | not measured |
+| windows-arm64 .exe | package | not measured | 7,921,762 | not measured |
+| windows-arm64 .msi | package | not measured | 12,678,656 | not measured |
 | mac .app | package | 103,107,318 | 19,429,162 | not measured |
 | mac .app | program | 73,909,840 | 17,044,240 | not measured |
 | mac .dmg | package | not measured | 12,091,445 | not measured |
@@ -37,7 +37,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | vulti-agent linux-x64 .tar.gz | package | 40,282,772 | not measured | not measured |
 | vulti-agent linux-x64 .tar.gz | installed | 59,080,030 | not measured | not measured |
 
-**Not measured in 27.8:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, mac .app, mac .dmg, iphone .app, wear-arm64 .apk, wear .aab, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
+**Not measured in 27.8:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear-arm64 .apk, wear .aab, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
 **Notes**
 
@@ -57,10 +57,6 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 - 27.6, mac .app, package: reports/handoff/mac/sizes-27-6.md
 - 27.6, mac .app, program: libvulti_blood.dylib; reports/handoff/mac/sizes-27-6.md
 - 27.6, mac .dmg, package: reports/handoff/mac/sizes-27-6.md
-- 27.8, windows-x64 .exe, package: the test package, which is what is handed out
-- 27.8, windows-x64 .msi, package: the test package, which is what is handed out
-- 27.8, windows-arm64 .exe, package: the test package, which is what is handed out
-- 27.8, windows-arm64 .msi, package: the test package, which is what is handed out
 
 **Why it grew**
 
