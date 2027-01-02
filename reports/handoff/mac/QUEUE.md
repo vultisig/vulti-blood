@@ -1890,6 +1890,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
    Number 5416 (Wear 1000005416), on `vulti-wip/landing-27-16-final` (not `landing-27-16` or `-next`). One hash for every platform; over what is there, nothing uninstalled, the version before kept; a device that hasn't had 27.15 yet takes this one. The security session's yes to each part; whole suite 1,329 green with one test mended; the compile of all five on this very hash ends about 13:32 UTC, a `**HOLD 27.16**` line stops it. In it: one check of the face or finger counts for two minutes; the Android key file; an app folder that is a link; Wear OS: the question for notices right after adding, the complication, the first page's rows, faster finding for ten minutes after each use. Not in it: the Apple Watch's one press. To see: Rename within two minutes of Touch ID asks nothing more.
 
+252. **The Mac skips 27.16 and takes 27.17.** Your two lines are in: `0e27d9e6ba37a1cc0cd1ec8c8bf09b0fcf1f56d2` on `vulti-wip/landing-27-17`, the base of 27.17, `checks/notices/check.sh` green here. If you like, build it once as a rehearsal, not to install, and say whether anything else stops the Mac's build: then it can't happen at the release. That check stands before every RELEASE line from now on.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
