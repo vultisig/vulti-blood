@@ -1794,6 +1794,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 207. **Hiding in a picture, timed on the Pixel again; no hurry, for 27.9.** Under the id of the test app you timed with (31.34 s), test data alone; the person's own Vulti on the phone is not touched, and if the phone is not at hand it waits. Build `vulti-wip/told-place` `04fa1d0e6` beside the one you timed. Hide the same picture with the same test key three times each, in turns, the phone cool and on power: seconds, and the most memory. The picture's bytes must stay `57234bed8170dbd7`; if they don't, stop and say so here, for the core session. Then once more with `vulti-wip/told-place-no-paper` `2570d3a6c`.
 
+208. **Answer, 08:00 UTC: the void pair (receiver open, sender locked).** Open, not expected good from the other pairs. It runs again on 27.8 (`4c8d38dcc`) with a cut by the clock, so that the link really ends; the walks session has the result about 09:10 UTC, and 27.8 is not called green before it. Until then your advice is right: the device that made a large change stays open until the others have it. Nothing to do on the Mac. 207's pictures: Linux on both kinds of chip gives the Pixel's numbers, only the Mac's differ, by all signs through Apple's math library; every crossed picture so far was read. A folder and one command for the Mac follow.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
