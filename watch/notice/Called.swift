@@ -8,6 +8,8 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     /// A notice was tapped, or the app came to the front, a moment ago: which of the two opened it is known once both could have been said.
     private var tapped = Date.distantPast, tappedFor: PhoneAsk.Press?
     private static let moment = 2.0
+    /// No task of the system's is held for longer, whatever the link says of more to come: it shows notices once its apps are quiet.
+    static var longest = 5.0
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
     private var pending: NSKeyValueObservation?
@@ -30,7 +32,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     /// The app is in front and helps these phones (none: it helps nobody). Kept, so that a notice needs no look at the shares. The first time the person is asked whether notices may be shown.
     static func helping(_ phones: [String]) {
         if UserDefaults.standard.stringArray(forKey: helps) != phones { UserDefaults.standard.set(phones, forKey: helps) }
-        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        clear { _ in true }
         one?.opened()
         if phones.isEmpty { WatchModel.one.silent = false; return }
         // Asks the first time; after that it only says what was chosen, also in the watch's Settings since.
@@ -78,7 +80,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     private func heard(_ ask: PhoneAsk?, _ over: String?) {
         let center = UNUserNotificationCenter.current()
         if let over {
-            center.removeDeliveredNotifications(withIdentifiers: [over])
+            Self.clear { $0 == over }
             // A press stays: the phone says this too as the tapped app comes to the front, before its question. It is for that question alone, once, for 30 s.
             if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over { UserDefaults.standard.removeObject(forKey: Self.last) }
         }
@@ -89,18 +91,46 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
             c.userInfo = ["for": ask.thing.rawValue]; c.categoryIdentifier = ask.thing.rawValue
             UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970] as [String: Any], forKey: Self.last)
             UserDefaults.standard.set(ask.id, forKey: Self.given)
-            // One at a time.
-            center.removeAllDeliveredNotifications()
             giving += 1
-            center.add(UNNotificationRequest(identifier: ask.id, content: c, trigger: nil)) { _ in Task { @MainActor in Called.one?.given() } }
+            // One at a time: the one before is gone before this one is given, or the system may take the wrong one away.
+            Self.clear({ $0 != ask.id }) {
+                center.add(UNNotificationRequest(identifier: ask.id, content: c, trigger: nil)) { _ in Task { @MainActor in Called.one?.given() } }
+            }
+            // It goes by itself at its end, if the system grants a wake then; the phone says it too.
+            WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date(timeIntervalSinceNow: Self.stands), userInfo: nil) { _ in }
         }
         finish()
     }
     private func given() { giving -= 1; finish() }
 
+    /// So long the phone asks for (CALLED_APPLE, d_watch.blood): a notice is for nothing after that.
+    private static let stands = 40.0
+    /// The notices with those numbers go; `then` comes once the system has it so. Nothing is asked of it where there is none.
+    private static func clear(_ which: @escaping @Sendable (String) -> Bool, then: @escaping @Sendable () -> Void = {}) {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { all in
+            let old = all.map(\.request.identifier).filter(which)
+            if old.isEmpty { then(); return }
+            center.removeDeliveredNotifications(withIdentifiers: old)
+            // Its removals have no word of their own. What is asked after them is answered after them.
+            center.getDeliveredNotifications { _ in then() }
+        }
+    }
+    /// A notice that has had its time goes.
+    private static func expire(then: @escaping @Sendable () -> Void = {}) {
+        let d = UserDefaults.standard, r = d.dictionary(forKey: last)
+        if let at = r?["at"] as? Double, abs(Date().timeIntervalSince1970 - at) < stands - 1 { then(); return }
+        clear({ _ in true }, then: then)
+    }
+
     func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
         for t in backgroundTasks {
-            if let w = t as? WKWatchConnectivityRefreshBackgroundTask { tasks.append(w) } else { t.setTaskCompletedWithSnapshot(false) }
+            guard let w = t as? WKWatchConnectivityRefreshBackgroundTask else {
+                if t is WKApplicationRefreshBackgroundTask { Self.expire { Task { @MainActor in t.setTaskCompletedWithSnapshot(false) } } } else { t.setTaskCompletedWithSnapshot(false) }
+                continue
+            }
+            tasks.append(w)
+            Task { try? await Task.sleep(nanoseconds: UInt64(Self.longest * 1e9)); if let i = tasks.firstIndex(where: { $0 === w }) { tasks.remove(at: i).setTaskCompletedWithSnapshot(false) } }
         }
         finish()
     }
@@ -118,8 +148,8 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         let r = response.notification.request, thing = (r.content.userInfo["for"] as? String).flatMap(PhoneAsk.Thing.init).map { PhoneAsk.Press(thing: $0, id: r.identifier) }
         // The tap and the button, and nothing else: a notice that is wiped away is never a yes, whatever the system may say of it one day.
         guard [UNNotificationDefaultActionIdentifier, thing?.thing.rawValue].contains(response.actionIdentifier) else { done(); return }
-        Task { @MainActor in Called.one?.opened(by: thing) }
-        done()
+        // Given back once the press is taken in, and in every case.
+        Task { @MainActor in Called.one?.opened(by: thing); done() }
     }
 }
 

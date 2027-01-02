@@ -846,6 +846,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             }
             if !s.system.wrist.asking { app.call.end(unlocked); return }
             s.system.wrist.asking = false
+            s.system.watch.answered = true
             s.system.watch.call = 0
             s.system.wrist.opened = unlocked
             note_time(mut s, 2)
@@ -884,7 +885,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             let went: Result<(), app.call.Fault> = try { s.offer(app.pair.UNLOCK)?; s.screen = .Hosting }
             if went is .Err(e) { watch_failed(mut s, e) }
         }
-        .Code { frame, name, .. } => { let f = move frame; defer f.zeroize(); s.system.watch.call = 0; code_came(mut s, f, name) }
+        .Code { frame, name, .. } => { let f = move frame; defer f.zeroize(); s.system.watch.answered = true; s.system.watch.call = 0; code_came(mut s, f, name) }
         .NoCode => s.system.wrist.code.asking = ""
         .Part { seed, key, pin, name, .. } => {
             let x = move seed

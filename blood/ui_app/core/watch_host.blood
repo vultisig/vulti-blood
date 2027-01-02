@@ -77,6 +77,8 @@ struct Watch {
     /// An Apple Watch's app that the call only woke can be reached too, for a moment, and answers nothing: the call stands until it is answered, given up or over.
     /// And whether the system was told of it (`call_turn`).
     stands: bool = false, rang: bool = false
+    /// The watch gave what it was called for.
+    answered: bool = false
     /// Android: for the phone's own log, so that the seconds can be read: 1 Unlock was pressed, 2 the watch answered. Nothing else is ever in it.
     notes: Vec<u8> = []
     /// It came to that call, and its session is made until then.
@@ -262,6 +264,7 @@ pub fn Watch.call_turn(mut w: Watch, visible: bool) -> Option<str> needs { key_s
     let calls = w.called()
     let anew = calls && !w.phone.is_empty() && w.phone[0].call.is_empty()
     if calls == w.rang && !anew { return .None }
+    if calls { w.answered = false }
     w.rang = calls
     .Some(if calls { w.call_number() } else { "" })
 }

@@ -3,9 +3,10 @@ import Foundation
 
 @MainActor protocol WKApplicationDelegate: AnyObject {}
 enum WKApplicationState { case active, inactive, background }
-@MainActor final class WKApplication { private static let one = WKApplication(); static func shared() -> WKApplication { one }; var applicationState = WKApplicationState.background }
+@MainActor final class WKApplication { private static let one = WKApplication(); static func shared() -> WKApplication { one }; var applicationState = WKApplicationState.background; var wakes: [Date] = []; func scheduleBackgroundRefresh(withPreferredDate d: Date, userInfo: Any?, scheduledCompletion: @escaping (Error?) -> Void) { wakes.append(d); scheduledCompletion(nil) } }
 @MainActor class WKRefreshBackgroundTask: NSObject { var back = 0; func setTaskCompletedWithSnapshot(_ s: Bool) { back += 1 } }
 final class WKWatchConnectivityRefreshBackgroundTask: WKRefreshBackgroundTask {}
+final class WKApplicationRefreshBackgroundTask: WKRefreshBackgroundTask {}
 
 final class NSKeyValueObservation {}
 enum WCSessionActivationState { case notActivated, activated }
@@ -52,7 +53,11 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     func requestAuthorization(options: UNAuthorizationOptions, completionHandler: @escaping (Bool, Error?) -> Void) { questions += 1; completionHandler(yes, nil) }
     var categories: Set<UNNotificationCategory> = []
     func setNotificationCategories(_ c: Set<UNNotificationCategory>) { categories = c }
-    func add(_ r: UNNotificationRequest, withCompletionHandler done: @escaping (Error?) -> Void) { shown.append(r); if holds { late.append { done(nil) } } else { done(nil) } }
+    func add(_ r: UNNotificationRequest, withCompletionHandler done: @escaping (Error?) -> Void) { said.append("add " + r.identifier); shown.append(r); if holds { late.append { done(nil) } } else { done(nil) } }
+    /// For the tests: the person wiped all away. The app itself takes back only what it names.
     func removeAllDeliveredNotifications() { shown = [] }
-    func removeDeliveredNotifications(withIdentifiers ids: [String]) { shown.removeAll { ids.contains($0.identifier) } }
+    /// What the app asked of the system, in its order.
+    var said: [String] = []
+    func getDeliveredNotifications(completionHandler: @escaping ([UNNotification]) -> Void) { said.append("which"); completionHandler(shown.map { UNNotification($0) }) }
+    func removeDeliveredNotifications(withIdentifiers ids: [String]) { said.append("remove " + ids.joined(separator: ",")); shown.removeAll { ids.contains($0.identifier) } }
 }

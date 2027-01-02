@@ -2482,6 +2482,7 @@ test "ten unlocks one after the other with the watch's app closed: each is one c
                 // Before the tap the question stays here.
                 if i < 14 + n { assert w.asked("cosign_unlock") == asked && calls == 1 && ends == 0 && t.a.system.watch.phone[0].offers.is_empty() && w.ignored == 0 }
             }
+            assert t.a.system.watch.answered
             assert t.a.open.there() && calls == 1 && ends == 1 && number.len() == 36 && number != before
             assert w.asked("cosign_unlock") == asked + 1 && w.last("cosign_unlock").maybe("of") == .Some(number.clone())
             before = number.clone()
@@ -2495,7 +2496,7 @@ test "ten unlocks one after the other with the watch's app closed: each is one c
             do(mut t, .AskUnlock)
             go(mut t, mut w, 1)?
             assert t.a.system.watch.call_turn(true) is .Some(x) && !x.is_empty()
-            if way == 0 { do(mut t, .Done); go(mut t, mut w, 2)?; assert t.a.system.watch.call_turn(true) == .Some("") }
+            if way == 0 { do(mut t, .Done); go(mut t, mut w, 2)?; assert t.a.system.watch.call_turn(true) == .Some("") && !t.a.system.watch.answered }
             else { assert t.a.system.watch.call_turn(false) == .Some(""); do(mut t, .Done); go(mut t, mut w, 1)? }
         }
         t.end()
