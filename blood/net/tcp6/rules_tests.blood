@@ -1067,6 +1067,15 @@ test "the window while the caller reads" {
     assert told(mut u) == 16384 - 8000 + 4096
 }
 
+test "what came behind a gap, or a second time, is counted as brought, though there is nothing to be read" {
+    let t = dialled(tcp6.Options {})?
+    let was = t.s.brought(id(t))
+    give(mut t, 1001, 1, ACK, 60000, bytes(500))
+    assert t.s.brought(id(t)) == was + 500 && text(mut t, 10_000).len() == 0
+    give(mut t, 1001, 1, ACK, 60000, bytes(500))
+    assert t.s.brought(id(t)) == was + 1000 && text(mut t, 10_000).len() == 0
+}
+
 test "pieces out of order are bounded" {
     let t = dialled(tcp6.Options {})?
     let d = bytes(700)
