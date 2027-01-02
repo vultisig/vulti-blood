@@ -557,6 +557,41 @@ test "an Android phone: its own words, why no watch can be reached ends the addi
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "an iPhone whose watch may come in a moment waits for it with an unlock, and no longer than it may" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        state(mut t, REACH | PAIRED | APP_)
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        let asked = w.asked("cosign_unlock")
+        state(mut t, PAIRED | APP_ | SEEKS)
+        unlock(mut t)
+        go(mut t, mut w, 2, 1000)?
+        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" }) && w.asked("cosign_unlock") == asked
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 12, 200)?
+        assert w.asked("cosign_unlock") == asked + 1 && t.a.open.there()
+        locked(mut t, mut w)?
+        // Its four seconds are over (WatchSeam.m): the code comes at once.
+        state(mut t, PAIRED | APP_ | SEEKS)
+        unlock(mut t)
+        go(mut t, mut w, 2, 100)?
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 1, 10)?
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && w.asked("cosign_unlock") == asked + 1
+        do(mut t, .Done)
+        // Closed for longer: nobody waits.
+        unlock(mut t)
+        go(mut t, mut w, 1, 10)?
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } })
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 /// The watch took the link with its app closed, and waits for a tap (kind 7), or its wearer said no (6).
 fn kind(mut t: app.two_tests.Two, k: u8) needs { key_shares.Vc } { heard(mut t, app.WATCH_HEARD, message(k, [0u8; 16], [])) }
 

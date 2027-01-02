@@ -9,8 +9,8 @@
 // whose system never says how the link stands (a Mac) has no watch, and all of it stays as it is made.
 namespace app
 
-/// The link: `[bits, name...]`: 1 the watch app can be reached, 2 a watch is paired, 4 the watch app is on it; and this phone's name. Android's alone: 8 it
-/// is being looked for, and why none can be reached: 16 the app may not see it, 32 Bluetooth is off, 64 none is paired.
+/// The link: `[bits, name...]`: 1 the watch app can be reached, 2 a watch is paired, 4 the watch app is on it; and this phone's name. 8: it
+/// may come in a moment (an iPhone says so for four seconds). Android's alone, why none can be reached: 16 the app may not see it, 32 Bluetooth is off, 64 none is paired.
 /// 128: an iPhone's simulator, whose messages are slow (WatchSeam.m sets it in a simulator's build alone).
 const WATCH_STATE: i32 = 20
 /// A message of the watch app.

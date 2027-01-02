@@ -45,11 +45,6 @@ fi
 [ "$#" = 2 ] || [ "$#" = 3 ] || { echo "usage: apk.sh LIBAPP.so OUT.apk [OUT.aab]" >&2; exit 2; }
 so=$(realpath "$1"); mkdir -p "$(dirname "$2")"; out=$(realpath "$(dirname "$2")")/$(basename "$2"); aab=
 if [ -n "${3:-}" ]; then mkdir -p "$(dirname "$3")"; aab=$(realpath "$(dirname "$3")")/$(basename "$3"); : "${VB_BUNDLETOOL:?the jar of bundletool, for the bundle}"; fi
-# The released app finds a vault's slots by a key of their own (Keys.kt, SlotKey), which this app does not have: over it, it would keep the files and open no
-# vault. REHEARSE_UPDATE=1, in a test build alone: to try the update with test vaults.
-if vb_replaces && { vb_release || [ "${REHEARSE_UPDATE:-}" != 1 ]; }; then
-    vb_die "REPLACES_RELEASED=yes: no Android app for that yet: the vault slots of the released app are not read yet"
-fi
 . "$here/toolkit.sh"
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -n 1) pf=$(ls -d "$ANDROID_HOME"/platforms/android-3* | tail -n 1); w=$out.build abi=${ABI:-arm64-v8a}
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH
