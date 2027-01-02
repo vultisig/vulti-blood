@@ -801,6 +801,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 133. The fast gate runs on `178f67173`: `2d2a42d96` with one test file mended and five lines for the Galaxy Watch. **Builds from `2d2a42d96` stay good, make none again.** Its word comes here about 09:40 UTC.
 
+134. **In the simulators, before anything else: the way back from 27.9.** Released 26.9, then 27.9 (`2d2a42d96`), a login saved and one with a 2FA code opened, then 26.9 at 5409.1 over it: both vaults opened and counted, the code right, Get while locked, the watch's part whole; then 27.9 again. Red or green here at once.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
