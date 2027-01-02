@@ -306,5 +306,20 @@
   "Left": "左",
   "Top": "上",
   "Right": "右",
-  "Bottom": "下"
+  "Bottom": "下",
+  "Download OCR Model": "文字認識をダウンロード",
+  "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.": "検索可能なPDF、カード、身分証、パスポートのために、GitHubから11.5 MBを一度だけダウンロードします。画像はこのデバイスに残ります。その後、文字認識はオフラインで動作します。",
+  "Download": "ダウンロード",
+  "OCR unavailable. Try again or turn off Searchable PDF.": "文字認識を利用できません。もう一度試すか、検索可能なPDFをオフにしてください。",
+  "Day": "日",
+  "Month": "月",
+  "Year": "年",
+  "Hour": "時",
+  "Minute": "分",
+  "Sets the PDF creation time in UTC. The vault’s dates stay the same.": "PDFの作成日時をUTCで設定します。保管庫の日付は変わりません。",
+  "Clear date": "日付を消去",
+  "Not set": "未設定",
+  "Document date": "書類の日付",
+  "OCR skipped. You can enter the details manually.": "文字認識をスキップしました。詳細は手動で入力できます。",
+  "OCR unavailable. Try again or enter the details manually.": "文字認識を利用できません。もう一度試すか、手動で入力してください。"
 }

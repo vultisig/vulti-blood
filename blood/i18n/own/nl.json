@@ -309,5 +309,20 @@
   "Left": "Links",
   "Top": "Boven",
   "Right": "Rechts",
-  "Bottom": "Onder"
+  "Bottom": "Onder",
+  "Download OCR Model": "Download tekstherkenning",
+  "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.": "Download eenmalig 11,5 MB van GitHub voor doorzoekbare pdf’s, kaarten, identiteitsbewijzen en paspoorten. Afbeeldingen blijven op dit apparaat. Daarna werkt tekstherkenning offline.",
+  "Download": "Download",
+  "OCR unavailable. Try again or turn off Searchable PDF.": "Tekstherkenning niet beschikbaar. Probeer het opnieuw of zet de doorzoekbare pdf uit.",
+  "Day": "Dag",
+  "Month": "Maand",
+  "Year": "Jaar",
+  "Hour": "Uur",
+  "Minute": "Minuut",
+  "Sets the PDF creation time in UTC. The vault’s dates stay the same.": "Stelt de aanmaaktijd van de pdf in UTC in. De datums van de kluis blijven gelijk.",
+  "Clear date": "Wis datum",
+  "Not set": "Niet ingesteld",
+  "Document date": "Documentdatum",
+  "OCR skipped. You can enter the details manually.": "Tekstherkenning overgeslagen. Je kunt de gegevens zelf invoeren.",
+  "OCR unavailable. Try again or enter the details manually.": "Tekstherkenning niet beschikbaar. Probeer het opnieuw of voer de gegevens zelf in."
 }

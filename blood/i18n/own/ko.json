@@ -306,5 +306,20 @@
   "Left": "왼쪽",
   "Top": "위쪽",
   "Right": "오른쪽",
-  "Bottom": "아래쪽"
+  "Bottom": "아래쪽",
+  "Download OCR Model": "텍스트 인식 다운로드",
+  "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.": "검색 가능한 PDF, 카드, 신분증, 여권을 위해 GitHub에서 11.5MB를 한 번만 다운로드합니다. 이미지는 이 기기에 남아 있습니다. 이후 텍스트 인식은 오프라인에서 작동합니다.",
+  "Download": "다운로드",
+  "OCR unavailable. Try again or turn off Searchable PDF.": "텍스트 인식을 사용할 수 없습니다. 다시 시도하거나 검색 가능한 PDF를 끄세요.",
+  "Day": "일",
+  "Month": "월",
+  "Year": "년",
+  "Hour": "시",
+  "Minute": "분",
+  "Sets the PDF creation time in UTC. The vault’s dates stay the same.": "PDF의 생성 시간을 UTC로 설정합니다. 보관함의 날짜는 그대로입니다.",
+  "Clear date": "날짜 지우기",
+  "Not set": "설정 안 함",
+  "Document date": "문서 날짜",
+  "OCR skipped. You can enter the details manually.": "텍스트 인식을 건너뛰었습니다. 세부사항을 직접 입력할 수 있습니다.",
+  "OCR unavailable. Try again or enter the details manually.": "텍스트 인식을 사용할 수 없습니다. 다시 시도하거나 직접 입력하세요."
 }

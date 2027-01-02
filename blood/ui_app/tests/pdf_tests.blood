@@ -122,18 +122,21 @@ test "a saved scan that is cut at any byte or has one changed gives nothing, or 
     let page = app.pdf.render(p, app.pdf.Edit { auto: false })
     page.text.lines = ["Invoice 42", "Café"]
     page.text.boxes = [(0.1, 0.2, 0.6, 0.3), (0.1, 0.4, 0.4, 0.5)]
-    let data = app.pdf.document([page])
-    assert app.pdf.reopen(data).len() == 1
-    for n in 0..data.len() { assert app.pdf.reopen(data[..n]).is_empty() }
-    for i in 0..data.len() {
-        let was = data[i]
-        for x in [0u8, 255, was ^ 1, 57] {
-            data[i] = x
-            let pages = app.pdf.reopen(data)
-            assert pages.is_empty() || app.pdf.document(pages) == data
+    for date in [Option<app.pdf.Stamp>.None, .Some(app.pdf.Stamp { day: app.b.Day { y: 2024, m: 2, d: 29 }, hour: 23, minute: 7 })] {
+        let data = app.pdf.document([page], true, date)
+        assert app.pdf.reopen(data).len() == 1
+        for n in 0..data.len() { assert app.pdf.reopen(data[..n]).is_empty() }
+        for i in 0..data.len() {
+            let was = data[i]
+            for x in [0u8, 255, was ^ 1, 57] {
+                data[i] = x
+                let (pages, when) = app.pdf.read_scan(data)
+                assert pages.is_empty() || app.pdf.document(pages, true, when) == data
+            }
+            data[i] = was
         }
-        data[i] = was
     }
+}
 
 test "PDF scan creation time is optional, replaceable and clearable" {
     let p = ui_shell.picture.Pixels { width: 48, height: 64, rgba: Vec.filled(48 * 64 * 4, 255) }

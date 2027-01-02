@@ -770,15 +770,16 @@ final class Phone {
         long turn = owner.displayTurn;
         CountDownLatch reply = new CountDownLatch(1);
         boolean[] yes = {false};
+        String[] said = words(owner, "Download OCR Model", "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.", "Download", "Not now");
         android.app.AlertDialog[] prompt = {null};
         if (!main.post(() -> {
             if (!visible(owner, turn) || !pendingOcr(ticket)) { reply.countDown(); return; }
             try {
                 prompt[0] = new android.app.AlertDialog.Builder(owner)
-                    .setTitle("Download OCR Model")
-                    .setMessage("Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.")
-                    .setPositiveButton("Download", (dialog, button) -> { yes[0] = true; reply.countDown(); })
-                    .setNegativeButton("Not now", null)
+                    .setTitle(said[0])
+                    .setMessage(said[1])
+                    .setPositiveButton(said[2], (dialog, button) -> { yes[0] = true; reply.countDown(); })
+                    .setNegativeButton(said[3], null)
                     .setOnDismissListener(dialog -> reply.countDown()).show();
             } catch (RuntimeException e) { reply.countDown(); }
         })) return false;
@@ -801,7 +802,7 @@ final class Phone {
                 try {
                     files.install((url, limit) -> {
                         if (!pendingOcr(n)) throw new IOException();
-                        return web(url, limit, false);
+                        return web(url, limit, false, "User-Agent", "Vulti");
                     });
                 } catch (IOException e) {
                     if (!barcode) return said(FAILED);

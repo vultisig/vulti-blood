@@ -309,5 +309,20 @@
   "Left": "Sinistra",
   "Top": "Alto",
   "Right": "Destra",
-  "Bottom": "Basso"
+  "Bottom": "Basso",
+  "Download OCR Model": "Scarica il riconoscimento del testo",
+  "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.": "Scarica 11,5 MB da GitHub una sola volta per PDF ricercabili, carte, documenti e passaporti. Le immagini restano su questo dispositivo. In seguito il riconoscimento del testo funziona offline.",
+  "Download": "Scarica",
+  "OCR unavailable. Try again or turn off Searchable PDF.": "Riconoscimento del testo non disponibile. Riprova o disattiva il PDF ricercabile.",
+  "Day": "Giorno",
+  "Month": "Mese",
+  "Year": "Anno",
+  "Hour": "Ora",
+  "Minute": "Minuto",
+  "Sets the PDF creation time in UTC. The vault’s dates stay the same.": "Imposta l’ora di creazione del PDF in UTC. Le date della cassaforte restano uguali.",
+  "Clear date": "Cancella data",
+  "Not set": "Non impostata",
+  "Document date": "Data del documento",
+  "OCR skipped. You can enter the details manually.": "Riconoscimento del testo saltato. Puoi inserire i dati a mano.",
+  "OCR unavailable. Try again or enter the details manually.": "Riconoscimento del testo non disponibile. Riprova o inserisci i dati a mano."
 }

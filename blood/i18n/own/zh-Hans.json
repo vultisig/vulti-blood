@@ -306,5 +306,20 @@
   "Left": "左",
   "Top": "上",
   "Right": "右",
-  "Bottom": "下"
+  "Bottom": "下",
+  "Download OCR Model": "下载文字识别",
+  "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.": "从 GitHub 一次性下载 11.5 MB，用于可搜索的 PDF、银行卡、证件和护照。图像保留在此设备上。之后文字识别可离线使用。",
+  "Download": "下载",
+  "OCR unavailable. Try again or turn off Searchable PDF.": "文字识别不可用。请重试或关闭可搜索的 PDF。",
+  "Day": "日",
+  "Month": "月",
+  "Year": "年",
+  "Hour": "时",
+  "Minute": "分",
+  "Sets the PDF creation time in UTC. The vault’s dates stay the same.": "以 UTC 设置 PDF 的创建时间。保险库中的日期不变。",
+  "Clear date": "清除日期",
+  "Not set": "未设置",
+  "Document date": "文稿日期",
+  "OCR skipped. You can enter the details manually.": "已跳过文字识别。你可以手动输入详细信息。",
+  "OCR unavailable. Try again or enter the details manually.": "文字识别不可用。请重试或手动输入详细信息。"
 }
