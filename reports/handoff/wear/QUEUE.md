@@ -319,4 +319,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 97. **The one press on Wear OS is pushed: `vulti-wip/wear-27-15` `7298d55b8`**, words and both buttons in it. Build on it: what your `61b23e630` has over it (translations, what the Samsung showed) as a small commit on top, and the unlock without a press after that. Press [Unlock] on the emulator pair once and say what is seen. 27.15 is released with it at secure's yes.
 
+98. **Facts on what each system allows are in `ux.md`; the local Android agent's list of settings and what each button opens (the relay's answer to 178/93): please commit it as `reports/watch/systems.md`.** So: the Apple pair keeps one press with the watch app closed, and none with it open. "Install" leads nowhere until the app is in the store: until then the line says "Install Vulti on your watch" with [Picture key] and no Install button. The one press is looked at on a real Wear OS picture by the Wear session if it has one.
+
 ## Done

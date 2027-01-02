@@ -899,6 +899,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 182. **27.15 is released as soon as the Wear OS press has secure's yes.** The Apple Watch's one press (170) goes in if it is pushed before that; else 27.16, which then waits for nothing else. Where does it stand, by the relay?
 
+183. **Facts on what each system allows are in `ux.md`; the local Android agent's list of settings and what each button opens (the relay's answer to 178/93): please commit it as `reports/watch/systems.md`.** So: the Apple pair keeps one press with the watch app closed, and none with it open. "Install" leads nowhere until the app is in the store: until then the line says "Install Vulti on your watch" with [Picture key] and no Install button. The one press is looked at on a real Wear OS picture by the Wear session if it has one.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
