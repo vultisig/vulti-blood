@@ -7,6 +7,7 @@
 #import "WatchSeam.h"
 #import <WatchConnectivity/WatchConnectivity.h>
 #import <QuartzCore/QuartzCore.h>
+#import <os/log.h>
 #import "BloodApp.h"
 #if !TARGET_OS_SIMULATOR
 #import <CoreBluetooth/CoreBluetooth.h>
@@ -204,6 +205,16 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     if (error) NSLog(@"Vulti Blood: watch link: %ld", (long)error.code);
     [self changed];
 }
+/// The notice is with the watch: a time for the log, no more.
+- (void)session:(WCSession *)session didFinishUserInfoTransfer:(WCSessionUserInfoTransfer *)transfer error:(NSError *)error {
+    (void)session;
+    if (error) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (transfer != self->_asking) return;
+        uint8_t b = 4;
+        [self put:WatchSaw bytes:[NSData dataWithBytes:&b length:1]];
+    });
+}
 - (void)sessionReachabilityDidChange:(WCSession *)session { (void)session; [self changed]; }
 - (void)sessionWatchStateDidChange:(WCSession *)session { (void)session; [self changed]; }
 - (void)sessionDidBecomeInactive:(WCSession *)session { (void)session; [self changed]; }
@@ -313,4 +324,6 @@ void vulti_ios_watch_advertise(const uint8_t *token, size_t n) { if (n == 16) la
 void vulti_ios_watch_range(uint32_t ask, const uint8_t *theirs, size_t n) { later(theirs, n, ^(NSData *t) { [VBWatch.one range:t of:ask]; }); }
 void vulti_ios_watch_call(bool code) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one call:code]; }); }
 void vulti_ios_watch_call_over(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one callOver]; }); }
+/// Milliseconds and how far an unlock came, no more than that (watch_laps.blood). At `info` the system keeps it in memory and writes no file.
+void vulti_ios_watch_times(const uint8_t *line, size_t n) { os_log_info(OS_LOG_DEFAULT, "%{public}.*s", (int)n, (const char *)line); }
 void vulti_ios_watch_wait(uint64_t ms) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one wait:ms]; }); }

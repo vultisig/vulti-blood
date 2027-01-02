@@ -380,6 +380,8 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     if ev.kind == ui.engine.EV_FOCUS && d.front.presence == .Visible { d.front.s.shown_again() }
     // Whatever wakes an app that nobody sees, the return too: first whether it is time to lock, and then the rest (decision 104).
     d.front.clock = app.phone.since_start_ms()
+    // The watch's times count from now, at every event and before it is handled: no frame may have been drawn on a quiet page for a long time.
+    d.front.s.system.watch.now = d.front.clock
     if d.front.presence != .Visible { d.front.woken_up() }
     if ev.kind == ui.android.EV_EXTERNAL {
         if phone_theme(mut d.view, d.front.s.dark, ev.a) is .Some(dark) { say_to(mut d, .Look { dark }) }
