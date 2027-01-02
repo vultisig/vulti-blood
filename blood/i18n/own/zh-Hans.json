@@ -269,5 +269,6 @@
   "Vulti not installed": "未安装 Vulti",
   "Connected": "已连接",
   "Not connected": "未连接",
-  "Connect": "连接"
+  "Connect": "连接",
+  "Your watch is added as soon as one of your devices is connected": "你的任一设备连接后，手表就会添加"
 }

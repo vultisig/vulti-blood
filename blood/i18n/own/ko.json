@@ -269,5 +269,6 @@
   "Vulti not installed": "Vulti 설치 안 됨",
   "Connected": "연결됨",
   "Not connected": "연결되지 않음",
-  "Connect": "연결"
+  "Connect": "연결",
+  "Your watch is added as soon as one of your devices is connected": "내 기기 중 하나가 연결되면 바로 워치가 추가됩니다"
 }

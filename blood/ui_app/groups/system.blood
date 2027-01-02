@@ -194,7 +194,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { FirstRunDone, AppSettings, WatchApp, Bluetooth { pair: bool }, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ResetCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, WatchLock, AskWatchAgain }
+pub enum Do { FirstRunDone, AppSettings, WatchApp, Bluetooth { pair: bool }, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ResetCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, WatchLock, AskWatchAgain, WatchKey, WatchCode }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -342,6 +342,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .NewKeys { removing } => if !code_first(mut s, .Keys { removing }) { new_keys(mut s, removing)? }
         .AddWatch => add_watch(mut s)
         .AskWatchAgain => ask_again(mut s)
+        .WatchKey => watch_key(mut s)
+        .WatchCode => show_member_code(mut s)?
         .WatchLock => lock_by_watch(mut s)
         .LoadHelp => load_help(mut s)
         // `Host` opens http and https alone.

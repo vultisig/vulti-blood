@@ -270,6 +270,11 @@ COPIES = [
     ("the Inbox's line stays as it was first drawn", R, "{ s.system.wrist.row_said = said; s.version += 1 }", "{ s.system.wrist.row_said = said; if !BROKEN { s.version += 1 } }", None),
     ("the Inbox's line: an iPhone without Vulti on its watch is called paired", R, "s.words.os == .Ios && !w.installed", "s.words.os == .Ios && !w.installed && !BROKEN", None),
     ("the Inbox's line: the system is not asked while the Inbox is open", W, "{ s.sharing.inbox.is_some() || s.screen ==", "{ (s.sharing.inbox.is_some() && !BROKEN) || s.screen ==", None),
+    ("no device connected: the page does not go on as one comes", W, "    if member_came(mut s)? { return }\n", "    if !BROKEN && member_came(mut s)? { return }\n", None),
+    ("no device connected: it goes on though the page was left", W, "    if !goes_on { while move app.wrist.taken(mut s.system.wrist.adding)", "    if !goes_on && !(BROKEN && !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].way == .Waits) { while move app.wrist.taken(mut s.system.wrist.adding)", None),
+    ("no device connected: one that gave no answer is asked for ever", W, "if !s.system.wrist.adding[0].asked.contains(to) { s", "if !BROKEN && !s.system.wrist.adding[0].asked.contains(to) { s", None),
+    ("no device connected: the code is there at once", W, "    s.system.wrist.adding[0].way = .Waits\n    s.screen = .System { screen: .WatchScan }\n", "    s.system.wrist.adding[0].way = .Waits\n    s.screen = .System { screen: .WatchScan }\n    if BROKEN { show_member_code(mut s)? }\n", None),
+    ("no device connected: the picture key is asked for, and the adding is over", W, "    s.lock()\n    s.system.wrist.after = .Watch\n", "    s.lock()\n    if !BROKEN { s.system.wrist.after = .Watch }\n", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()

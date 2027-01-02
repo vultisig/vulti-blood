@@ -269,5 +269,6 @@
   "Vulti not installed": "Vulti未インストール",
   "Connected": "接続済み",
   "Not connected": "未接続",
-  "Connect": "接続"
+  "Connect": "接続",
+  "Your watch is added as soon as one of your devices is connected": "ほかのデバイスのいずれかが接続されると、ウォッチが追加されます"
 }

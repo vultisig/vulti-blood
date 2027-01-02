@@ -3430,7 +3430,7 @@ test "with an open link the other device gives its part and is asked nothing; on
         assert t.a.screen == (app.Screen.Working { title: "" })
         t.a.system.watch.now += 200
         alone(mut t)
-        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && !t.a.shown_code().is_empty()
+        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && t.a.shown_code().is_empty()
         do(mut t, .Done)
         go(mut t, mut w, 4)?
         assert t.a.screen == .Unlocked && t.a.flow.turn == .Linked && t.b.system.cosign.rows.is_empty() && w.offers == 0
@@ -3521,6 +3521,63 @@ test "two phones of one vault, each with a watch of its own: each adds its own a
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "no other device is connected and no second share at hand: the page has the picture key first and the scan beneath, and it goes on by itself once one is connected; left, nothing of it is kept" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, app.os.Os.Android] { for code in [false, true] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            linked(mut t)
+            // Its link is away for a while, and B knows nothing of that.
+            let flow = std.mem.replace(mut t.a.flow, app.Flow { stored: app.stored.Stored.empty() })
+            state(mut t, REACH | PAIRED | APP_)
+            watch(mut t, .Add)
+            go(mut t, mut w, 2)?
+            let x = seen(mut t.a)
+            assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && has(x, "AXStaticText Your watch is added as soon as one of your devices is connected") && t.a.shown_code().is_empty()
+            let (key, scan, no) = (x.find("AXButton Use picture key") ?? 0, x.find("AXButton Scan with your other device") ?? 0, x.find("AXButton Cancel") ?? 0)
+            assert key > 0 && key < scan && scan < no && w.offers == 0
+            go(mut t, mut w, 5, 2000)?
+            assert seen(mut t.a) == x
+            // Left: it comes, and nothing begins.
+            do(mut t, .Done)
+            go(mut t, mut w, 1)?
+            assert t.a.screen == .Unlocked && !app.system.adding_watch(t.a)
+            watch(mut t, .Add)
+            go(mut t, mut w, 2)?
+            if code { watch(mut t, .Other); go(mut t, mut w, 1)?; assert !t.a.shown_code().is_empty() }
+            t.a.flow = move flow
+            go(mut t, mut w, 10)?
+            assert t.a.screen is .Finished { .. } && kept(t).len() == 1 && t.a.shown_code().is_empty() && w.asked("cosign_enroll") == 1
+            t.end()
+        } }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the picture key on that page closes the vault and asks for the key, and the adding waits for that; Cancel there leaves nothing that goes on" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        linked(mut t)
+        t.a.flow.end()
+        app.two_tests.do(mut t.b, .Lock)
+        state(mut t, REACH | PAIRED | APP_)
+        watch(mut t, .Add)
+        go(mut t, mut w, 2)?
+        watch(mut t, .Picture)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == .KeyOpen && !t.a.open.there() && !app.system.adding_watch(t.a) && t.a.system.wrist.after == .Watch && kept(t).is_empty()
+        do(mut t, .Done)
+        assert t.a.screen == .Locked && t.a.system.wrist.after == .Nothing
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 test "without a link the other device scans, which is its yes, and gives its part; Cancel ends it on both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
@@ -3535,8 +3592,10 @@ test "without a link the other device scans, which is its yes, and gives its par
         state(mut t, REACH | PAIRED | APP_)
         watch(mut t, .Add)
         go(mut t, mut w, 2)?
-        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && !t.a.shown_code().is_empty() && w.offers == 0
-        assert has(seen(mut t.a), "AXHeading Scan with your other device")
+        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && t.a.shown_code().is_empty() && w.offers == 0
+        watch(mut t, .Other)
+        go(mut t, mut w, 1)?
+        assert !t.a.shown_code().is_empty() && has(seen(mut t.a), "AXHeading Scan with your other device")
         app.two_tests.scan(mut t.b, t.a.shown_code())
         w.slow = true
         go(mut t, mut w, 5)?
@@ -3551,6 +3610,8 @@ test "without a link the other device scans, which is its yes, and gives its par
         w.slow = false
         watch(mut t, .Add)
         go(mut t, mut w, 2)?
+        watch(mut t, .Other)
+        go(mut t, mut w, 1)?
         app.two_tests.scan(mut t.b, t.a.shown_code())
         go(mut t, mut w, 10)?
         assert t.a.screen is .Finished { .. } && t.b.screen == (app.Screen.Finished { title: "Ada's Watch is a co-signer", hint: "It helps unlock when it is near and showing Vulti" })
@@ -3761,7 +3822,9 @@ test "the decoy vault gives no part after a scan" {
         state(mut t, REACH | PAIRED | APP_)
         watch(mut t, .Add)
         go(mut t, mut w, 2)?
-        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && !t.a.shown_code().is_empty()
+        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && t.a.shown_code().is_empty()
+        watch(mut t, .Other)
+        go(mut t, mut w, 1)?
         app.two_tests.scan(mut t.b, t.a.shown_code())
         go(mut t, mut w, 10)?
         let n: u64 = provide { app.device.Memory(t.db) } { app.cosigners.read(app.beside.kept() ?? app.link.In {}).len() }
