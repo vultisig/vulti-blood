@@ -33,7 +33,7 @@ told("THIRD-PARTY-NOTICES.md", WORDS, False)
 # The word of BUILT-WITH, which alone tells for a web program: none wanted, and "in it" for the Wear app of 27.8.
 for kind, word, bad_ in (("web", "none", False), ("web", "in it", True), ("web", None, True), ("linux", "in it", True), ("wear", "in it", False), ("wear", "none", True)):
     with tempfile.TemporaryDirectory() as d:
-        f = Path(d) / "BUILT-WITH"; (Path(d) / "program").write_bytes(WITHOUT); f.write_text("blood=x\n" + (f"crash_text={word}\n" if word else "")); t = subprocess.run([sys.executable, str(root / "release/check.py"), kind, d], capture_output=True, text=True).stdout
+        f = Path(d) / "BUILT-WITH"; f.write_text("blood=x\n" + (f"crash_text={word}\n" if word else "")); t = subprocess.run([sys.executable, str(root / "release/check.py"), kind, str(f)], capture_output=True, text=True).stdout
     ok = ("BUILT-WITH: crash text" in t) == bad_; bad += not ok; print("ok   " if ok else "WRONG", kind, "says", word, "" if ok else t[-300:])
 if len(sys.argv) == 3: told("real-with", Path(sys.argv[1]).read_bytes(), True); told("real-without", Path(sys.argv[2]).read_bytes(), False)
 # Who packages: every `blood build` of a program or library in these has the flag, or stands here with why not.
