@@ -247,5 +247,6 @@
   "Your watch doesn't answer. Was it reset?": "ウォッチが応答しません。リセットしましたか？",
   "Add it again": "もう一度追加",
   "Set up": "設定",
-  "{0} was this phone's watch before. Is this the same one, reset?": "{0}はこれまでこのスマートフォンで使っていたウォッチです。リセットした同じウォッチですか？"
+  "{0} was this phone's watch before. Is this the same one, reset?": "{0}はこれまでこのスマートフォンで使っていたウォッチです。リセットした同じウォッチですか？",
+  "Yes": "はい"
 }
