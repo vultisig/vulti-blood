@@ -1,0 +1,86 @@
+// How the agent reaches the owner's devices: blood/net/road, the app's own, as it is. The local network, tailcat and iroh, whichever is there first; the addresses
+// of the owner's devices lie in its membership (`tcs`), and it dials them by the road's rounds. By a session's name, whatever carries it.
+namespace agent_net
+
+/// Every session here is this agent's as a guest: it hosts nothing.
+pub service Ways {
+    /// Each turn: whether it looks for the owner's devices, which are to be dialled, and whether somebody waits; and which of them again so many ms after each end.
+    fn look(on: bool, round: u64, hurry: bool, dial: [(u8, str)], often: [u8], ms: u64);
+    /// A connection that is there, once: its name, and the device that was dialled, or 0.
+    fn met() -> Option<(str, u8)>;
+    /// It is done with a host of the local network: look at it again after so many seconds, or not before it appears anew.
+    fn done(sid: str, again: Option<u64>);
+    /// The way to the host of a code, by the local network and by the address in it.
+    fn dial(sid: str, address: str);
+    fn send(sid: str, n: u64, frame: [u8]) -> bool;
+    fn next(sid: str, n: u64) -> Option<Vec<u8>>;
+    fn over(sid: str) -> bool;
+    fn not_found(sid: str) -> bool;
+    /// Why the host of a code does not take it, if it said so; "".
+    fn refused(sid: str) -> str;
+    /// The sessions in use, each turn: the others are hung up once what was sent has gone.
+    fn keep(all: [str]);
+    /// What rings when there is something to look at; -1: nothing does.
+    fn bell() -> i32;
+    fn quiet();
+}
+
+/// `dir`: the agent's folder, for the keys that the road makes.
+pub layer Road(way: road.Road, hears: i32, dir: str): Ways needs { Vulti, std.sys.Net, std.sys.Clock, std.os.Libc } {
+    fn look(on: bool, round: u64, hurry: bool, dial: [(u8, str)], often: [u8], ms: u64) { way.often(often[0..if ms != 0 { often.len() } else { 0 }], ms); way.single(often[0..if ms != SEEK[0].1 { often.len() } else { 0 }]); way.auto(false, on, round, hurry, dial) }
+    fn met() -> Option<(str, u8)> { if way.met() is .Some(m) { .Some((m.0.clone(), m.2)) } else { .None } }
+    fn done(sid: str, again: Option<u64>) { way.done(sid, again) }
+    fn dial(sid: str, address: str) { way.dial(sid, address) }
+    fn send(sid: str, n: u64, frame: [u8]) -> bool { way.send(sid, false, n, frame) }
+    fn next(sid: str, n: u64) -> Option<Vec<u8>> { way.next(sid, false, n) }
+    fn over(sid: str) -> bool { way.over(sid) }
+    fn not_found(sid: str) -> bool { way.not_found(sid) }
+    fn refused(sid: str) -> str { way.refused(sid) }
+    fn keep(all: [str]) { let t: Vec<(str, bool)> = []; for s in all { t.push((s.clone(), false)) }; way.keep(t); keep_keys(way, dir) }
+    fn bell() -> i32 { hears }
+    fn quiet() { let room: [u8; 256] = [0; 256]; loop { match try std.os.Libc.read(hears, mut room) { .Ok(n) => if n <= 0 { return }, .Err(e) => if e.code != std.os.EINTR { return } } } }
+}
+
+// The agent's own keys on the relays, tailcat's and iroh's: made at the first use, in its `secrets`, 0600 as all there. SECRET.
+const TAILCAT: str = "tailcat.json"
+const IROH: str = "iroh.key"
+
+fn kept_key(dir: str, name: str) -> str needs { std.os.Libc } {
+    let b = read_file("$dir/secrets/$name") ?? return ""
+    defer b.zeroize()
+    std.text.from_utf8_slice(b.view_of()) ?? ""
+}
+
+/// What the road has made anew is kept at once. One that cannot be kept: the address is another at the next start, and nothing else hangs on it.
+fn keep_keys(way: road.Road, dir: str) needs { Vulti, std.os.Libc } {
+    if way.identity() is .Some(t) { let x = t; try { write_file("$dir/secrets/$TAILCAT", x)? } catch { Oops { .. } => {} }; std.text.zeroize(mut x) }
+    if way.iroh_key() is .Some(t) { let x = t; try { write_file("$dir/secrets/$IROH", x)? } catch { Oops { .. } => {} }; std.text.zeroize(mut x) }
+}
+
+/// `to`: the number that a byte is written to when something came.
+fn options(dir: str, name: str, to: i32) -> road.Options needs { std.os.Libc, std.sys.Env } {
+    let (proxy, no_proxy) = libtailcat.proxy_from_environment()
+    road.Options {
+        name: name.clone(), port: 0, identity: kept_key(dir, TAILCAT), one_each: true, iroh: true, iroh_key: kept_key(dir, IROH), bell: to, proxy, no_proxy,
+        // For tests: a relay of one's own (checks/net/members).
+        area: if trial(.Area) is .Some(f) { if read_file(f) is .Some(b) { std.text.from_utf8_lossy(b) } else { "" } } else { "" },
+        roots: trial(.Roots) ?? "",
+        kind: trial(.Kind) ?? "_vulti._tcp",
+    }
+}
+
+/// For what needs no other device.
+layer Alone: Ways {
+    fn look(_on: bool, _round: u64, _hurry: bool, _dial: [(u8, str)], _often: [u8], _ms: u64) {}
+    fn met() -> Option<(str, u8)> { .None }
+    fn done(_sid: str, _again: Option<u64>) {}
+    fn dial(_sid: str, _address: str) {}
+    fn send(_sid: str, _n: u64, _frame: [u8]) -> bool { false }
+    fn next(_sid: str, _n: u64) -> Option<Vec<u8>> { .None }
+    fn over(_sid: str) -> bool { true }
+    fn not_found(_sid: str) -> bool { true }
+    fn refused(_sid: str) -> str { "" }
+    fn keep(_all: [str]) {}
+    fn bell() -> i32 { -1 }
+    fn quiet() {}
+}

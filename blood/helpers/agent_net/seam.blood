@@ -1,24 +1,8 @@
-// Vulti's Rust: ../../../seam/helpers_agentnet_core.h says each call.
+// What the agent asks of Vulti's core: ../../../seam/helpers_agentnet_core.h says each call. own.blood answers them, from the core in Blood.
 namespace agent_net
-
-extern service Vh {
-    fn call(request: [u8]) -> i64 = "vh_agentnet_call";
-    fn take(mut out: [u8]) = "vh_agentnet_take";
-}
 
 pub service Vulti {
     fn call(request: [u8]) -> std.bytes.Bytes from {}
-}
-
-pub layer Rust: Vulti needs { Vh } {
-    fn call(request: [u8]) -> std.bytes.Bytes {
-        let n = Vh.call(request).to_u64()
-        let v = std.Vec.zeroed_u8(if n < 64 { 64 } else { n })
-        Vh.take(mut v)
-        let b = std.bytes.Bytes.from_vec(move v)
-        b.truncate(n)
-        b
-    }
 }
 
 /// What went wrong. `kind`: "protocol", "remote" (the other side said so),
@@ -28,20 +12,34 @@ pub struct Oops { kind: str, why: str }
 fn bad(why: str) -> Oops { Oops { kind: "protocol", why: why.clone() } }
 
 fn core_error(o: Oops) -> bool {
-    match o.kind { "protocol" | "remote" | "eof" | "io" | "timeout" | "unreached" => false, _ => true }
+    match o.kind { "usage" | "protocol" | "remote" | "eof" | "io" | "timeout" | "unreached" => false, _ => true }
 }
 
 /// As the owner's device and the command line are told it (Engine.describe).
 fn Oops.told(o: Oops) -> str {
+    // The program's own text, on lines of its own.
+    if o.kind == "usage" || o.kind == "help" { return o.why.clone() }
+    // Another program's own word may be in it, of a host that has proved nothing yet, and it goes to a terminal.
+    let b = std.bytes.Bytes.new()
+    // Control characters of one byte, and those of two that begin with 0xc2: blanks.
+    let w: [u8] = o.why
+    let k: u64 = 0
+    while k < w.len() {
+        if w[k] == 0xc2 && k + 1 < w.len() && w[k + 1] < 0xa0 { b.push_byte(' '); k += 2; continue }
+        b.push_byte(if w[k] < ' ' || w[k] == 0x7f { ' ' } else { w[k] })
+        k += 1
+    }
+    let clean = cut(std.text.from_utf8_lossy(b), WORD_MOST)
     match o.kind {
         "UnknownDevice" => "unknown device",
         "HandshakeFailed" => "handshake failed",
         "StaleShare" => "Keys out of step: a device missed the last key change. Unlock with your other devices.",
         "eof" => "connection closed",
-        "io" | "unreached" => "network: ${o.why}",
-        _ => o.why.clone(),
+        "io" | "unreached" => "network: $clean",
+        _ => clean,
     }
 }
+const WORD_MOST: u64 = 200
 
 /// Fields one after the other, each its length (u32, big-endian) and its bytes.
 pub fn put(mut out: std.bytes.Bytes, s: [u8]) {

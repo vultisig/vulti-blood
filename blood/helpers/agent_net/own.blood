@@ -1,0 +1,644 @@
+// What vulti-agent needs of Vulti's core, from the core in Blood: the functions of ../../../mac/blood-ffi that the app calls too, as they are. The calls, their
+// arguments and their answers are those of ../../../seam/helpers_agentnet_core.h; what the original (Kotlin) does around one is noted. Only how a grant is read is
+// here (`grant_of`): the apps only make them.
+//
+// Secret: the keys, and what packages and grants hold. It stays in here, behind a number, until the agent asks for it; what is let go of is wiped.
+namespace agent_net
+
+/// The agent's keys, software keys in the files where the original has them (desktop/platform/common/SoftKeys.kt): a server has no hardware for them. SECRET.
+struct Keys {
+    ec: Vec<u8> = [], point: Vec<u8> = [], seed: Vec<u8> = []
+    device: Option<quick.SoftwareDeviceKey> = .None
+    public: Vec<u8> = []
+    /// Until when the device's key works (`key.authorize`), in milliseconds.
+    until: i64 = 0
+}
+
+/// A login of a grant: id, host, username, password, notes, kind, title, key_type, passphrase, public.
+struct Granted { f: Vec<str> }
+struct Given { id: str, member: str, until: u64, purpose: str, logins: Vec<Granted> }
+
+enum Thing {
+    Responder { h: u64 },
+    Session { h: u64 },
+    /// The entries as a frame, those on Ask first with their eight texts, and the key's answers so far.
+    Opened { entries: std.bytes.Bytes, asked: Vec<Vec<str>>, memo: u64 },
+    Grant { g: Given },
+}
+
+pub struct Held { keys: Keys = Keys {}, things: Vec<(u64, Thing)> = [], last: u64 = 0 }
+pub fn no_keys() -> Held { Held {} }
+
+fn wiped(move t: Thing) {
+    match move t {
+        .Responder { h } | .Session { h } => app.call.end(h),
+        .Opened { entries, memo, .. } => { let b = move entries; b.zeroize(); app.call.end(memo) }
+        .Grant { g } => { let x = move g; wipe_logins(mut x.logins) }
+    }
+}
+fn wipe_logins(mut all: Vec<Granted>) { for l in mut all { for s in mut l.f { std.text.zeroize(mut s) } } }
+/// A grant taken out, to be changed and put back (`put_grant`).
+fn Held.take_grant(mut s: Held, h: [u8]) -> (u64, Given) fails { Oops } {
+    let i = s.at(h) ?? fail no_call("no such grant")
+    match move std.mem.replace(mut s.things[i].1, .Session { h: 0 }) {
+        .Grant { g } => (i, move g),
+        t => { s.things[i].1 = move t; fail no_call("no such grant") }
+    }
+}
+
+fn Held.keep(mut s: Held, move t: Thing) -> str { s.last += 1; s.things.push((s.last, move t)); "${s.last}" }
+fn Held.at(s: Held, h: [u8]) -> Option<u64> {
+    let n = whole(h)
+    for i in 0..s.things.len() { if n > 0 && s.things[i].0 == n.to_u64() { return .Some(i) } }
+    .None
+}
+fn no_call(why: str) -> Oops { Oops { kind: "Call", why: why.clone() } }
+
+/// The core's refusals by their names, and their text as uniffi's Kotlin shows it.
+fn refusal(f: app.call.Fault) -> Oops {
+    let name = match f.tag {
+        1 => "Malformed", 2 => "NeedsSecondDevice", 3 => "Other", 4 => "NotFound", 5 => "NotEnoughDevices", 6 => "BadPeer", 7 => "DeviceKey", 8 => "UnknownDevice",
+        9 => "HandshakeFailed", 10 => "StaleShare", _ => "Other",
+    }
+    Oops { kind: name, why: if f.why.is_empty() { "" } else { "reason=${f.why}" } }
+}
+fn core<T>(move r: Result<T, app.call.Fault>) -> T fails { Oops } { match move r { .Ok(x) => x, .Err(e) => { fail refusal(e) } } }
+
+/// The state is one thread's: the agent has no other that calls.
+pub layer Own(all: std.sync.Shared<std.sync.Mutex<Held>>): Vulti needs { key_shares.Vc, std.os.Libc, std.sys.Clock, std.sys.Random } {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let a = Fields.of(copy(request))
+        let name = a.text(0)
+        let out = agent.block(256)
+        // It writes files, by functions that call back in here.
+        let went: Result<(), Oops> = if name == "keys.load" { try { let k = keys_in(a.text(1))?; put(mut out, "ok"); put(mut out, k.public); std.sync.Shared.with_mutex<Held, ()>(all, |mut s: Held| s.keys = move k) } }
+            else { std.sync.Shared.with_mutex<Held, Result<(), Oops>>(all, |mut s: Held| -> Result<(), Oops> { try { put(mut out, "ok"); answered(mut s, name, a, mut out)? } }) }
+        a.wipe()
+        if went is .Err(o) { out.truncate_zeroize(0); put(mut out, "no"); put(mut out, o.kind); put(mut out, o.why) }
+        out
+    }
+}
+
+fn flag_of(on: bool) -> str { if on { "1" } else { "0" } }
+
+fn answered(mut s: Held, name: str, a: Fields, mut out: std.bytes.Bytes) needs { key_shares.Vc, std.os.Libc, std.sys.Clock, std.sys.Random } fails { Oops } {
+    match name {
+        "key.authorize" => s.keys.until = now_ms() + a.int(1),
+        // Vaults.ensureSlots: 5 to 11 of them.
+        "slots.decoys" => {
+            let n: u64 = 0
+            while n == 0 { let b = drawn(1)?; if b[0] < 252 { n = 5 + b[0].to_u64() % 7 } }
+            for _ in 0..n {
+                let b = core(try app.call.answer(1 << 20, |mut o| mac.slots.vb_mac_decoy_vault_slot(mut o)))?
+                let i = mac.wire.In.new(b.view_of())
+                put(mut out, i.text() ?? "")
+                put(mut out, i.bytes() ?? [])
+            }
+        },
+        "random" => put(mut out, drawn(std.num.min(std.num.max(a.int(1), 0).to_u64(), 1 << 20))?),
+        "sha256" => put(mut out, std.crypto.sha256(a.get(1))),
+        "scan" => scanned(a.text(1), mut out)?,
+        "session.respond" => {
+            let pins = std.bytes.Bytes.new()
+            let n = a.len() - 2
+            mac.wire.put_flag(mut pins, n > 0)
+            if n > 0 { pins.push_u32_le(n.to_u32()); for i in 0..n { mac.wire.put_bytes(mut pins, a.get(i + 2)) } }
+            let (h, response) = core(try { s.keys.responder(a.text(1), pins)? })?
+            put(mut out, s.keep(.Responder { h }))
+            put(mut out, response)
+        },
+        "session.finish" => {
+            let i = s.at(a.get(1)) ?? fail no_call("no such session")
+            let .Responder { h } = s.things[i].1 else { fail no_call("no such session") }
+            let session = core(try app.call.made(|mut o| mac.pairing.vb_mac_session_responder_complete(h, a.get(2), mut o)))?
+            app.call.end(h)
+            s.things[i].1 = .Session { h: session }
+            put(mut out, core(try app.call.plain(4096, |mut o| mac.pairing.vb_mac_secure_session_peer_identity(session, mut o)))?)
+        },
+        "session.seal" | "session.open" => {
+            let i = s.at(a.get(1)) ?? fail no_call("no such session")
+            let .Session { h } = s.things[i].1 else { fail no_call("no such session") }
+            let b = core(try app.call.bytes(a.get(2).len() + 64, |mut o| if name == "session.seal" { mac.pairing.vb_mac_secure_session_seal(h, a.get(2), mut o) } else { mac.pairing.vb_mac_secure_session_open(h, a.get(2), mut o) }))?
+            put(mut out, b)
+            b.zeroize()
+        },
+        "package.open" => opened(mut s, a.get(1), a.get(2), mut out)?,
+        "package.logins" | "package.sites" | "package.find" | "package.build" => {
+            let i = s.at(a.get(1)) ?? fail no_call("no such package")
+            let .Opened { entries, asked, memo } = s.things[i].1 else { fail no_call("no such package") }
+            match name {
+                "package.logins" => logins_of(entries, asked, mut out)?,
+                "package.sites" => sites_of(entries, mut out)?,
+                "package.find" => {
+                    let none = std.bytes.Bytes.new()
+                    none.push_u32_le(0)
+                    let q = a.text(2)
+                    found(core(try app.call.checked(16384, |mut o| mac.quick.vb_mac_quick_find_in_entries_ranked(entries, none, q, mut o)))?, mut out)?
+                }
+                _ => built(s.keys, entries, memo, now_ms() + a.int(2), mut out)?,
+            }
+        },
+        "quick.find" => {
+            let store = store_of(a.get(1))?
+            defer app.call.end(store)
+            let q = a.text(2)
+            let p = core(try app.call.checked(256, |mut o| mac.quick.vb_mac_quick_store_find_with_files_begin(q, mut o)))?
+            let x = s.keys.answers(p.view_of()[1..])?
+            defer x.zeroize()
+            found(core(try app.call.checked(16384, |mut o| mac.quick.vb_mac_quick_store_find_with_files_finish(store, q, x, mut o)))?, mut out)?
+        },
+        "quick.upsert" => upserted(s.keys, a, mut out)?,
+        "entry.seal" => sealed_entry(a, mut out)?,
+        "vault.check" => {
+            let v = core(try app.call.made(|mut o| mac.opening.vb_mac_vault_from_bytes(a.get(1), mut o)))?
+            defer app.call.end(v)
+            let _ = core(try app.call.bytes(256, |mut o| mac.opening.vb_mac_vault_unlock_challenge(v, mut o)))?
+        },
+        "note.seal" => {
+            let b = std.bytes.Bytes.with_capacity(64 + a.get(2).len() + a.get(3).len() + a.get(4).len())
+            defer b.zeroize()
+            for i in 2..5u64 { mac.wire.put_text(mut b, a.text(i)) }
+            b.push_u64_le(std.num.max(a.int(5), 0).to_u64())
+            mac.wire.put_text(mut b, "")
+            put(mut out, core(try app.call.bytes(4096, |mut o| mac.pairing.vb_mac_seal_unsynced_note(a.get(1), b, mut o)))?)
+        },
+        "grant.open" => {
+            let g = s.keys.grant_of(a.get(1), a.get(2))?
+            let (id, member, until, purpose) = (g.id.clone(), g.member.clone(), g.until, g.purpose.clone())
+            let ids: Vec<str> = [l.f[0].clone() for l in g.logins]
+            put(mut out, s.keep(.Grant { g: move g }))
+            for t in [id, member, "$until", purpose, "${ids.len()}"] { put(mut out, t) }
+            for t in ids { put(mut out, t) }
+        },
+        // AutoSync.refreshGrant: the values of now, for the logins it still holds.
+        "grant.refresh" => {
+            let k = s.at(a.get(2)) ?? fail no_call("no such grant")
+            let now: Vec<Granted> = []
+            if s.things[k].1 is .Grant { g } { for l in g.logins { now.push(Granted { f: [vault.text.own(t) for t in l.f] }) } } else { fail no_call("no such grant") }
+            defer wipe_logins(mut now)
+            let (i, mine) = s.take_grant(a.get(1))?
+            for l in mut mine.logins { for n in mut now { if n.f[0] == l.f[0] && n.f != l.f { let was = std.mem.replace(mut l.f, std.mem.replace(mut n.f, [])); n.f = was; put(mut out, l.f[0]); break } } }
+            s.things[i].1 = .Grant { g: move mine }
+        },
+        "grant.only" => {
+            let ids: Vec<str> = [a.text(k) for k in 2..a.len()]
+            let (i, g) = s.take_grant(a.get(1))?
+            for l in mut g.logins { if !ids.contains(l.f[0]) { for t in mut l.f { std.text.zeroize(mut t) }; l.f = [] } }
+            g.logins.retain { l => !l.f.is_empty() }
+            for l in g.logins { put(mut out, l.f[0]) }
+            s.things[i].1 = .Grant { g: move g }
+        },
+        "grant.seal" => {
+            let i = s.at(a.get(1)) ?? fail no_call("no such grant")
+            let .Grant { g } = s.things[i].1 else { fail no_call("no such grant") }
+            let room: u64 = 64 + g.id.len() + g.member.len() + g.purpose.len()
+            for l in g.logins { for t in l.f { room += 4 + t.len() } }
+            let b = std.bytes.Bytes.with_capacity(room)
+            defer b.zeroize()
+            mac.wire.put_text(mut b, g.id)
+            mac.wire.put_text(mut b, g.member)
+            b.push_u64_le(g.until)
+            mac.wire.put_text(mut b, g.purpose)
+            b.push_u32_le(g.logins.len().to_u32())
+            for l in g.logins { for t in l.f { mac.wire.put_text(mut b, t) } }
+            put(mut out, core(try app.call.bytes(4096 + 2 * room, |mut o| mac.grants.vb_mac_seal_login_grant(a.get(2), b, mut o)))?)
+        },
+        "grant.login" => {
+            let i = s.at(a.get(1)) ?? fail no_call("no such grant")
+            let .Grant { g } = s.things[i].1 else { fail no_call("no such grant") }
+            let id = a.text(2)
+            for l in g.logins { if l.f[0] == id { for k in [5u64, 3, 4, 8, 9] { put(mut out, l.f[k]) }; return } }
+        },
+        "blob.id" => put(mut out, core(try app.call.plain(256, |mut o| mac.files.vb_mac_file_blob_id(a.get(1), mut o)))?),
+        "blob.most" => put(mut out, "${blob.MAX_BLOB}"),
+        "drop" => if s.at(a.get(1)) is .Some(i) { let t = std.mem.replace(mut s.things[i].1, .Session { h: 0 }); wiped(move t); s.things.retain { x => x.0 != whole(a.get(1)).to_u64() } },
+        "site.typed" => maybe(provide { mac.files.List } { sites.typed_host(a.text(1)) }, mut out),
+        "site.login" => maybe(provide { mac.files.List } { sites.typed_host(no_dots(std.text.trim(a.text(1)))) }, mut out),
+        "site.query" => maybe(provide { mac.files.List } { sites.query(a.text(1)) }, mut out),
+        "labels" => for l in vault.LABELS { put(mut out, l) },
+        "methods" => for m in vault.SECOND_FACTOR_METHODS { put(mut out, m) },
+        "label.clean" => maybe(vault.clean_label(a.text(1)), mut out),
+        "label.name" => put(mut out, core(try app.call.plain(1024, |mut o| mac.entries.vb_mac_login_label_name(a.get(1), mut o)))?),
+        "note.line" => {
+            let b = core(try app.call.plain(a.get(1).len() + a.get(2).len() + 64, |mut o| mac.entries.vb_mac_with_note_line(a.get(1), a.get(2), mut o)))?
+            put(mut out, b)
+            b.zeroize()
+        },
+        "words" => {
+            let b = core(try app.call.bytes(1024, |mut o| mac.vb_mac_generate_password(std.num.max(a.int(1), 0).to_u64(), 1, std.num.max(a.int(2), 0).to_u64(), mut o)))?
+            put(mut out, b)
+            b.zeroize()
+        },
+        "host.name" => if read_file("/proc/sys/kernel/hostname") is .Some(b) { let t = std.text.trim(std.text.from_utf8_lossy(b)); if !t.is_empty() { put(mut out, t) } },
+        _ => fail no_call("no such call"),
+    }
+}
+
+fn maybe(t: Option<str>, mut out: std.bytes.Bytes) { if t is .Some(x) { put(mut out, x) } }
+fn no_dots(t: str) -> str { let n = t.len(); while n > 0 && t.byte(n - 1) == '.' { n -= 1 }; t[0..n].clone() }
+fn drawn(n: u64) -> Vec<u8> needs { key_shares.Vc } fails { Oops } {
+    let b = std.Vec.zeroed_u8(n)
+    try { key_shares.fill_bytes(mut b)? } catch { _ => { fail no_call("no random bytes") } }
+    b
+}
+
+/// Engine.kt's readScan, for what it means here: a share code with an address or without.
+fn scanned(text: str, mut out: std.bytes.Bytes) fails { Oops } {
+    let (qr, route) = (std.text.trim(text), "")
+    if (try app.call.checked(4096, |mut o| mac.pairing.vb_mac_split_qr(text, mut o))) is .Ok(b) {
+        let i = mac.wire.In.new(b.view_of()[1..])
+        let (q, _, r) = (i.text() ?? "", i.text() ?? "", i.text() ?? "")
+        qr = q
+        route = r
+    }
+    let b = core(try app.call.checked(512, |mut o| mac.pairing.vb_mac_read_offer(qr, mut o)))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(n), .Some(pin), .Some(sid)) = (i.byte(), i.bytes(), i.bytes()) else { fail no_call("offer") }
+    let purpose = match n { 1 => "pair", 2 => "unlock", 3 => "add", 4 => "share", 5 => "sync", _ => "other" }
+    for t in [purpose, qr] { put(mut out, t) }
+    put(mut out, sid)
+    put(mut out, route)
+    put(mut out, pin)
+}
+
+// ------------------------------------------------------------------ the keys
+
+/// PKCS#8 of a P-256 key as the JVM writes it, up to the 32 bytes of the key: no public key inside.
+const PKCS8_HEAD: [u8; 35] = [
+    0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce,
+    0x3d, 0x03, 0x01, 0x07, 0x04, 0x27, 0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20,
+]
+
+/// The keys in `dir`, made on first use. One that is damaged is said to be, and nothing is written over it: with a new one the owner would not know this agent.
+fn keys_in(dir: str) -> Keys needs { key_shares.Vc, std.os.Libc } fails { Oops } {
+    ensure_dir(dir)?
+    let k = Keys {}
+    let (ec, _) = pair_in(dir, "identity.key")?
+    k.ec = move ec
+    let point: [u8; 65] = [0; 65]
+    let n = provide { pairing.Software(k.ec, []) } { pairing.Identity.public_key(mut point) }
+    if n <= 0 { fail damaged("identity.key") }
+    k.point = point[0..n.to_u64()].to_vec()
+    match kept_surely("$dir/identity-pq.key")? {
+        .Some(b) => {
+            if b.len() != 32 { fail Oops { kind: "DeviceKey", why: "reason=stored post-quantum identity key is damaged" } }
+            k.seed = b.view_of().to_vec()
+            b.zeroize()
+        }
+        .None => { k.seed = drawn(32)?; write_key(dir, "identity-pq.key", k.seed)? }
+    }
+    let (d, public) = pair_in(dir, "device.key")?
+    k.device = .Some(soft(d) ?? fail damaged("device.key"))
+    d.zeroize()
+    k.public = move public
+    k
+}
+fn damaged(name: str) -> Oops { Oops { kind: "Malformed", why: "reason=$name is damaged" } }
+fn soft(d: [u8]) -> Option<quick.SoftwareDeviceKey> {
+    if d.len() != 32 { return .None }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    let _ = std.slice.copy_bytes(mut x, d)
+    try { .Some(quick.SoftwareDeviceKey.from_bytes(x)?) } catch { _ => .None }
+}
+/// A file, or that there is none. One that cannot be read is neither.
+fn kept_surely(path: str) -> Option<std.bytes.Bytes> needs { std.os.Libc } fails { Oops } {
+    let b = std.bytes.Bytes.new()
+    try { std.os.read_file(path, mut b)? } catch { std.os.Errno { code, .. } => { if code == std.os.ENOENT { return .None }; fail Oops { kind: "Other", why: "reason=$path could not be read" } } }
+    .Some(move b)
+}
+/// The key pair in `name`, made on first use: the length of the PKCS#8 (u16, big-endian), the PKCS#8, the public key. The 32 bytes of the key, and the public one.
+fn pair_in(dir: str, name: str) -> (Vec<u8>, Vec<u8>) needs { key_shares.Vc, std.os.Libc } fails { Oops } {
+    if kept_surely("$dir/$name")? is .Some(b) {
+        defer b.zeroize()
+        let n = if b.len() < 2 { 0u64 } else { b.byte(0).to_u64() << 8 | b.byte(1).to_u64() }
+        if n < PKCS8_HEAD.len() + 32 || b.len() < 2 + n { fail damaged(name) }
+        // Longer: with the public key inside, as other writers have it. The lengths before the key are others then.
+        let at: u64 = 2
+        while at + 37 <= 2 + n && !(b.byte(at) == 2 && b.byte(at + 1) == 1 && b.byte(at + 2) == 1 && b.byte(at + 3) == 4 && b.byte(at + 4) == 32) { at += 1 }
+        if at + 37 > 2 + n { fail damaged(name) }
+        let d = b.view_range(at + 5, at + 37).to_vec()
+        let k = soft(d) ?? fail damaged(name)
+        let public = public_of_key(k)
+        k.wipe()
+        if public.is_empty() { fail damaged(name) }
+        return (move d, move public)
+    }
+    loop {
+        let d = drawn(32)?
+        let k = soft(d) ?? { d.zeroize(); continue }
+        let public = public_of_key(k)
+        k.wipe()
+        let b = std.bytes.Bytes.with_capacity(140)
+        defer b.zeroize()
+        b.push_byte(0)
+        b.push_byte(67)
+        b.push_bytes(PKCS8_HEAD)
+        b.push_bytes(d)
+        b.push_bytes(public)
+        write_key(dir, name, b)?
+        return (move d, move public)
+    }
+}
+fn public_of_key(k: quick.SoftwareDeviceKey) -> Vec<u8> {
+    let b: [u8; 65] = [0; 65]
+    try { let _ = k.public_key(false, mut b)?; b.to_vec() } catch { _ => [] }
+}
+fn write_key(dir: str, name: str, b: [u8]) needs { key_shares.Vc, std.os.Libc } fails { Oops } {
+    let id = hex_of(drawn(16)?)
+    write_as("$dir/.$id.tmp", "$dir/$name", b)?
+}
+
+/// One use of the device's key, inside its window.
+fn Keys.ecdh(k: Keys, peer: [u8], mut x: [u8]) needs { std.sys.Clock } fails { Oops } {
+    if now_ms() > k.until { fail Oops { kind: "DeviceKey", why: "reason=user not authenticated" } }
+    let .Some(d) = k.device else { fail no_call("no keys") }
+    try { d.ecdh(peer, mut x)? } catch { _ => { fail Oops { kind: "DeviceKey", why: "reason=bad peer key" } } }
+}
+/// The key's answers to a list of points, as the core takes them.
+fn Keys.answers(k: Keys, points: [u8]) -> std.bytes.Bytes needs { std.sys.Clock } fails { Oops } {
+    let i = mac.wire.In.new(points)
+    let n = i.count(4) ?? fail no_call("points")
+    let b = std.bytes.Bytes.with_capacity(8 + 36 * n)
+    errdefer b.zeroize()
+    b.push_u32_le(n.to_u32())
+    for _ in 0..n {
+        let p = i.bytes() ?? fail no_call("points")
+        let x: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut x)
+        k.ecdh(p, mut x)?
+        mac.wire.put_bytes(mut b, x)
+    }
+    b.push_byte(0)
+    b
+}
+/// As the app answers a code (../../ui_app/core/pair.blood, `responder`).
+fn Keys.responder(k: Keys, qr: str, who: [u8]) -> (u64, Vec<u8>) needs { key_shares.Vc } fails { app.call.Fault } {
+    let h = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_begin(qr, who, mut out))?
+    defer app.call.end(h)
+    let to_sign = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_session_responder_new_sign(h, k.point, k.seed, mut out))?
+    let b: [u8; 96] = [0; 96]
+    let n = provide { pairing.Software(k.ec, []) } { pairing.Identity.sign(to_sign, mut b) }
+    if n <= 0 { fail app.call.Fault { tag: 7, why: "identity key" } }
+    let signature = b[0..n.to_u64()].to_vec()
+    let half = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_end(h, signature, mut out))?
+    (half, app.call.plain(8192, |mut out| mac.pairing.vb_mac_session_responder_response(half, mut out))?)
+}
+
+// -------------------------------------------------------------- the packages
+
+fn opened(mut s: Held, own: [u8], sealed: [u8], mut out: std.bytes.Bytes) needs { std.sys.Clock } fails { Oops } {
+    let p = core(try app.call.checked(256, |mut o| mac.grants.vb_mac_open_share_package_begin(own, sealed, mut o)))?
+    if p.len() < 66 { fail no_call("package") }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    s.keys.ecdh(p.view_of()[p.len() - 65..], mut x)?
+    let b = core(try app.call.checked(1024 + 2 * sealed.len(), |mut o| mac.grants.vb_mac_open_share_package_finish(own, sealed, x, mut o)))?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (it, rest) = read_package(mut i) ?? fail no_call("package")
+    let memo = core(try app.call.made(|mut o| mac.quick.vb_mac_quick_key_memo_new(mut o)))?
+    let (entries, asked, blobs, n) = move rest
+    let ops = core(try app.call.answer(256, |mut o| mac.quick.vb_mac_quick_key_operations(entries, mut o)))?
+    put(mut out, s.keep(.Opened { entries: move entries, asked: move asked, memo }))
+    put(mut out, it.vault)
+    for t in [it.member, it.from, "${it.version}", "${it.seq}", "$n", "${if ops.len() == 4 { std.bytes.load_u32_le(ops.view_of(), 0) } else { 0u32 }}", "${it.roster.len()}"] { put(mut out, t) }
+    for r in it.roster { put(mut out, "${r.0}"); put(mut out, r.1) }
+    put(mut out, "${it.keys.len()}")
+    for k in it.keys { put(mut out, k) }
+    put(mut out, "${blobs.len()}")
+    for t in blobs { put(mut out, t) }
+}
+
+struct Head { vault: Vec<u8>, roster: Vec<(u8, Vec<u8>)>, from: str, member: str, seq: u64, version: u64 = 0, keys: Vec<Vec<u8>> = [] }
+
+/// As the core writes it (mac/blood-ffi/grants.blood, `open_finish_`). The entries stay a frame: what asks the core of them gives it that.
+fn read_package(mut i: mac.wire.In) -> Option<(Head, (std.bytes.Bytes, Vec<Vec<str>>, Vec<str>, u64))> {
+    let v = i.bytes()?
+    let roster: Vec<(u8, Vec<u8>)> = []
+    for _ in 0..i.count(5)? { roster.push((i.byte()?, i.bytes()?)) }
+    let h = Head { vault: move v, roster, from: i.text()?, member: i.text()?, seq: i.u64()? }
+    h.roster.sort_by { a, b => a.0.cmp(b.0) }
+    let all = i.entries()?
+    let (room, blobs): (u64, Vec<str>) = (4, [])
+    for e in all { room += mac.wire.room_of(e); if e.file is .Some(f) { blobs.push(f.blob.clone()) } }
+    let b = std.bytes.Bytes.with_capacity(room)
+    b.push_u32_le(all.len().to_u32())
+    for e in all { mac.wire.put_entry(mut b, e) }
+    let n = all.len()
+    mac.wire.wipe_all(mut all)
+    let asked: Vec<Vec<str>> = []
+    let more = tail_of(mut i, mut h, mut asked)
+    if more.is_none() { b.zeroize(); return .None }
+    .Some((move h, (move b, move asked, move blobs, n)))
+}
+fn tail_of(mut i: mac.wire.In, mut h: Head, mut asked: Vec<Vec<str>>) -> Option<()> {
+    h.version = i.u64()?
+    for _ in 0..i.count(4)? { h.keys.push(i.bytes()?) }
+    for _ in 0..i.count(26)? {
+        let t: Vec<str> = [i.text()?, i.text()?, i.text()?, flag_of(i.flag()?)]
+        let why = ""
+        if i.flag()? { why = std.text.join(i.texts()?, ","); let _ = (i.u32()?, i.u32()?, i.text()?, i.u64()?) }
+        t.push(why)
+        for _ in 0..3 { t.push(i.text()?) }
+        asked.push(t)
+    }
+    .Some(())
+}
+
+fn entries_in(b: [u8]) -> Vec<vault.entry.Entry> fails { Oops } { let i = mac.wire.In.new(b); i.entries() ?? fail no_call("entries") }
+
+fn logins_of(entries: [u8], asked: [Vec<str>], mut out: std.bytes.Bytes) fails { Oops } {
+    let all = entries_in(entries)?
+    defer mac.wire.wipe_all(mut all)
+    put(mut out, "${all.len()}")
+    for e in all {
+        put(mut out, e.id); put(mut out, e.host); put(mut out, e.username); put(mut out, e.password); put(mut out, e.notes)
+        // The owner's own code: the marker stands for it.
+        let owners = if e.totp is .Some(t) { t.secret.is_empty() && t.piece == 0 } else { false }
+        for f in [e.deleted, e.retired_at != 0, e.file.is_some(), owners] { put(mut out, flag_of(f)) }
+    }
+    for a in asked { for t in a { put(mut out, t) } }
+}
+
+/// QuickTier.sharedSites, without the notes.
+fn sites_of(entries: [u8], mut out: std.bytes.Bytes) fails { Oops } {
+    let all = entries_in(entries)?
+    defer mac.wire.wipe_all(mut all)
+    let names: Vec<str> = []
+    for e in all { if !e.deleted && e.file.is_none() && !e.host.is_empty() { names.push(provide { mac.files.List } { sites.rules.site_of_login(e.host) } ?? e.host.lower()) } }
+    // As the JVM orders text: by UTF-16 units.
+    names.sort_by { a, b => by_utf16(a, b) }
+    names.dedup()
+    for n in names { put(mut out, n) }
+}
+fn by_utf16(a: str, b: str) -> std.Ordering {
+    let (x, y) = (units(a), units(b))
+    for i in 0..std.num.min(x.len(), y.len()) { if x[i] != y[i] { return x[i].cmp(y[i]) } }
+    x.len().cmp(y.len())
+}
+fn units(t: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for n: u32 in t.chars() { if n >= 0x10000 { out.push(0xD800 + ((n - 0x10000) >> 10)); out.push(0xDC00 + ((n - 0x10000) & 1023)) } else { out.push(n) } }
+    out
+}
+
+/// Six fields each: site, username, password, notes, shared, whether it is a file.
+fn found(move r: std.bytes.Bytes, mut out: std.bytes.Bytes) fails { Oops } {
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let n = i.count(30) ?? fail no_call("found")
+    for _ in 0..n { if found_one(mut i, mut out).is_none() { fail no_call("found") } }
+}
+fn found_one(mut i: mac.wire.In, mut out: std.bytes.Bytes) -> Option<()> {
+    let (site, username, password) = (i.text()?, i.secret()?, i.secret()?)
+    if i.flag()? { let t = i.totp()?; std.text.zeroize(mut t.secret) }
+    let file = i.optional_text()?.is_some()
+    let notes = i.secret()?
+    let _ = (i.flag()?, i.flag()?, i.flag()?)
+    if i.flag()? { for _ in 0..3 { let t = i.secret()?; std.text.zeroize(mut t) } }
+    if i.flag()? { let _ = i.text()?; for _ in 0..2 * i.count(8)? { let t = i.secret()?; std.text.zeroize(mut t) } }
+    let _ = i.text()?
+    if i.flag()? { let f = i.file()?; std.text.zeroize(mut f.key) }
+    put(mut out, site); put(mut out, username); put(mut out, password); put(mut out, notes); put(mut out, "1"); put(mut out, flag_of(file))
+    std.text.zeroize(mut username)
+    std.text.zeroize(mut password)
+    std.text.zeroize(mut notes)
+    .Some(())
+}
+
+// ------------------------------------------------------------- Get's store
+
+fn store_of(b: [u8]) -> u64 fails { Oops } {
+    if std.bytes.eq(b, "new") { core(try app.call.made(|mut o| mac.quick.vb_mac_quick_store_new(mut o)))? } else { core(try app.call.made(|mut o| mac.quick.vb_mac_quick_store_from_bytes(b, mut o)))? }
+}
+
+/// QuickTier.buildShared, a piece at a time: until `until` the key answers; the memo keeps what it said, and the next call asks for the rest.
+fn built(k: Keys, entries: [u8], memo: u64, until: i64, mut out: std.bytes.Bytes) needs { key_shares.Vc, std.sys.Clock } fails { Oops } {
+    let ops = core(try app.call.answer(256, |mut o| mac.quick.vb_mac_quick_key_operations(entries, mut o)))?
+    let names = if ops.len() == 4 { std.bytes.load_u32_le(ops.view_of(), 0).to_u64() } else { 0u64 }
+    let r = core(try app.call.made(|mut o| mac.quick.vb_mac_quick_store_rebuild_with_begin(memo, entries, (names + 4 + 15) / 16 * 16 - names, mut o)))?
+    defer app.call.end(r)
+    let p = core(try app.call.checked(65536, |mut o| mac.quick.vb_mac_quick_rebuild_points(r, mut o)))?
+    let i = mac.wire.In.new(p.view_of()[1..])
+    let n = i.count(4) ?? fail no_call("points")
+    let got = Vec.with_capacity(32 * n)
+    defer got.zeroize()
+    let stopped = false
+    for _ in 0..n {
+        if now_ms() > until { stopped = true; break }
+        let q = i.bytes() ?? fail no_call("points")
+        let x: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut x)
+        let went = try k.ecdh(q, mut x)
+        if went is .Err(_) { stopped = true; break }
+        got.push_bytes(x)
+    }
+    let a = std.bytes.Bytes.with_capacity(32 + 36 * n)
+    defer a.zeroize()
+    a.push_u32_le((got.len() / 32).to_u32())
+    for j in 0..got.len() / 32 { mac.wire.put_bytes(mut a, got[32 * j..32 * j + 32]) }
+    if stopped { a.push_byte(1); a.push_u32_le(7); a.push_str("stopped") } else { a.push_byte(0) }
+    let made: Result<u64, app.call.Fault> = try app.call.made(|mut o| mac.quick.vb_mac_quick_rebuild_finish(r, a, mut o))
+    let c = core(try app.call.answer(256, |mut o| mac.quick.vb_mac_quick_key_memo_count(memo, mut o)))?
+    put(mut out, "${if c.len() == 8 { std.bytes.load_u64_le(c.view_of(), 0) } else { 0u64 }}")
+    match made {
+        .Ok(store) => {
+            defer app.call.end(store)
+            put(mut out, core(try app.call.bytes(65536, |mut o| mac.quick.vb_mac_quick_store_to_bytes(store, mut o)))?)
+            let _ = try app.call.answer(256, |mut o| mac.quick.vb_mac_quick_key_memo_clear(memo, mut o))
+        }
+        .Err(e) => if !stopped { fail refusal(e) }
+    }
+}
+
+/// store host edit_of username password notes
+fn upserted(k: Keys, a: Fields, mut out: std.bytes.Bytes) needs { key_shares.Vc, std.sys.Clock } fails { Oops } {
+    let store = store_of(a.get(1))?
+    defer app.call.end(store)
+    let c = std.bytes.Bytes.with_capacity(64 + a.get(4).len() + a.get(5).len() + a.get(6).len())
+    defer c.zeroize()
+    for i in [4u64, 5] { mac.wire.put_bytes(mut c, a.get(i)) }
+    c.push_byte(0)
+    mac.wire.put_bytes(mut c, a.get(6))
+    c.push_byte(0)
+    c.push_byte(0)
+    mac.wire.put_text(mut c, "")
+    let w = core(try app.call.made(|mut o| if a.get(3).is_empty() { mac.quick.vb_mac_quick_store_upsert_begin(store, a.get(2), c, mut o) } else { mac.quick.vb_mac_quick_store_upsert_edit_begin(store, a.get(2), a.get(3), c, mut o) }))?
+    defer app.call.end(w)
+    let p = core(try app.call.checked(4096, |mut o| mac.quick.vb_mac_quick_save_points(w, mut o)))?
+    let x = k.answers(p.view_of()[1..])?
+    defer x.zeroize()
+    let _ = core(try app.call.checked(256, |mut o| mac.quick.vb_mac_quick_save_finish(w, x, mut o)))?
+    put(mut out, core(try app.call.bytes(65536, |mut o| mac.quick.vb_mac_quick_store_to_bytes(store, mut o)))?)
+}
+
+// ------------------------------------------------------------------- a save
+
+/// vault now_s | site username password notes edit_of method detail keeps retire label changes note_line
+fn sealed_entry(a: Fields, mut out: std.bytes.Bytes) needs { key_shares.Vc } fails { Oops } {
+    let edit = !a.get(7).is_empty()
+    let now = std.num.max(a.int(2), 0).to_u64()
+    let e = vault.entry.Entry { id: hex_of(drawn(16)?), created_at: now, updated_at: now }
+    defer mac.wire.wipe(mut e)
+    e.host = vault.text.own(a.text(3))
+    e.username = vault.text.own(a.text(4))
+    e.password = vault.text.own(a.text(5))
+    e.notes = vault.text.own(a.text(6))
+    e.quick = true
+    if edit { e.edit_of = .Some(vault.text.own(a.text(7))) }
+    if !a.get(8).is_empty() { e.second_factor = .Some(vault.entry.SecondFactor { method: a.text(8), detail: vault.text.own(a.text(9)) }) }
+    e.keeps_password = edit && a.text(10) == "1"
+    if a.text(11) == "1" { e.retired_at = now }
+    e.label = vault.text.own(a.text(12))
+    if edit { for c in a.text(13).split(",") { if !c.is_empty() { e.changes.push(c.clone()) } }; e.note_line = vault.text.own(a.text(14)) }
+    let f = std.bytes.Bytes.with_capacity(mac.wire.room_of(e))
+    defer f.zeroize()
+    mac.wire.put_entry(mut f, e)
+    let v = core(try app.call.made(|mut o| mac.opening.vb_mac_vault_from_bytes(a.get(1), mut o)))?
+    defer app.call.end(v)
+    let sealed = core(try app.call.bytes(8192 + 2 * f.len(), |mut o| mac.opening.vb_mac_vault_seal_entry(v, f, mut o)))?
+    let id = core(try app.call.plain(256, |mut o| mac.grants.vb_mac_accepted_save_id(f, sealed, mut o)))?
+    let usual = core(try app.call.plain(256, |mut o| mac.grants.vb_mac_accepted_entry_id(sealed, mut o)))?
+    put(mut out, sealed)
+    if std.bytes.eq(id, usual) { put(mut out, "") } else { put(mut out, id) }
+}
+
+// ------------------------------------------------------------------ a grant
+
+const SHARED: [u8] = b"vulti/share/v1"
+const GRANT_MOST: u64 = 50
+const GRANTED: [str; 10] = ["id", "host", "username", "password", "notes", "kind", "title", "key_type", "passphrase", "public"]
+
+/// ask_first.rs `open_login_grant`: the other half of the core's `vb_mac_seal_login_grant`, opened as a share package is.
+fn Keys.grant_of(k: Keys, own: [u8], sealed: [u8]) -> Given needs { std.sys.Clock } fails { Oops } {
+    let to = try { seal.PublicKey.from_bytes(own)? } catch { _ => { fail Oops { kind: "Malformed", why: "reason=bad member key" } } }
+    let long: [u8; 65] = [0; 65]
+    try { seal.ephemeral_of(sealed)?.put_long(mut long) } catch { _ => { fail Oops { kind: "Malformed", why: "reason=sealed data is malformed" } } }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    k.ecdh(long, mut x)?
+    let plain = std.Vec.zeroed_u8(sealed.len())
+    defer plain.zeroize()
+    let n = try { seal.open_with_x(x, to, sealed, SHARED, mut plain)? } catch { _ => { fail Oops { kind: "Other", why: "reason=decryption failed" } } }
+    read_grant(plain[..n]) ?? fail Oops { kind: "Malformed", why: "reason=not a login grant" }
+}
+
+fn read_grant(b: [u8]) -> Option<Given> {
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {})?
+    let m = d.root().fields(["t", "v", "id", "member", "until", "purpose", "logins"])?
+    if m[0]?.own()? != "login_grant" || m[1]?.as_u64()? != 1 { return .None }
+    let g = Given { id: m[2]?.own()?, member: m[3]?.own()?, until: m[4]?.as_u64()?, purpose: m[5]?.own()?, logins: [] }
+    let list = m[6]?
+    if !list.is_array() { return .None }
+    let it = list.elems()
+    while it.next(list) is .Some(x) {
+        let f = x.fields(GRANTED)
+        let l = Granted { f: [] }
+        let good = f.is_some()
+        if f is .Some(all) { for i in 0..10u64 { match all[i] { .Some(t) => match t.own() { .Some(s) => l.f.push(vault.text.own(s)), .None => good = false }, .None => if i < 5 { good = false } else { l.f.push("") } } } }
+        g.logins.push(move l)
+        if !good || g.logins.len() > GRANT_MOST { wipe_logins(mut g.logins); return .None }
+    }
+    .Some(move g)
+}
