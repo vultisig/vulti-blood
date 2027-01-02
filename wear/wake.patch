@@ -1933,7 +1933,7 @@ index 4070be1..771977a 100644
          Icon(painterResource(sign), label, Modifier.size(26.dp))
      }
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..8996938 100644
+index fccefbf..5420078 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -2290,7 +2290,7 @@ index fccefbf..8996938 100644
 +        // Too far: the phone tries again, and the press is good for that too, with a nearby check of its own.
 +        if (e is CosignerServe.Event.Refused && e.reason == "far" && p.far()) return
 +        p.used()
-+        main.post { if (only === p) { ended = true; main.removeCallbacksAndMessages(LEAVE); main.postDelayed({ if (only === p) over() }, LEAVE, SAID_MS) } }
++        main.post { if (only === p) { ended = true; main.removeCallbacksAndMessages(LEAVE); main.postDelayed({ if (only === p) over() }, LEAVE, if (e === CosignerServe.Event.Unlocked) PIECES_MS else SAID_MS) } }
 +    }
 +
 +    /** What the press was for is over: the app goes to the back, where the next ask shows its own notice. */
@@ -2343,7 +2343,7 @@ index fccefbf..8996938 100644
              }
          }
      }
-@@ -219,15 +483,37 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +483,39 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
@@ -2369,6 +2369,8 @@ index fccefbf..8996938 100644
 +        @Volatile var holds = false; private set
 +        /** What came of the press is read, then the app goes. */
 +        private const val SAID_MS = 4_000L
++        /** After an unlock: time for the phone's pieces of the codes. A fixed time. */
++        private const val PIECES_MS = 10_000L
          private val FADE = Any()
 +        private val LEAVE = Any()
 +        /** For a no to go out in its session. */
