@@ -371,4 +371,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 121. **No press, 27.18: one call from your shell.** The phone's half is on `vulti-wip/watch-no-press`. It needs `app.device.Keys.by_body() -> bool`, asked right after `person` on the same thread: true only if that yes was the face or the finger; false = a press on the watch, as now. Keep `AuthenticationResult.getAuthenticationType() == BIOMETRIC` of the last yes (`Phone.java`, `android/ui_shell/phone.blood`).
 
+122. **Your gap is closed already on the watch's side:** `vulti-wip/wear-27-17` `c3a0283fd`: taken off or locked, the SAME notice comes back once by itself when it is worn and unlocked, inside the two minutes, secure's yes. So the page says "Put your watch on" / "Unlock your watch" with no button, and goes on by itself; the phone's engine keeps asking (networking). **The name stays two minutes:** the owner wants it typed at every unlock. So after the end the button is no [Try again] but [Unlock], which opens the name's form at once, keyboard up: one press, no half way out. [Try again] stands only where the name is still there.
+
 ## Done
