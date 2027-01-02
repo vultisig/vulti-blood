@@ -1350,7 +1350,7 @@ index 0000000..fef9456
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/Wake.kt b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 new file mode 100644
-index 0000000..d166487
+index 0000000..acc3f94
 --- /dev/null
 +++ b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 @@ -0,0 +1,190 @@
@@ -1445,8 +1445,8 @@ index 0000000..d166487
 +
 +    @Volatile private var quickerOne: Quicker? = null
 +    private fun quicker(c: Context): Quicker = quickerOne ?: synchronized(this) { quickerOne ?: c.applicationContext.let { a -> Quicker({ q -> anew(a, q) }) {
-+        // The system keeps the scan when this process goes, so the way back is the system's too.
-+        a.getSystemService(AlarmManager::class.java)?.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + QUICK_MS, 60_000,
++        // The system keeps the scan when this process goes, so the way back is the system's too; also in its sleep, or a quiet watch would listen so for hours.
++        a.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + QUICK_MS,
 +            PendingIntent.getBroadcast(a, 0, Intent(a, WakeReceiver::class.java).setAction(REST), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
 +    } }.also { quickerOne = it } }
 +    /** It has just helped, and will often be asked again soon: for [QUICK_MS] it listens about a quarter of the time in place of a twentieth. */
