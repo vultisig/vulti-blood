@@ -5,6 +5,9 @@ with that one switched on: a build of the whole app takes minutes. Every one has
 import os, re, subprocess, sys
 from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
+# The ways out of the watches' own pages were once left behind in a join.
+for f, mark in (("watch/face/Nudge.swift", "Not now"), ("wear/wake.patch", "requestUpdateAll")):
+    if mark not in (Path(__file__).resolve().parents[2] / f).read_text(): sys.exit(f"{f} has no {mark!r}: the way out of a watch's page is gone")
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
 N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
 G, I, J = "screens/d_watch_page.blood", "screens/inbox.blood", "core/held_name.blood"
