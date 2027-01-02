@@ -180,3 +180,4 @@ extern NSString *const NSUserActivityTypeBrowsingWeb;
 @interface NSDate (Now) @property(class, readonly, copy) NSDate *now, *date; @property(readonly) NSTimeInterval timeIntervalSince1970; @end
 @interface NSNumber (Double) + (NSNumber *)numberWithDouble:(double)d; @end
 @interface NSUUID : NSObject + (instancetype)UUID; @property(readonly, copy) NSString *UUIDString; @end
+@interface NSString (FromData) - (instancetype)initWithData:(NSData *)d encoding:(NSStringEncoding)e; @end

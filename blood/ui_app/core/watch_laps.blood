@@ -35,9 +35,10 @@ pub fn Watch.told(mut w: Watch) -> str {
     w.laps = Laps {}
     let b = std.bytes.Bytes.new()
     b.push_str("watch unlock, ms:")
-    for (name, at) in [("name", l.named), ("notice sent", l.notice), ("notice there", l.woken), ("watch there", l.there), ("asked", l.asked), ("check", l.check), ("answer", l.answer)] {
-        b.push_str(if at == 0 { " $name -," } else { " $name ${at - std.num.min(l.press, at)}," })
-    }
+    // "asked" has no number: before it the vault's slot was found and opened, which is not the same work for both. What comes after is counted from there.
+    for (name, at) in [("name", l.named), ("notice sent", l.notice), ("notice there", l.woken), ("watch there", l.there)] { b.push_str(if at == 0 { " $name -," } else { " $name ${at - std.num.min(l.press, at)}," }) }
+    b.push_str(if l.asked == 0 { " not asked," } else { " then from the question" })
+    if l.asked != 0 { for (name, at) in [("check", l.check), ("answer", l.answer)] { b.push_str(if at == 0 { " $name -," } else { " $name ${at - std.num.min(l.asked, at)}," }) } }
     b.push_str(if l.answer != 0 { " answered" } else { " not answered by the watch" })
     vault.text.of_bytes(b.view_of()) ?? ""
 }

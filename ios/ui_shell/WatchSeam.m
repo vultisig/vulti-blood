@@ -182,11 +182,12 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 
 /// The watch app is closed: messages reach it only while it is in front. A transfer wakes it, and it shows a notice (watch/notice/PhoneAsk.swift has the words of
 /// this). Not sealed: so a number of its own, what for, and the time. It allows nothing; what the watch gives, it gives in the session, once it was tapped.
-- (void)call:(BOOL)code {
+- (void)call:(BOOL)code number:(NSString *)number {
     WCSession *s = WCSession.defaultSession;
     [self callOver];
     if (s.activationState != WCSessionActivationStateActivated || !s.isPaired || !s.isWatchAppInstalled) return;
-    _ask = NSUUID.UUID.UUIDString;
+    if (!number.length) return;
+    _ask = number;
     // As for the watch's face: that wakes the app at once, some fifty times a day, where our complication is on it. iOS itself makes an ordinary transfer of it else.
     _asking = [s transferCurrentComplicationUserInfo:@{ @"t": @"asks", @"id": _ask, @"for": code ? @"code" : @"unlock", @"at": @(NSDate.date.timeIntervalSince1970) }];
 }
@@ -322,7 +323,7 @@ static void later(const uint8_t *bytes, size_t n, void (^then)(NSData *)) {
 void vulti_ios_watch_say(const uint8_t *bytes, size_t n) { later(bytes, n, ^(NSData *m) { [VBWatch.one say:m]; }); }
 void vulti_ios_watch_advertise(const uint8_t *token, size_t n) { if (n == 16) later(token, n, ^(NSData *t) { [VBWatch.one advertise:t]; }); }
 void vulti_ios_watch_range(uint32_t ask, const uint8_t *theirs, size_t n) { later(theirs, n, ^(NSData *t) { [VBWatch.one range:t of:ask]; }); }
-void vulti_ios_watch_call(bool code) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one call:code]; }); }
+void vulti_ios_watch_call(bool code, const uint8_t *number, size_t n) { later(number, n, ^(NSData *t) { [VBWatch.one call:code number:[[NSString alloc] initWithData:t encoding:NSUTF8StringEncoding]]; }); }
 void vulti_ios_watch_call_over(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one callOver]; }); }
 /// Milliseconds and how far an unlock came, no more than that (watch_laps.blood). At `info` the system keeps it in memory and writes no file.
 void vulti_ios_watch_times(const uint8_t *line, size_t n) { os_log_info(OS_LOG_DEFAULT, "%{public}.*s", (int)n, (const char *)line); }

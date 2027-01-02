@@ -151,6 +151,8 @@ pub struct Phone {
     pieces: Vec<u8> = []
     /// What this place for a vault is shown in on this phone, said by the host; by it a watch of several vaults lists them. Said with each ask; "": not.
     colour: str = ""
+    /// The number of the notice that this press gave the watch; "": none. The question repeats it, sealed: a press on the watch is for that one alone.
+    call: str = ""
     pub miss: Miss = .Nothing
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
@@ -758,6 +760,7 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.num("epoch", epoch.to_u64())
     o.text("mark", mark)
     if !p.colour.is_empty() { o.text("colour", p.colour) }
+    if !p.call.is_empty() { o.text("of", p.call) }
     if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
     if !p.say(move o) { p.no_unlock(); return }
     p.miss = .NoAnswer
@@ -856,6 +859,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
     if !p.colour.is_empty() { o.text("colour", p.colour) }
+    if !p.call.is_empty() { o.text("of", p.call) }
     if !p.say(move o) { p.no_code(); return }
     if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }
