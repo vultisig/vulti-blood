@@ -219,6 +219,11 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
     if !was { return }
     if !p.helping.is_empty() { p.end_help(now, false) }
     while !p.streams.is_empty() { let id = p.streams[0].id.clone(); p.drop(id, now) }
+    // An offer of a session went with the link: the next one is offered its own at once, not after the 8 s that this one would have waited.
+    let i: u64 = 0
+    while i < p.offers.len() {
+        if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; app.call.end(o.half) } else { i += 1 }
+    }
 }
 /// The watch app came to the front.
 fn Phone.reached(mut p: Phone, now: u64) needs { Own, key_shares.Vc } { if !p.pending.is_empty() { let t = p.pending.clone(); p.say_offer(t) } else { p.connect(now) } }
