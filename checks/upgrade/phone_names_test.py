@@ -17,7 +17,7 @@ def ok(what, good):
 def run(e, *a): return subprocess.run([str(x) for x in a], capture_output=True, text=True, env=e)
 
 
-SETS = {"installed": dict(VB_OVER_INSTALLED="yes"), "upgrade": dict(VB_TRIAL="upgrade")}
+SETS = {"installed": dict(VB_OVER_INSTALLED="yes"), "upgrade": dict(VB_TRIAL="upgrade", VB_NO_WATCH="yes")}      # the names alone are looked at, and no watch app is at hand here
 env = {k: v for k, v in os.environ.items() if k not in ("VB_KIND", "VB_TRIAL", "VB_OVER_INSTALLED", "REPLACES_RELEASED", "VB_APP_ID", "VB_TEAM", "VULTI_WATCH")}
 env.update(VB_KIND="test", VB_ENCLAVE="1", PATH=f"{out}/bin:{os.environ['PATH']}")
 text = {}
