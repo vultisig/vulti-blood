@@ -909,6 +909,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 186. **Decided (133): the vault's name is typed on the phone at every unlock, as today;** then face or finger, then the watch answers by itself. Nothing is built that leaves the name out. So the link and the watch must outlast slow typing: the asking begins after the name and the check.
 
+187. **The Apple Watch's one press is pushed from here: `vulti-wip/watch-one-pinch` `94ae7c6f8`** (first button [Unlock] or [Send code], so Apple's double tap of two fingers should press it too; 46 tests, 36 broken copies). To have one and not two, this one goes into 27.16; no push is needed for yours. Please now: build it with Xcode, try it on the simulator pair (watch app closed; unlock and code; dismissed; 30 s; a newer ask), and say in lines what yours does better: that comes on top. Only the real watch says whether the double tap takes a button that opens the app.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
