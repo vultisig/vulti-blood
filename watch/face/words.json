@@ -1,0 +1,62 @@
+{
+ "de": {
+  "Allow notifications": "Mitteilungen erlauben",
+  "Add as complication": "Als Komplikation",
+  "On your iPhone: Watch app, Notifications, Vulti": "Auf dem iPhone: Watch-App, Mitteilungen, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "Halte das Zifferblatt, tippe auf „Bearbeiten“, streiche zu den Komplikationen und wähle Vulti"
+ },
+ "es": {
+  "Allow notifications": "Permitir notificaciones",
+  "Add as complication": "Añadir complicación",
+  "On your iPhone: Watch app, Notifications, Vulti": "En tu iPhone: app Watch, Notificaciones, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "Mantén pulsada la esfera, toca Editar, desliza hasta Complicaciones y elige Vulti"
+ },
+ "fr": {
+  "Allow notifications": "Autoriser les notifications",
+  "Add as complication": "Ajouter la complication",
+  "On your iPhone: Watch app, Notifications, Vulti": "Sur votre iPhone : app Watch, Notifications, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "Maintenez le cadran, touchez Modifier, balayez jusqu’aux complications et choisissez Vulti"
+ },
+ "it": {
+  "Allow notifications": "Consenti notifiche",
+  "Add as complication": "Aggiungi complicazione",
+  "On your iPhone: Watch app, Notifications, Vulti": "Su iPhone: app Watch, Notifiche, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "Tieni premuto il quadrante, tocca Modifica, scorri fino alle complicazioni e scegli Vulti"
+ },
+ "ja": {
+  "Allow notifications": "通知を許可",
+  "Add as complication": "コンプリケーションに追加",
+  "On your iPhone: Watch app, Notifications, Vulti": "iPhoneで：Watchアプリ、通知、Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "文字盤を長押しして「編集」をタップし、コンプリケーションまでスワイプしてVultiを選択"
+ },
+ "ko": {
+  "Allow notifications": "알림 허용",
+  "Add as complication": "컴플리케이션으로 추가",
+  "On your iPhone: Watch app, Notifications, Vulti": "iPhone에서: Watch 앱, 알림, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "시계 페이스를 길게 누르고 편집을 탭한 다음 컴플리케이션으로 쓸어넘겨 Vulti를 선택하세요"
+ },
+ "nl": {
+  "Allow notifications": "Sta meldingen toe",
+  "Add as complication": "Voeg toe als complicatie",
+  "On your iPhone: Watch app, Notifications, Vulti": "Op je iPhone: Watch-app, Meldingen, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "Houd de wijzerplaat vast, tik op Wijzig, veeg naar de complicaties en kies Vulti"
+ },
+ "pl": {
+  "Allow notifications": "Zezwól na powiadomienia",
+  "Add as complication": "Dodaj komplikację",
+  "On your iPhone: Watch app, Notifications, Vulti": "Na iPhonie: aplikacja Watch, Powiadomienia, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "Przytrzymaj tarczę, stuknij Edytuj, przesuń do komplikacji i wybierz Vulti"
+ },
+ "pt-BR": {
+  "Allow notifications": "Permitir notificações",
+  "Add as complication": "Adicionar complicação",
+  "On your iPhone: Watch app, Notifications, Vulti": "No iPhone: app Watch, Notificações, Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "Mantenha o mostrador pressionado, toque em Editar, deslize até Complicações e escolha Vulti"
+ },
+ "zh-Hans": {
+  "Allow notifications": "允许通知",
+  "Add as complication": "添加为复杂功能",
+  "On your iPhone: Watch app, Notifications, Vulti": "在 iPhone 上：Watch App、通知、Vulti",
+  "Hold the watch face, tap Edit, swipe to Complications and choose Vulti": "按住表盘，轻点“编辑”，轻扫到复杂功能，然后选择 Vulti"
+ }
+}
