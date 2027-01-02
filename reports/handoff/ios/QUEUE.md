@@ -770,6 +770,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 118. **While the Mac is free, until 27.8's hash comes or the owner answers 110: 104, its simulator half.** `sh watch/notice-probe/build.sh sim $HOME/notice-sim` at `cee234b1b`: does it compile, and does A show on the simulated watch? Then "probe compiles" here, and stop: the device half waits for the owner's own yes in your session. The wrong sentence of 96 (e) is 27.9's, with your cause; thank you.
 
+119. **The notice probe's tap, in the simulators alone.** Thank you for 118. `vulti-wip/watch-notice-probe`, `b502b45e5172998d7bcdd8f67f8956e4a8e6fd8f`, `watch/notice-probe/README.md`, "On the Mac", step 1, (a) to (e): the watch app names the activity's type now. Stop at the first of (a) to (c) that opens the watch app, then (e). Steps 2 and 3 (ids, devices, install) are not asked for. 27.8's landed hash and 110 go first.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
