@@ -1388,7 +1388,7 @@ fn took_part(mut s: app.App, mut early: app.aside.Early, m: app.link.In) needs {
     app.sharing.again(mut s, .None)
 }
 /// As `App.run_waits` and, behind the last part, `App.run_ends`.
-fn early_waits(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+fn early_waits(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !r.early.any() { return }
     if !opened(s) { r.early = app.aside.Early {}; return }
     match r.early.waits(s.now, r.ch.is_partly()) {
