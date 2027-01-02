@@ -8,7 +8,7 @@ const MARKER: i32 = 1
 const ACTIVITY: i32 = 2
 const SAVE: i32 = 3
 
-/// What the record in `sealed` is: 1 a deletion's marker, 2 one of the activity (a device's uses), 3 what a locked device or a member saved, else 0, and where it does not open.
+/// What the record in `sealed` is: 1 a deletion's marker, 2 one of a device's own uses or activity, 3 what a locked device or a member saved, else 0, and where it does not open.
 /// The session keeps it opened for the reading that comes next.
 pub fn record_kind(h: u64, sealed: [u8]) -> i32 {
     defer unlock.cover_stack()
@@ -22,7 +22,7 @@ fn record_kind_(h: u64, sealed: [u8]) -> i32 {
             .None => OTHER,
             .Some(x) => {
                 let (e, own) = move x
-                let n = if !own { SAVE } else if e.deleted { MARKER } else if actlog.activity.is_record(e.id) { ACTIVITY } else { OTHER }
+                let n = if !own { SAVE } else if e.deleted { MARKER } else if actlog.activity.is_record(e.id) || e.id.starts_with("vulti-uses-") || e.id.starts_with("vulti-recent-") { ACTIVITY } else { OTHER }
                 mac.wire.wipe(mut e)
                 n
             },
@@ -32,24 +32,22 @@ fn record_kind_(h: u64, sealed: [u8]) -> i32 {
 
 fn opened(mut u: mac.session.Unlocked, sealed: [u8]) -> Option<(vault.entry.Entry, bool)> { try { .Some(u.session.open_record_cached(sealed)?) } catch { _ => .None } }
 
-/// A part whose records and retirements are longer than this as JSON may not be the last: they are cut at 64 KB or more. The batches do not count: one can name all there is.
-const LONG: u64 = 40000
-
 /// The records that `delta` (JSON) retires and this log has, of which neither the log nor the delta has a version of the same entry that is as new and stays, nor its deletion;
-/// and, of a long part, the saves whose entry is not here. As u8 0 and two lists of ids: the entries', and the saves'. Left out of what is applied, they come again with
-/// the next exchange. While there is one of the second list, no reading.
-pub fn too_early(h: u64, log: u64, delta: [u8], mut out: [u8]) -> i32 {
+/// and, unless the change is known to end with this part (`last`), the saves whose entry is not here. As u8 0 and two lists of ids: the entries', and the saves'. Left out of what is applied, they come again with
+/// the next exchange. While there is one of the second list, no reading; once the change is whole, those are applied first: a save may have gone into another entry, or nowhere.
+/// Not looked at: a record that does not open here.
+pub fn too_early(h: u64, log: u64, delta: [u8], last: bool, mut out: [u8]) -> i32 {
     let d = sync.Delta.parse(delta)
     let .Some(x) = move d else { return no_json_of(log, mut out) }
     defer unlock.cover_stack()
-    too_early_(h, log, x, mut out)
+    too_early_(h, log, x, last, mut out)
 }
 
 @inline(never)
-fn too_early_(h: u64, log: u64, d: sync.Delta, mut out: [u8]) -> i32 {
+fn too_early_(h: u64, log: u64, d: sync.Delta, last: bool, mut out: [u8]) -> i32 {
     let (entries, saves): (Vec<str>, Vec<str>) = ([], [])
     let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u| {
-        std.hot.try_with_box<sync.VaultLog, bool>(log, |l| { for g in early(mut u, l, d) { if g.save { saves.push(g.record.clone()) } else { entries.push(g.record.clone()) } }; true }) ?? false
+        std.hot.try_with_box<sync.VaultLog, bool>(log, |l| { for g in early(mut u, l, d, last) { if g.save { saves.push(g.record.clone()) } else { entries.push(g.record.clone()) } }; true }) ?? false
     }) ?? false
     if !there { return mac.held.CLOSED }
     let b = std.bytes.Bytes.new()
@@ -62,15 +60,13 @@ fn too_early_(h: u64, log: u64, d: sync.Delta, mut out: [u8]) -> i32 {
 /// One that goes: its record, its entry and how new.
 struct Goes { record: str, entry: str, at: u64, save: bool }
 
-fn early(mut u: mac.session.Unlocked, l: sync.VaultLog, d: sync.Delta) -> Vec<Goes> {
+fn early(mut u: mac.session.Unlocked, l: sync.VaultLog, d: sync.Delta, last: bool) -> Vec<Goes> {
     let out: Vec<Goes> = []
     let gone: std.BTreeSet<str> = std.BTreeSet.new()
     let goes: Vec<Goes> = []
     // The entries of those, and the newest version of each that stays.
     let stays: std.BTreeMap<str, Option<u64>> = std.BTreeMap.new()
-    let size: u64 = 0
     for r in d.retired {
-        size += r.id.len() + r.value.len() + 6
         let _ = gone.insert(r.id.clone())
         let .Some(held) = l.records.get_view(r.id) else { continue }
         let .Some(sealed) = held.sealed() else { continue }
@@ -83,22 +79,21 @@ fn early(mut u: mac.session.Unlocked, l: sync.VaultLog, d: sync.Delta) -> Vec<Go
     }
     if goes.is_empty() { return out }
     for t in d.records {
-        size += t.len() + 3
         let b = try { std.enc.hex_decode_vec(t)? } catch { std.Malformed { .. } => continue }
         if !gone.contains(std.enc.hex_str(std.crypto.sha256(b))) { stay(mut u, mut stays, b) }
     }
     // Most often what comes is there, and the log need not be looked through.
     let open = false
-    for g in goes { if too_soon(stays, g, size) { open = true } }
+    for g in goes { if too_soon(stays, g, last) { open = true } }
     if !open { return out }
     l.records.for_each { id, held => if !gone.contains(id) { if held.sealed() is .Some(b) { stay(mut u, mut stays, b) } } }
-    for g in goes { if too_soon(stays, g, size) { out.push(g.clone()) } }
+    for g in goes { if too_soon(stays, g, last) { out.push(g.clone()) } }
     out
 }
 
-fn too_soon(stays: std.BTreeMap<str, Option<u64>>, g: Goes, size: u64) -> bool {
+fn too_soon(stays: std.BTreeMap<str, Option<u64>>, g: Goes, last: bool) -> bool {
     let newest = stays.get_cloned(g.entry) ?? .None
-    if g.save { size > LONG && newest.is_none() } else { match newest { .Some(at) => at < g.at, .None => true } }
+    if g.save { !last && newest.is_none() } else { match newest { .Some(at) => at < g.at, .None => true } }
 }
 
 fn stay(mut u: mac.session.Unlocked, mut stays: std.BTreeMap<str, Option<u64>>, sealed: [u8]) {

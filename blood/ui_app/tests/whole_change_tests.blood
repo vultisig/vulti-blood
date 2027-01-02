@@ -1,0 +1,329 @@
+/// A change that goes in many parts: what a device shows behind each of them, and when the run ends early.
+namespace app.whole_change_tests
+
+const T0: u64 = 1766700000
+const MANY: u64 = 40
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn summary(o: app.setup_screens_tests.One) -> Vec<u8> { try { app.summary_of(o.w.s.open.stored.log)? } catch { app.call.Fault { .. } => [] } }
+
+/// How many of the logins are missing.
+fn missing(o: app.setup_screens_tests.One) -> u64 { let n: u64 = 0; for i in 0..MANY { if !app.auto_tests.there(o, "many$i.example") { n += 1 } }; n }
+fn new_ones(o: app.setup_screens_tests.One) -> u64 { let n: u64 = 0; for e in o.w.s.open.contents.entries { if e.host.starts_with("many") && e.password == "Test-2!new" { n += 1 } }; n }
+
+/// A login that is long known, and a save for it that waits, on both.
+fn waits(mut t: app.auto_tests.Three, how: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let e = app.core_tests.login("amber.example", "x", "Test-3!saved", "", T0 + 40)?
+    if how == "edit" { e.edit_of = .Some("x"); e.changes = ["password"] }
+    provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { t.a.w.s.open.propose(e, T0 + 50)? }
+    t.a.w.s.fill()
+    t.pass(12)
+    assert pending(t.a) == 1 && pending(t.b) == 1
+}
+fn pending(o: app.setup_screens_tests.One) -> u64 { o.w.s.open.contents.pending.len() }
+fn ambers(o: app.setup_screens_tests.One) -> u64 { let n: u64 = 0; for e in o.w.s.open.contents.entries { if e.host == "amber.example" && !e.deleted { n += 1 } }; n }
+/// What was saved is there: it waits still, or, where its login's deletion had come, it is a login of its own.
+fn has_save(o: app.setup_screens_tests.One) -> bool {
+    if pending(o) == 1 { return ambers(o) == 1 }
+    for e in o.w.s.open.contents.entries { if e.host == "amber.example" && !e.deleted && e.password == "Test-3!saved" { return true } }
+    false
+}
+/// On A the save is settled, and the login deleted.
+fn settled(mut t: app.auto_tests.Three, how: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let p = t.a.w.s.open.contents.pending[0]
+    let (record, id) = (p.record.clone(), p.matches[0].clone())
+    t.a.w.s.todo.push(.Settle { record, how: if how == "discard" { .Reject } else { .Update { id: id.clone() } } })
+    t.a.turn(t.wire)
+    assert pending(t.a) == 0 && ambers(t.a) == 1
+    t.a.w.s.todo.push(.Delete { id })
+    t.a.turn(t.wire)
+    assert ambers(t.a) == 0
+}
+
+/// A, B (and C) open and linked to A, with the same long logins; then A, whose link is set aside, changes all of them. What B had, and A's channel to it.
+fn changed(n: u64, save: str) -> (app.auto_tests.Three, Vec<u8>, app.Flow) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = if n == 3 { app.auto_tests.Three.made()? } else { app.auto_tests.Three.new(n, false)? }
+    errdefer app.auto_tests.Three.end(move t)
+    let all: Vec<vault.entry.Entry> = []
+    if !save.is_empty() { all.push(app.core_tests.login("amber.example", "x", "Test-1!old", "", T0)?) }
+    for i in 0..MANY { all.push(app.core_tests.login("many$i.example", "x", "Test-1!old", std.text.repeat("ab ", 5000), T0)?) }
+    t.a.w.s.change(move all, .Nothing)
+    t.a.turn(t.wire)
+    if n == 3 {
+        t.meet("Phone C", "Mac A")
+        t.pass(20)
+        assert missing(t.c) == 0
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(2)
+    }
+    t.meet("Phone B", "Mac A")
+    t.pass(20)
+    assert missing(t.b) == 0 && t.b.w.s.linked_to(1) && t.a.w.s.linked_to(2) && t.a.w.s.sharing.links.is_empty()
+    if !save.is_empty() { waits(mut t, save)? }
+    let had = summary(t.b)
+    let link = std.mem.replace(mut t.a.w.s.flow, app.Flow.new())
+    let edits: Vec<vault.entry.Entry> = []
+    for e in t.a.w.s.open.contents.entries { if e.host.starts_with("many") { let x = e.twin(); x.password = "Test-2!new"; x.updated_at = T0 + 1000; edits.push(move x) } }
+    assert edits.len() == MANY
+    t.a.w.s.change(move edits, .Nothing)
+    t.a.turn(t.wire)
+    assert new_ones(t.a) == MANY
+    if !save.is_empty() { settled(mut t, save) }
+    (move t, had, move link)
+}
+
+/// What a device that had `was` shows with the first `n` parts: how many of the logins.
+fn shown_after(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], n: u64) -> u64 needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let log = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(was, mut out))?
+    defer app.call.end(log)
+    for p in parts[0..n] { let _ = app.beside.apply(log, o.w.s.open.stored.vault, p)? }
+    let (b, _) = o.w.s.open.looked(log, o.now)?
+    let i = mac.wire.In.new(b)
+    let all = i.entries() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entries" } }
+    let out: u64 = 0
+    for e in all { if e.host.starts_with("many") && !e.deleted { out += 1 } }
+    out
+}
+
+test "a change of many parts: behind each of them every login is there, whoever gets them" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, _link) = changed(2, "")?
+        errdefer app.auto_tests.Three.end(move t)
+        let was = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(t.b.w.s.open.stored.log, mut out))?
+        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, false)?
+        assert parts.len() > 2
+        let all = ""
+        for n in 0..parts.len() + 1 { all.push("${shown_after(t.a, was, parts, n)?} ") }
+        let right = ""
+        for _ in 0..parts.len() + 1 { right.push("$MANY ") }
+        if all != right { std.sys.Stdio.eprintln("shown behind each part: $all"); assert false }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// The parts in the order of the log, each at most so long.
+fn in_log_order(o: app.setup_screens_tests.One, had: [u8], most: u64) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    app.listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(o.w.s.open.stored.log, had, most, mut out))?)?
+}
+
+/// The first `n` of them go from A to B, by the link that was set aside; then it ends.
+fn sends(mut t: app.auto_tests.Three, mut link: app.Flow, p: [u8]) needs { key_shares.Vc } fails { app.call.Fault } {
+    let d = app.link.message("delta")
+    d.log("delta", p)
+    provide { app.link.Wire(t.wire, "Mac A") } { link.ch.send(move d)? }
+}
+fn cut_behind(mut t: app.auto_tests.Three, mut link: app.Flow, parts: [Vec<u8>], n: u64) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    for p in parts[0..n] { sends(mut t, mut link, p)? }
+    t.b.turn(t.wire)
+    t.b.turn(t.wire)
+    let first = missing(t.b)
+    provide { app.link.Wire(t.wire, "Phone B") } { t.b.w.s.hang_up("bye") }
+    t.b.turn(t.wire)
+    std.num.max(first, missing(t.b))
+}
+/// B starts again from its disk, and C opens it.
+fn starts_again(mut t: app.auto_tests.Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Locked
+    let old = std.mem.replace(mut t.b.w, app.screens_tests.walk(move s))
+    old.s.close()
+    assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
+}
+
+test "parts in the order of the log, and the link ends behind any of them: every login is shown, after a start anew, and on a third device" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for most in [1u64 << 19, 1 << 16] {
+            for at in [1u64, 2, 99] {
+                let (t, had, link) = changed(3, "")?
+                errdefer app.auto_tests.Three.end(move t)
+                let l = move link
+                let parts = in_log_order(t.a, had, most)?
+                assert parts.len() > 2
+                let n = std.num.min(at, parts.len() - 1)
+                let first = cut_behind(mut t, mut l, parts, n)?
+                app.adding_tests.lock(mut t.c, t.wire)
+                starts_again(mut t)
+                let again = missing(t.b)
+                assert missing(t.c) == 0 || again != 0
+                for _ in 0..12 { t.b.now += 1; t.c.now += 1; t.b.turn(t.wire); t.c.turn(t.wire) }
+                let third = missing(t.c)
+                if first + again + third != 0 { std.sys.Stdio.eprintln("missing behind part $n of ${parts.len()}: $first, after a start $again, on the third $third"); assert false }
+                // The rest comes when the two meet.
+                t.meet("Phone B", "Mac A")
+                t.pass(20)
+                assert new_ones(t.b) == MANY && missing(t.b) == 0 && new_ones(t.a) == MANY
+                t.end()
+            }
+        }
+    } catch { e => why(e) } }
+}
+
+/// B alone, some seconds.
+fn b_waits(mut t: app.auto_tests.Three, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..n { t.a.now += 1; t.b.now += 1; t.c.now += 1; t.b.turn(t.wire) } }
+
+test "a save that was settled and its login deleted within a long change: it stays deleted, in whatever order the parts come and however long between them" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for save in ["update", "edit", "discard"] {
+            for how in ["log order", "then quiet", "records first", "retired first"] {
+                let (t, had, link) = changed(2, save)?
+                errdefer app.auto_tests.Three.end(move t)
+                let l = move link
+                let all = app.parts_for(t.a.w.s.open.stored.log, had)?
+                let parts = if how == "log order" || how == "then quiet" { in_log_order(t.a, had, 1 << 19)? } else { app.in_order(t.a.w.s, all, how == "retired first")? }
+                assert parts.len() > 2
+                for p in parts { sends(mut t, mut l, p)?; b_waits(mut t, 2); assert missing(t.b) == 0 }
+                if how == "then quiet" { assert t.b.w.s.is_half(); b_waits(mut t, 2); assert t.b.w.s.is_half() && ambers(t.b) == 1 }
+                // The link is A's again: it says what stands behind the parts, or answers.
+                let old = std.mem.replace(mut t.a.w.s.flow, move l)
+                old.end()
+                t.pass(12)
+                let (n, w) = (ambers(t.b), pending(t.b))
+                if n != 0 || w != 0 || t.b.w.s.is_half() || ambers(t.a) != 0 || pending(t.a) != 0 || new_ones(t.b) != MANY || missing(t.b) != 0 { std.sys.Stdio.eprintln("$how, $save: $n again, $w wait, new ${new_ones(t.b)}, missing ${missing(t.b)}, half ${t.b.w.s.is_half()}"); assert false }
+                assert app.fetching.changes(app.parts_for(t.a.w.s.open.stored.log, summary(t.b))?[0])? == 0
+                t.end()
+            }
+        }
+    } catch { e => why(e) } }
+}
+
+test "the same, and the link ends: the save is there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, link) = changed(2, "update")?
+        errdefer app.auto_tests.Three.end(move t)
+        let l = move link
+        assert cut_behind(mut t, mut l, in_log_order(t.a, had, 1 << 19)?, 1)? == 0
+        assert has_save(t.b) && !t.b.w.s.is_half()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a locked device has the first part of a long change, in the order of the log: at the unlock every login is there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, _link) = changed(3, "")?
+        errdefer app.auto_tests.Three.end(move t)
+        let parts = in_log_order(t.a, had, 1 << 19)?
+        provide { app.link.Wire(t.wire, "Phone B") } { t.b.w.s.hang_up("bye") }
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        assert provide { app.device.Memory(t.b.f) } { app.beside.take_records(parts[0]) } > 0
+        assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
+        let (b, n) = (missing(t.b), new_ones(t.b))
+        for _ in 0..8 { b_waits(mut t, 1); t.c.turn(t.wire) }
+        if b != 0 || missing(t.c) != 0 { std.sys.Stdio.eprintln("missing at the unlock $b, with $n new; on the third ${missing(t.c)}"); assert false }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a locked device sends what is retired behind all records" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, _link) = changed(2, "")?
+        errdefer app.auto_tests.Three.end(move t)
+        let was = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(t.b.w.s.open.stored.log, mut out))?
+        let parts = app.retired_last(app.parts_for(t.a.w.s.open.stored.log, had)?)?
+        assert parts.len() > 2
+        for n in 0..parts.len() + 1 { assert shown_after(t.a, was, parts, n)? == MANY }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a long change came whole while the vault was locked: a save that was settled and its login, deleted, are not there at the unlock; of its first part alone every login is there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for save in ["update", "edit", "discard"] {
+            for whole in [true, false] {
+                let (t, had, _link) = changed(3, save)?
+                errdefer app.auto_tests.Three.end(move t)
+                let parts = in_log_order(t.a, had, 1 << 19)?
+                provide { app.link.Wire(t.wire, "Phone B") } { t.b.w.s.hang_up("bye") }
+                app.adding_tests.lock(mut t.b, t.wire)
+                app.adding_tests.lock(mut t.c, t.wire)
+                let n = if whole { parts.len() } else { 1 }
+                for p in parts[0..n] { assert provide { app.device.Memory(t.b.f) } { app.beside.take_records(p) } > 0 }
+                assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
+                let (short, again, wait) = (missing(t.b), ambers(t.b), pending(t.b))
+                if short != 0 || whole && (again, wait) != (0u64, 0u64) || !whole && !has_save(t.b) { std.sys.Stdio.eprintln("$save, whole $whole: missing $short, of it $again, waiting $wait"); assert false }
+                t.end()
+            }
+        }
+    } catch { e => why(e) } }
+}
+
+test "a locked device sends its parts marked, and the open one that gets them reads when the last has come" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, _link) = changed(2, "update")?
+        errdefer app.auto_tests.Three.end(move t)
+        let parts = app.retired_last(app.parts_for(t.a.w.s.open.stored.log, had)?)?
+        let early = app.aside.Early {}
+        for i in 0..parts.len() {
+            let last = i + 1 == parts.len()
+            let m = app.link.In { fields: [if last { ("last", std.bytes.of_str("1")) } else { ("more", std.bytes.of_str("2")) }], att: .Some(("delta", parts[i].clone())) }
+            provide { app.device.Memory(t.b.f) } { app.auto.took_part(mut t.b.w.s, mut early, m)? }
+            assert early.on(t.b.w.s) == !last && early.any() == !last
+        }
+        t.b.turn(t.wire)
+        assert ambers(t.b) == 0 && pending(t.b) == 0 && missing(t.b) == 0 && new_ones(t.b) == MANY
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a change of a few records: all but the activity goes first and in one delta, with what is retired and what is deleted; the activity behind it, each alone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, _, _link) = changed(2, "update")?
+        errdefer app.auto_tests.Three.end(move t)
+        let had = summary(t.a)
+        let (all, id): (Vec<vault.entry.Entry>, str) = ([], "")
+        for e in t.a.w.s.open.contents.entries {
+            if e.host == "many0.example" { let x = e.twin(); x.password = "Test-4!newest"; x.updated_at = T0 + 2000; id = x.id.clone(); all.push(move x) }
+            if e.host == "many1.example" { let x = e.twin(); x.deleted = true; x.updated_at = T0 + 2000; all.push(move x) }
+        }
+        t.a.w.s.now = t.a.now
+        t.a.w.s.use_now(id)
+        let uses = t.a.w.s.uses_to_share(id)
+        let n = uses.len()
+        for e in uses { all.push(e.clone()) }
+        assert all.len() == 2 + n && n > 0
+        t.a.w.s.change(move all, .Nothing)
+        t.a.turn(t.wire)
+        let whole = app.parts_for(t.a.w.s.open.stored.log, had)?
+        assert whole.len() == 1
+        for first in [false, true] {
+            let parts = app.in_order(t.a.w.s, whole, first)?
+            assert parts.len() > 1
+            let kinds: Vec<Vec<u64>> = []
+            for i in 0..parts.len() {
+                let m = app.link.read(parts[i])?
+                assert app.has_retired(m) == (i == 0) && m.has("batches") == (i == 0)
+                kinds.push([app.rank_of(t.a.w.s.open.unlocked, x)? for x in m.raws("records")])
+            }
+            kinds[0].sort()
+            assert kinds[0] == [0u64, 1]
+            for k in kinds[1..] { assert k == [2u64] }
+        }
+        // Nothing of the activity, or nothing else: as it is.
+        let small = std.bytes.of_str("no json")
+        assert app.small_first(t.a.w.s.open.unlocked, small)? == [small.clone()]
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a device that says more follow and sends something else: the change is not taken as whole, and the other one asks" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, link) = changed(2, "update")?
+        errdefer app.auto_tests.Three.end(move t)
+        let l = move link
+        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true)?
+        for more in [true, false] {
+            let m = app.link.message(if more { "delta" } else { "fp" })
+            if more { m.log("delta", parts[0]); m.num("more", app.aside.OPEN) } else { m.bytes("fp", [1u8; 32]) }
+            provide { app.link.Wire(t.wire, "Mac A") } { l.ch.send(move m)? }
+            t.b.turn(t.wire)
+            assert t.b.w.s.is_half() && missing(t.b) == 0 && ambers(t.b) == 1
+        }
+        b_waits(mut t, 4)
+        assert t.b.w.s.is_half() && t.b.w.s.flow.early.asked != 0
+        let old = std.mem.replace(mut t.a.w.s.flow, move l)
+        old.end()
+        t.pass(12)
+        assert ambers(t.b) == 0 && pending(t.b) == 0 && missing(t.b) == 0 && new_ones(t.b) == MANY && !t.b.w.s.is_half()
+        t.end()
+    } catch { e => why(e) } }
+}

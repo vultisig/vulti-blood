@@ -546,7 +546,7 @@ fn long(mut o: app.setup_screens_tests.One, site: str, user: str, n: u64) needs 
 fn on_the_way(o: app.setup_screens_tests.One, was: [u8], had: [u8], host: str) -> (u64, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } {
     let all: Vec<str> = []
     try {
-        let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?)?
+        let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?, false)?
         for n in 0..parts.len() + 1 { all.push(shows_after(o, was, parts, n, host)?) }
         (parts.len(), all)
     } catch { e => (0, ["${e.why}"]) }
@@ -838,8 +838,8 @@ test "a change of the sharing that comes in parts, of which the first ends the r
             if state(t.b).members.is_empty() { without += 1 }
             assert app.auto_tests.steps(t.b) == "kept "
         }
-        // So it was: a moment in which the vault had no record of the sharing at all.
-        assert without > 0 && state(t.b).members.len() == 1
+        // The record of before stays until the new one has come.
+        assert without == 0 && state(t.b).members.len() == 1
         t.pass(3)
         assert !hears(mut e, t.wire).0.contains("share_removed")
         assert hears_as(mut t, mut e, "Phone B", "a1a1", mine).contains("share_package ")

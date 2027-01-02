@@ -56,6 +56,7 @@ const BLOB_MOST: u64 = (1 << 24) + 4096
 @derive(Copy, Eq) enum After { Nothing, Serve, Answer, Member }
 
 pub struct Run {
+    early: app.aside.Early = app.aside.Early {}
     inventory_sent: bool = false
     offered: Vec<str> = []
     received: Vec<str> = []
@@ -628,11 +629,12 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
             let .Some(got) = move came else { break }
             let m = move got
             defer m.wipe()
+            if r.early.is_over() && m.t() != "records" { early_ends(s, mut r)? }
             step(mut s, mut r, m)?
             if n == 15 { s.more = true }
         }
         if s.saving() || r.after != .Nothing { }
-        else if r.step == .Kept { kept(mut s, mut r)? }
+        else if r.step == .Kept { early_waits(mut s, mut r)?; kept(mut s, mut r)? }
         else if r.step != .Over && s.now >= r.until && r.step != .Yield { fail app.call.Fault { tag: app.call.OTHER, why: "Timed out" } }
     }
     // Nobody is told why: the other device, or this one, tries again.
@@ -1001,7 +1003,7 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
             send_parts(s, mut r)?
         }
         "log_more" => if r.heard_summary { r.theirs.add(ids_of(m.log("summary")?)); send_parts(s, mut r)? }
-        "records" => took_records(mut s, m.log("delta")?)?
+        "records" => took_part(mut s, mut r.early, m)?
         "blob_have" => if !elsewhere(r) { inventory(mut s, mut r, m)? }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
         "blob" | "blob_none" => file_came(mut s, mut r, m)
@@ -1133,15 +1135,17 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
 fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let theirs = r.theirs.whole()
     let parts: Vec<Vec<u8>> = []
-    if opened(s) { parts = app.in_order(s, app.parts_for(s.open.stored.log, theirs)?)? }
+    let open = opened(s)
+    if open { parts = app.in_order(s, app.parts_for(s.open.stored.log, theirs)?, false)? }
     else {
         let there = app.beside.held()
-        if move there is .Some(x) { let h = move x; defer h.end(); parts = app.parts_for(h.log, theirs)? }
+        if move there is .Some(x) { let h = move x; defer h.end(); parts = app.retired_last(app.parts_for(h.log, theirs)?)? }
     }
-    for p in parts {
-        if is_empty(p) { continue }
+    parts.retain { p => !is_empty(p) }
+    for i in 0..parts.len() {
         let m = app.link.message("records")
-        m.log("delta", p)
+        m.log("delta", parts[i])
+        if i + 1 == parts.len() { m.num("last", 1) } else { m.num("more", if open { app.aside.OPEN } else { app.aside.LOCKED }) }
         r.ch.send(move m)?
     }
 }
@@ -1156,11 +1160,37 @@ fn is_empty(delta: [u8]) -> bool {
 
 /// Records from another device: into the open vault, or beside it for the next unlock.
 fn took_records(mut s: app.App, delta: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let m = app.link.In { fields: [("last", std.bytes.of_str("1"))], att: .Some(("delta", delta.to_vec())) }
+    took_part(mut s, mut app.aside.Early {}, m)?
+}
+fn took_part(mut s: app.App, mut early: app.aside.Early, m: app.link.In) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let delta = m.log("delta")?
     if is_empty(delta) { return }
-    if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
-    if app.beside.apply(s.open.stored.log, s.open.stored.vault, app.aside.take(mut s, delta)?)? == 0 { return }
+    if !opened(s) { early = app.aside.Early {}; if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
+    let (u, log, vault) = (s.open.unlocked, s.open.stored.log, s.open.stored.vault)
+    let was = s.log_version()
+    let rest = app.aside.take(mut s, delta)?
+    let (now, last) = app.aside.in_time(mut early, u, log, m, rest, s.now)?
+    let _ = app.beside.apply(log, vault, now)?
+    if last { app.aside.settle(mut early, u, log, vault)? }
+    if s.log_version() == was { return }
     s.synced_at = s.now
     app.sharing.again(mut s, .None)
+}
+/// As `App.run_waits` and, behind the last part, `App.run_ends`.
+fn early_waits(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !r.early.any() { return }
+    if !opened(s) { r.early = app.aside.Early {}; return }
+    match r.early.waits(s.now) {
+        .No => (),
+        .Ask => { r.early.asked = s.now; r.said = .None; announce(mut s, mut r)? }
+        .Whole => early_ends(s, mut r)?,
+        .Gone => r.early = app.aside.Early {},
+    }
+}
+fn early_ends(s: app.App, mut r: Run) fails { app.call.Fault } {
+    if !opened(s) { r.early = app.aside.Early {}; return }
+    app.aside.settle(mut r.early, s.open.unlocked, s.open.stored.log, s.open.stored.vault)?
 }
 
 // -------------------------------------------------- open, serving a locked one

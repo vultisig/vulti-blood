@@ -341,7 +341,7 @@ last session: a refused save counts as told~app/core/session.blood~s/^fn Open.un
 last session: the roster keeps its own time~app/core/places.blood~s/"main.roster.json", "main.done.json", "main.alone.bin", "passkeys.json"/"main\/done.json", "main\/done.json", "main\/alone.bin", "passkeys.json"/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 shown first: the other device waits for this disk~app/saves.blood~s/^        s.tell_own()$//~a change is shown here
-shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.is_running("write") || s.came.is_some() || s.todo.any({ d =>.*$//~a device shows what came
+shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.is_running("write") || s.came.is_some() || .*$//~a device shows what came
 shown first: the window writes for the agent~app/screens/d_ssh.blood~s/^    let _ = s.start(.App, .Agent { .*$/    let _ = app.ssh.keep(s.open)/~the window's own thread writes nothing
 shown first: a use is a whole save~app/saves.blood~s/^    if then is .Used {$/    if false {/~the window's own thread writes nothing
 shown first: Get's store is made anew for each use~app/saves.blood~s/^    if s.quick_of == before .*$//~the window's own thread writes nothing
@@ -349,9 +349,21 @@ shown first: what is owed is not written at Lock~app/jobs.blood~s/if o.owes || !
 shown first: Get's store does not wait for the agent's list~app/work.blood~s/^    if s.system.ssh.of != s.open.version { return }$//~Get's store waits for the agent's list
 shown first: a use moves one on without the other~app/saves.blood~s/^    if s.quick_of == before \&\& s.system.ssh.of == before {/    if s.quick_of == before {/~Get's store waits for the agent's list
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
-waits: it goes by its size as the others~app/flow.blood~s/^    if s.open.contents.pending.is_empty() { return if few/    if true { return if few/~what waits for the owner goes to another device behind
-waits: of many parts it stays in its own~app/flow.blood~s/^        if go.is_empty() { continue }$/        if go.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
-aside: not in a session~app/core/auto.blood~s/app.aside.take(mut s, delta)?)? == 0/delta)? == 0/~a change that comes from another device before its login
+waits: it goes by its size as the others~app/flow.blood~s/^    if s.open.contents.pending.is_empty() { return those }$/    if true { return those }/~what waits for the owner goes to another device behind
+waits: of many parts it stays in its own~app/flow.blood~s/kinds\[if waits.contains(x) { WAITS_LAST } else if first/kinds[if first/~what waits for the owner goes to another device behind
+long change: what is retired goes first to everybody~app/flow.blood~s/^        if i == 1 \&\& !first {.*$//; s/^    if first { for m in gone/    if true { for m in gone/~a change of many parts: behind each
+long change: what is deleted goes with the records~app/flow.blood~s/^        return std.num.max(got, 0).to_u64()$/        return if got == 1 { 0u64 } else { std.num.max(got, 0).to_u64() }/~a change of a few records: all but the activity
+long change: whatever is retired goes in at once~app/core/aside.blood~s/^    if entries.is_empty() \&\& saves.is_empty() { return/    if true { return/~parts in the order of the log, and the link
+long change: a save that was settled is not kept for the end~app/core/aside.blood~s/^    for d in saves { let _ = app.beside.apply(log, vault, d)? }$//~a save that was settled and its login deleted
+long change: it is read between the parts~app/flow.blood~s/^pub fn App.is_half(s: App) -> bool {.*$/pub fn App.is_half(_s: App) -> bool { false }/~a save that was settled and its login deleted
+long change: nobody asks when it is quiet~app/core/aside.blood~s/^    if e.asked == 0 { return .Ask }$/    if e.asked == 0 { return .No }/~a save that was settled and its login deleted
+long change: what came to a locked device goes in as it is~app/core/beside.blood~s/app.aside.of_inbox(unlocked, s.log, rest)?/rest/~a locked device gets the first part
+long change: a whole one that came to a locked device counts as cut~app/core/aside.blood~s/^    if entries.is_some() { rest } else { delta.to_vec() }$/    rest/~a long change came whole while the vault was locked
+long change: a locked device sends it in the order of the log~app/flow.blood~s/^    if parts.len() < 2 || !is_any_retired(parts)? { return parts.to_vec() }$/    if true { return parts.to_vec() }/~a locked device sends what is retired behind
+long change: marked parts are read at once~app/core/aside.blood~s/^    if more == LOCKED { e.unread = true }$//~a locked device sends its parts marked
+long change: another message ends a marked run~app/core/aside.blood~s/{ e.any() \&\& !e.marked }/{ e.any() }/~says more follow and sends something else
+long change: which part is the last is not heard~app/core/aside.blood~s/^    app.link.one(m, "last") || e.counted/    e.counted/~a locked device sends its parts marked
+aside: not in a session~app/core/auto.blood~s/^    let rest = app.aside.take(mut s, delta)?$/    let rest = delta.to_vec()/~a change that comes from another device before its login
 aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login
 aside: not at the unlock~app/core/beside.blood~s/let (rest, apart) = app.aside.parted(unlocked, \(delta_of.*\))?$/let (rest, apart): (Vec<u8>, Vec<Vec<u8>>) = (\1, [])/~a change that comes from another device before its login
 aside: the file goes with the first save~app/core/beside.blood~s/if apart.is_empty() { .Some(b) } else { .None }$/.Some(b)/~a change that comes from another device before its login
