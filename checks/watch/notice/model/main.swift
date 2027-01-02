@@ -24,6 +24,23 @@ func ok(_ what: String, _ yes: Bool) { checks += 1; if !yes { wrong += 1; print(
     let n = Called.told.count
     ok("woken again with an identity there", await looks { SystemLink.changed?(); e.hooks.changed(); m.phase(.background) } == 0 && e.identity() == nil && Called.told.count == n)
     ok("in front again", await looks { m.phase(.active) } > 0 && e.identity() != nil)
+    // Held to what a notice named.
+    func may() -> [String] { ["cosign_unlock", "cosign_code", "cosign_pieces", "cosign_enroll"].filter { e.hooks.allows($0) } }
+    func again(_ o: Called.Opening) async { m.phase(.background); Called.next = o; m.phase(.active); await settle() }
+    ok("by hand, all", may().count == 4 && !m.ended)
+    await again(.notice(.code)); ok("by a notice, its thing", may() == ["cosign_code"] && e.identity() != nil && !m.ended)
+    let joins = await e.hooks.ask("Another"); ok("nobody joins by it", joins == nil)
+    e.hooks.event(.refused(asker: 1, reason: "far")); ok("a no is no answer", may() == ["cosign_code"])
+    e.hooks.event(.code(asker: 1)); ok("once, at once", may().isEmpty && e.identity() == nil); await settle(); ok("and the page says so", m.ended && !m.ready)
+    m.phase(.inactive); m.phase(.active); await settle(); ok("the wrist up again is no new opening", may().isEmpty && m.ended)
+    await again(.hand); ok("by hand again", may().count == 4 && !m.ended && e.identity() != nil)
+    e.hooks.event(.unlocked(asker: 1)); await settle(); ok("by hand an answer ends nothing", may().count == 4 && !m.ended)
+    // Not known at first.
+    let h = WatchLink.heres; await again(.unsaid); ok("until it is known, nothing", may().isEmpty && e.identity() == nil && WatchLink.heres == h)
+    m.tapped(.unlock); ok("a tap after all", may() == ["cosign_unlock"]); try? await Task.sleep(nanoseconds: 1_200_000_000); ok("stays one", may() == ["cosign_unlock"] && WatchLink.heres == h + 1)
+    await again(.unsaid); try? await Task.sleep(nanoseconds: 1_200_000_000); await settle(); ok("no tap in a second: by hand", may().count == 4 && WatchLink.heres == h + 2)
+    m.tapped(nil); ok("a notice that names nothing allows nothing", may().isEmpty && m.ended)
+    await again(.unsaid); await again(.notice(.unlock)); try? await Task.sleep(nanoseconds: 1_200_000_000); ok("an opening before this one decides nothing", may() == ["cosign_unlock"])
 }
 await all()
 print("notice, the model: \(checks) checks, \(wrong) wrong"); exit(wrong == 0 ? 0 : 1)

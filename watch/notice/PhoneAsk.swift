@@ -42,3 +42,30 @@ struct PhoneAsk: Sendable, Equatable {
         }
     }
 }
+
+/// What the watch answers, by how its app came to the front. By hand: everything, as ever. By a notice: the one thing that it named, once, within the time that the phone
+/// holds its ask; then nothing, until the app is opened again.
+enum Held: Sendable, Equatable {
+    case all, only(PhoneAsk.Thing, until: Double), nothing
+
+    /// `ask`: what the phone's message is called (`CosignerServe.asks`). Joining again and the pieces belong to an app that was opened by hand.
+    func allows(_ ask: String, at now: Double) -> Bool {
+        switch self {
+        case .all: return true
+        case .only(.unlock, let until): return ask == "cosign_unlock" && now < until
+        case .only(.code, let until): return ask == "cosign_code" && now < until
+        case .nothing: return false
+        }
+    }
+    /// Whether a session may be opened at all.
+    func open(at now: Double) -> Bool {
+        switch self {
+        case .all: return true
+        case .only(_, let until): return now < until
+        case .nothing: return false
+        }
+    }
+    /// It has answered.
+    var answered: Held { self == .all ? .all : .nothing }
+    static func tapped(_ thing: PhoneAsk.Thing, _ now: Double) -> Held { .only(thing, until: now + PhoneAsk.holds) }
+}

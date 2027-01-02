@@ -19,6 +19,12 @@ ok("and then none, however long", !p.takes(now + 1000) && !p.takes(now + 1e6))
 p = PhoneAsk.Pace(); ok("no more than that is no matter", (0..<20).allSatisfy { p.takes(now + Double($0) * 151) } )
 p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9, now + 9e9]); ok("a clock set back does not open it", !p.takes(now))
 p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9]); ok("nor shut it for long", p.takes(now) && p.takes(now + 301) && p.takes(now + 302))
+// ---- held to one thing
+let u = Held.tapped(.unlock, now), cd = Held.tapped(.code, now), names = ["cosign_unlock", "cosign_code", "cosign_pieces", "cosign_enroll", "", "anything"]
+func may(_ h: Held, _ t: Double) -> [String] { names.filter { h.allows($0, at: t) } }
+ok("by hand, all", may(.all, now) == names && Held.all.open(at: now) && Held.all.answered == .all)
+ok("an unlock alone", may(u, now + 29.9) == ["cosign_unlock"] && u.open(at: now + 29.9)); ok("a code alone", may(cd, now + 29.9) == ["cosign_code"])
+ok("for its time", may(u, now + 30).isEmpty && !u.open(at: now + 30)); ok("once", may(u.answered, now).isEmpty && !cd.answered.open(at: now) && Held.nothing.answered == .nothing)
 ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t": "over"]) == nil && PhoneAsk.over(m) == nil)
 
 // ---- what the watch does with it
@@ -26,7 +32,7 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
 @MainActor func all() async {
     let c = UNUserNotificationCenter.current(), s = WCSession.default, link = SystemLink(), called = Called()
     func says(_ m: [String: Any]) async { link.session(s, didReceiveUserInfo: m); await settle() }
-    func forget() { for k in ["helping", "notices", "noticesOver"] { UserDefaults.standard.removeObject(forKey: k) } }
+    func forget() { for k in ["helping", "notices", "noticesOver", "notice"] { UserDefaults.standard.removeObject(forKey: k) } }
     func fresh() { UserDefaults.standard.removeObject(forKey: "notices"); UserDefaults.standard.removeObject(forKey: "noticesOver") }
     func while_() async { try? await Task.sleep(nanoseconds: 2_300_000_000); await settle() }
     forget()
@@ -47,6 +53,21 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     await says(["t": "over", "id": "a2"]); ok("its own end takes it away", c.shown.isEmpty)
     await says(ask(ago: 31)); ok("one that lay about", c.shown.isEmpty)
     await says(ask("a3", "everything")); await says([:]); await says(ask(t: "offer")); ok("nothing else shows anything", c.shown.isEmpty)
+
+    // Who opened the app?
+    func is_(_ o: Called.Opening, _ t: PhoneAsk.Thing?) -> Bool { switch o { case .hand: return false; case .notice(let x): return x == t; case .unsaid: return t == nil } }
+    func hand(_ o: Called.Opening) -> Bool { if case .hand = o { return true }; return false }
+    func aged(_ s: Double) { var r = UserDefaults.standard.dictionary(forKey: "notice")!; r["at"] = Date().timeIntervalSince1970 - s; UserDefaults.standard.set(r, forKey: "notice") }
+    fresh(); _ = Called.opening(); ok("by hand", hand(Called.opening()))
+    await says(ask("o1", "code")); ok("beside a notice of now it is held to it", is_(Called.opening(), .code)); ok("once", hand(Called.opening()))
+    await says(ask("o2")); await says(["t": "over", "id": "o2"]); ok("one that was ended holds nobody", hand(Called.opening()))
+    await says(ask("o3")); aged(61); ok("an old one: not known yet", is_(Called.opening(), nil)); fresh()
+    await says(ask("o4", "code")); called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!)) {}; await settle()
+    ok("a tap is told to the model, with its thing", WatchModel.one.taps == [.code]); ok("and before the app is in front too", is_(Called.opening(), .code)); ok("for one opening", hand(Called.opening()))
+    await says(ask("o5", "code")); _ = Called.opening(); WKApplication.shared().applicationState = .active; called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!)) {}; await settle()
+    WKApplication.shared().applicationState = .background; ok("a tap told when the app was in front already is for that opening", hand(Called.opening()) && WatchModel.one.taps == [.code, .code])
+    called.userNotificationCenter(c, didReceive: UNNotificationResponse()) {}; await settle(); ok("one that says nothing, as nothing", WatchModel.one.taps.count == 3 && WatchModel.one.taps.last! == nil)
+    c.removeAllDeliveredNotifications(); try? await Task.sleep(nanoseconds: 4_100_000_000)
 
     // The fourth in five minutes, and who opened the app.
     fresh(); for i in 0..<3 { await says(ask("p\(i)")); ok("notice \(i + 1)", c.shown.first?.identifier == "p\(i)") }

@@ -4,9 +4,9 @@
 @MainActor
 final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     private static weak var one: Called?
-    private static let helps = "helping", times = "notices", quiet = "noticesOver"
+    private static let helps = "helping", times = "notices", quiet = "noticesOver", last = "notice"
     /// A notice was tapped, or the app came to the front, a moment ago: which of the two opened it is known once both could have been said.
-    private var tapped = Date.distantPast
+    private var tapped = Date.distantPast, tappedFor: PhoneAsk.Thing?
     private static let moment = 2.0
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
@@ -31,6 +31,24 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
+    enum Opening { case hand, notice(PhoneAsk.Thing), unsaid }
+    /// The app comes to the front: who opened it? A notice of the last minute holds it to its thing, whether it was tapped or the app was opened beside it. Where an older one
+    /// was never ended, the system's word of a tap is waited for (`WatchModel.tapped`).
+    static func opening() -> Opening {
+        if let one, let thing = one.tappedFor, Date().timeIntervalSince(one.tapped) < 2 * moment { one.tappedFor = nil; return .notice(thing) }
+        guard let r = UserDefaults.standard.dictionary(forKey: last) else { return .hand }
+        UserDefaults.standard.removeObject(forKey: last)
+        guard let thing = (r["for"] as? String).flatMap(PhoneAsk.Thing.init), let at = r["at"] as? Double else { return .hand }
+        let now = Date().timeIntervalSince1970
+        return at <= now && now - at < 60 ? .notice(thing) : .unsaid
+    }
+    private func opened(by thing: PhoneAsk.Thing?) {
+        // For the opening that is still to come; one that has been is told here. A tap counts for one opening alone.
+        tapped = Date(); tappedFor = WKApplication.shared().applicationState == .active ? nil : thing
+        UserDefaults.standard.removeObject(forKey: Self.last)
+        WatchModel.one.tapped(thing)
+    }
+
     /// By hand, and not by a notice: then the phone may be heard again.
     private func opened() {
         guard pace != PhoneAsk.Pace() else { return }
@@ -51,11 +69,16 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     }
     private func heard(_ ask: PhoneAsk?, _ over: String?) {
         let center = UNUserNotificationCenter.current()
-        if let over { center.removeDeliveredNotifications(withIdentifiers: [over]) }
+        if let over {
+            center.removeDeliveredNotifications(withIdentifiers: [over])
+            if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over { UserDefaults.standard.removeObject(forKey: Self.last) }
+        }
         // In front it answers as always. One that helps nobody has nothing to show.
         if let ask, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first, may() {
             let c = UNMutableNotificationContent()
             c.title = ask.line(DeviceNames.display(phone)); c.body = tr("Tap to approve"); c.sound = .default
+            c.userInfo = ["for": ask.thing.rawValue]
+            UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970] as [String: Any], forKey: Self.last)
             // One at a time.
             center.removeAllDeliveredNotifications()
             giving += 1
@@ -80,9 +103,10 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([]) }
-    /// The tap has opened the app: that is all it does.
+    /// The tap has opened the app, and the app answers the one thing (`Held`).
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
-        Task { @MainActor in Called.one?.tapped = Date() }
+        let thing = (response.notification.request.content.userInfo["for"] as? String).flatMap(PhoneAsk.Thing.init)
+        Task { @MainActor in Called.one?.opened(by: thing) }
         done()
     }
 }

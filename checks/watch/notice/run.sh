@@ -1,7 +1,7 @@
 #!/bin/sh
 # run.sh VULTI [broken]      the watch's notice (watch/notice) without a watch. VULTI: a checkout of vultisig/vulti at v26.9, only read. On the PATH: Swift 6.4, Python 3.
 # 1. put.py goes onto that checkout, after project.py in both its forms, once and not twice; the word lists of the watch find its texts. 2. Its own Swift, with stand-ins
-# for Apple's parts, does what it should (main.swift, model/main.swift). `broken`: nineteen broken copies, each has to be caught. That the whole app compiles, that a transfer wakes a
+# for Apple's parts, does what it should (main.swift, model/main.swift). `broken`: the broken copies below, each has to be caught. That the whole app compiles, that a transfer wakes a
 # watch and that the system shows the notice, only a Mac and a watch say.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$here/../../..; vulti=$(cd "${1:?a checkout of vultisig/vulti at v26.9}" && pwd); n=$root/watch/notice
@@ -13,17 +13,18 @@ for how in "--rust" "--floor 10.4"; do
     if python3 "$n/put.py" "$w" > /dev/null 2>&1; then echo "WRONG: put twice"; exit 1; fi
     for f in "$w"/apple/Watch/*.swift; do swiftc -frontend -parse -swift-version 5 "$f"; done
     python3 "$root/watch/words-watch-local.py" "$w" -o "$d/words" > "$d/said" 2>&1 || { tail -5 "$d/said"; exit 1; }
-    for l in "$d"/words/words/*.json; do grep -q "Tap to approve" "$l" && grep -q "is asking to unlock Vulti" "$l" && grep -q "is asking for a code" "$l" || { echo "WRONG: $l lacks a text"; exit 1; }; done; rm -rf "$d/words"
+    for l in "$d"/words/words/*.json; do grep -q "Tap to approve" "$l" && grep -q "is asking to unlock Vulti" "$l" && grep -q "is asking for a code" "$l" && grep -q "Request ended. Open Vulti again" "$l" || { echo "WRONG: $l lacks a text"; exit 1; }; done; rm -rf "$d/words"
 done
 build() { # the folder with the two files -> $d/run
     { echo 'import Foundation'; cat "$1/PhoneAsk.swift"; grep -v '^    @objc(' "$1/Called.swift"; } > "$d/Notice.swift"
-    swiftc -swift-version 5 -parse-as-library -module-name N -emit-module -emit-module-path "$d/N.swiftmodule" "$d/Notice.swift" "$here/StandIns.swift" > /dev/null 2>&1 || :
-    swiftc -swift-version 5 "$d/Notice.swift" "$here/StandIns.swift" "$here/main.swift" -o "$d/run" 2> "$d/errors" || { grep error "$d/errors" | head -12; return 1; }
+    swiftc -swift-version 5 -parse-as-library -module-name N -emit-module -emit-module-path "$d/N.swiftmodule" "$d/Notice.swift" "$here/System.swift" "$here/StandIns.swift" > /dev/null 2>&1 || :
+    swiftc -swift-version 5 "$d/Notice.swift" "$here/System.swift" "$here/StandIns.swift" "$here/main.swift" -o "$d/run" 2> "$d/errors" || { grep error "$d/errors" | head -12; return 1; }
 }
 # WatchModel.swift, and what its guard stands on: an offer without an identity ends before the store is asked.
 model() { # a WatchModel.swift -> $d/model
     { echo 'import Foundation'; grep -vE '^import (LocalAuthentication|SwiftUI|WatchKit)$' "$1"; } > "$d/WatchModel.swift"
-    swiftc -swift-version 5 "$d/WatchModel.swift" "$here/ModelStandIns.swift" "$here/model/main.swift" -o "$d/model" 2> "$d/errors" || { grep error "$d/errors" | head -12; return 1; }
+    { echo 'import Foundation'; cat "$n/PhoneAsk.swift"; } > "$d/Ask.swift"
+    swiftc -swift-version 5 "$d/Ask.swift" "$d/WatchModel.swift" "$here/Screen.swift" "$here/ModelStandIns.swift" "$here/model/main.swift" -o "$d/model" 2> "$d/errors" || { grep error "$d/errors" | head -12; return 1; }
 }
 python3 - "$vulti/apple/Shared/Core/CosignWatch.swift" <<'P'
 import re, sys
@@ -42,7 +43,7 @@ t = open(sys.argv[1]).read(); a, b = os.environ["A"].replace("\\n", "\n"), os.en
 if t.count(a) != 1: sys.exit(f"broken: {a!r} is there {t.count(a)} times")
 open(sys.argv[1], "w").write(t.replace(a, b))
 P
-    if build "$d/b" && "$d/run" > "$d/said" 2>&1; then echo "MISSED: $what"; else k=$((k + 1)); echo "caught: $what: $(grep -m1 WRONG "$d/said" | cut -c1-110)"; fi
+    if ! build "$d/b"; then echo "NOT BUILT: $what"; elif "$d/run" > "$d/said" 2>&1; then echo "MISSED: $what"; else k=$((k + 1)); echo "caught: $what: $(grep -m1 WRONG "$d/said" | cut -c1-110)"; fi
 done <<'B'
 an old ask is shown~PhoneAsk.swift~now - at <= holds, ~
 an ask from the future~PhoneAsk.swift~, at - now <= 5~
@@ -56,7 +57,16 @@ the link's later quiet is not heard~Called.swift~Called.one?.finish() } }~_ = 0 
 without its window there is no link~Called.swift~        _ = WatchModel.one~
 no end to the notices~Called.swift~, may() {~ {
 the count is forgotten~Called.swift~return p.takes(Date().timeIntervalSince1970) }~var q = PhoneAsk.Pace(); _ = p; return q.takes(Date().timeIntervalSince1970) }
-a tap counts as by hand~Called.swift~        Task { @MainActor in Called.one?.tapped = Date() }~
+a tap counts as by hand~Called.swift~        tapped = Date(); tappedFor = WKApplication.shared().applicationState == .active ? nil : thing~        tappedFor = thing
+a tap counts for two openings~Called.swift~one.tappedFor = nil; ~
+a tap that was told late counts for the next~Called.swift~WKApplication.shared().applicationState == .active ? nil : thing~thing
+a tap says another thing~Called.swift~        WatchModel.one.tapped(thing)~        WatchModel.one.tapped(.unlock)
+a notice of now holds nobody~Called.swift~at <= now && now - at < 60 ? .notice(thing) : .unsaid~.hand
+an old notice holds as a new one~Called.swift~at <= now && now - at < 60 ? .notice(thing) : .unsaid~.notice(thing)
+one that was ended still holds~Called.swift~if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over~if false
+a code's tap lets an unlock through~PhoneAsk.swift~return ask == "cosign_code" && now < until~return now < until
+for ever~PhoneAsk.swift~return ask == "cosign_unlock" && now < until~return ask == "cosign_unlock"
+more than once~PhoneAsk.swift~self == .all ? .all : .nothing~self
 over for five minutes only~PhoneAsk.swift~if quiet || ~if 
 a clock set back~PhoneAsk.swift~.map { min($0, now) }~
 the person is asked each time~Called.swift~        asked = true~
@@ -64,14 +74,19 @@ B
 while IFS='~' read -r what a b; do
     all=$((all + 1)); A=$a B=$b python3 - "$M" "$d/Bad.swift" <<'P'
 import os, sys
-t = open(sys.argv[1]).read(); a, b = os.environ["A"], os.environ["B"]
+t = open(sys.argv[1]).read(); a, b = (os.environ[x].replace("\\n", "\n") for x in "AB")
 if t.count(a) != 1: sys.exit(f"broken: {a!r} is there {t.count(a)} times")
 open(sys.argv[2], "w").write(t.replace(a, b))
 P
-    if model "$d/Bad.swift" && "$d/model" > "$d/said" 2>&1; then echo "MISSED: $what"; else k=$((k + 1)); echo "caught: $what: $(grep -m1 WRONG "$d/said" | cut -c1-110)"; fi
+    if ! model "$d/Bad.swift"; then echo "NOT BUILT: $what"; elif "$d/model" > "$d/said" 2>&1; then echo "MISSED: $what"; else k=$((k + 1)); echo "caught: $what: $(grep -m1 WRONG "$d/said" | cut -c1-110)"; fi
 done <<'B'
 an identity for an offer behind~front.value ? identity.value : nil~identity.value
 the shares looked at behind~guard front.value || leaving else { connected = engine.connected; return }~
 always as if it were leaving~refresh(leaving: was)~refresh(leaving: true)
+an answer does not end it at once~may.value = may.value.answered~break
+all after a notice~case .notice(let thing): hold(thing)~case .notice: may.value = .all
+not known is as by hand~            may.value = .nothing\n            let n~            may.value = .all\n            let n
+an old opening decides~if openings == n, may.value == .nothing, !ended~if true
+someone joins by a tap~        guard may.value == .all else { return nil }\n~
 B
 echo "notice: $k of $all broken copies caught"; [ "$k" = "$all" ]

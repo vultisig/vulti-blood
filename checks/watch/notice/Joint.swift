@@ -1,0 +1,87 @@
+
+
+// ---- From here: checks/watch/notice/joint.sh. Above, WatchTalk's main.swift up to its own rounds: a phone on the Rust core.
+
+struct DeviceRadio: NearRadio {
+    nonisolated(unsafe) static var used = 0
+    func ranging() async -> NearRanging? { nil }
+    func hears(_ token: Data, within seconds: Double) async -> Bool { Self.used += 1; return true }
+    func advertise(_ token: Data, for seconds: Double) async -> Bool { true }
+}
+/// What goes to the phone from the app's own SystemLink.
+final class ToWatch: MessageLink, @unchecked Sendable {
+    let maxMessage = 60_000
+    /// The phone sends while the watch app is reached, as WatchConnectivity has it: that can be so when it was only woken.
+    func send(_ m: Data) async throws { guard let to = WCSession.default.delegate, WCSession.default.isReachable else { throw ProtocolError.closed }; to.session(WCSession.default, didReceiveMessageData: m) { _ in } }
+}
+
+/// The released app's whole watch side as put.py leaves it (model, notice, engine, link) over Blood's core, in the ways that an app can come to the front. `Keychain.reads`
+/// counts who takes the share out of it.
+@MainActor func joint(_ id: UInt8) async throws {
+    let called = Called(), center = UNUserNotificationCenter.current(), s = WCSession.default, phoneLink = WatchLink(ToWatch())
+    s.carry = { phoneLink.received($0) }; s.isReachable = true
+    called.applicationDidFinishLaunching()
+    let m = WatchModel.one, link = s.delegate as! SystemLink, vault = try RustVault(), phone = Phone(phoneLink), share = CosignerState.account(vault.vaultKey)
+    var n = 0
+    func settle() async { try? await Task.sleep(nanoseconds: 60_000_000) }
+    /// How often the share was read since the last time.
+    func reads() -> Int { let now = Keychain.reads(share); defer { n = now }; return now - n }
+    func left() async { m.phase(.background); WKApplication.shared().applicationState = .background; await settle() }
+    func opened() async { m.phase(.active); WKApplication.shared().applicationState = .active; await settle() }
+    func asks(_ what: String, _ id: String) async { link.session(s, didReceiveUserInfo: ["t": "asks", "id": id, "for": what, "at": Date().timeIntervalSince1970]); await settle() }
+    func tap() async { guard !center.shown.isEmpty else { check(false, "joint: a notice to tap"); return }; called.userNotificationCenter(center, didReceive: UNNotificationResponse(center.shown.last!)) {}; await settle() }
+
+    // By hand, and a helper of the vault.
+    await opened()
+    async let joining = phone.session(cosign: true, allowed: nil, raw: true)
+    for _ in 0..<200 { if case .ask = m.joining { break }; try await Task.sleep(nanoseconds: 5_000_000) }
+    m.answer("Al's watch")
+    guard let j = try await joining else { check(false, "joint: it joins"); return }
+    let key = try await withTimeout(5) { try await j.box.next("cosign_hello") }.bytes("key"), pin = j.s.peer
+    func enroll() throws -> JSON {
+        ["t": "cosign_enroll", "id": Int(id), "public": Wire.b64(vault.publicShares), "parts": try vault.parts(id, for: key).map(Wire.b64), "challenges": [Wire.b64(vault.challenge)],
+         "owners": Wire.idMap([1: phone.core.identity, 2: RustPhone().identity]), "names": ["1": "Al's iPhone", "2": "Al's Mac"], "vault_key": Wire.b64(vault.vaultKey), "pieces": [["entry": "bank", "totp": code(id, "JBSWY3DP")] as JSON]]
+    }
+    try j.send(try enroll()); _ = try await withTimeout(5) { try await j.box.next("cosign_saved") }; await settle()
+    check(m.helps.map(\.phone) == ["Al's iPhone"], "joint: it helps the phone")
+    let own = Phone(phoneLink, core: phone.core)
+    func session() async throws -> PhoneSession? { try await own.session(cosign: false, allowed: [pin], raw: true) }
+    func ask(_ p: PhoneSession, _ t: String) async throws -> JSON { try await p.ask(t == "code" ? ["t": "cosign_code", "entry": "bank"] : ["t": "cosign_unlock", "challenge": Wire.b64(vault.challenge), "epoch": Int(0)]) }
+    func locked(_ a: JSON) -> Bool { a.t == "cosign_none" && a["reason"] as? String == "locked" }
+
+    // Left and not ended; the phone reaches it and offers a session, by itself and when it was woken.
+    await left(); _ = reads(); let radio = DeviceRadio.used
+    check(try await session() == nil, "joint: behind, an offer is not answered")
+    await asks("unlock", "a"); check(center.shown.count == 1, "joint: woken, it shows the ask")
+    check(try await session() == nil && !m.connected, "joint: nor is one when it was woken")
+    check(reads() == 0 && DeviceRadio.used == radio, "joint: no share read and no radio before the tap")
+
+    // The tap: that one thing, once.
+    await tap(); await opened()
+    guard let p = try await session() else { check(false, "joint: after the tap there is a session"); return }
+    await settle(); _ = reads()
+    check(locked(try await ask(p, "code")) && reads() == 0, "joint: an unlock's tap gives no code, and the share is not read for it")
+    try p.send(["t": "cosign_pieces", "pieces": [["entry": "shop", "totp": code(id, "MFRGGZDF")] as JSON]]); try p.send(try enroll())
+    check(try await withTimeout(5) { try await p.box.next("cosign_refused") }["reason"] as? String == "locked" && reads() == 0, "joint: no new pieces and no new part by a tap")
+    let a = try await ask(p, "unlock"); check(try a.t == "cosign_partial" && vault.opens(id, with: a.bytes("partial")), "joint: the unlock opens the vault")
+    await settle(); _ = reads()
+    let twice = try await ask(p, "unlock"), other = try await ask(p, "code")
+    check(locked(twice) && locked(other) && reads() == 0, "joint: and then nothing more, and nothing read")
+    check(m.ended && m.status == "Unlocked", "joint: the page: \(m.status)")
+    // Away and back by hand, with no notice about: as ever, with the pieces it had.
+    await left(); check(try await session() == nil, "joint: behind again")
+    await opened(); guard let q = try await session() else { check(false, "joint: by hand there is a session"); return }
+    let c = try await ask(q, "code"); check(c.t == "cosign_piece", "joint: by hand a code")
+    check(try await ask(q, "unlock").t == "cosign_partial" && !m.ended, "joint: and an unlock"); check(try await ask(q, "unlock").t == "cosign_partial", "joint: and another")
+    // A code's notice.
+    await left(); await asks("code", "b"); await opened(); await tap()
+    guard let r = try await session() else { check(false, "joint: a session for a code"); return }
+    await settle(); _ = reads()
+    check(locked(try await ask(r, "unlock")) && reads() == 0, "joint: a code's tap lets no unlock through")
+    check(try await ask(r, "code").t == "cosign_piece", "joint: the code"); check(locked(try await ask(r, "code")), "joint: once")
+    await left()
+}
+setvbuf(stdout, nil, _IOLBF, 0)
+Log.enabled = false
+do { try await joint(7) } catch { check(false, "joint: stopped: \(error)") }
+print("notice, joint: \(good + bad) checks, \(bad) wrong"); exit(bad == 0 ? 0 : 1)
