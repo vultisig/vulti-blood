@@ -12,7 +12,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.security.AlgorithmParameters;
 import java.security.Key;
 import java.security.KeyFactory;
@@ -63,21 +65,21 @@ final class DeviceKeys {
      */
     static synchronized byte[] begin(Context c, boolean vaultHere, byte[] fresh) throws Exception {
         KeyStore ks = store();
-        boolean released = Place.released(c);
+        boolean released = Place.released(c), none = absent(new File(Place.files(c), PQ_FILE));
         File file = new File(Place.files(c), PQ_FILE), slots = new File(Place.files(c), SLOT_FILE);
         KeyStore.PrivateKeyEntry had = ks.getEntry(IDENTITY, null) instanceof KeyStore.PrivateKeyEntry e ? e : null;
         // By the slot key a vault's slot is found, and by the quick key one of an earlier build. Android deletes both with the phone's lock; another would leave
         // a vault that nothing finds. The released app's vaults are all by the slot key, and it makes a quick key that is missing. Here the slot key's file says
         // that there was one.
         boolean lost = (released || slots.isFile()) && ks.getCertificate(SLOT) == null || !released && ks.getCertificate(QUICK) == null;
-        String missing = vaultHere ? (had == null ? IDENTITY + "\n" : "") + (file.isFile() ? "" : PQ_FILE + "\n") + (lost ? QUICK_LOST + "\n" : "") : "";
+        String missing = vaultHere ? (had == null ? IDENTITY + "\n" : "") + (none ? PQ_FILE + "\n" : "") + (lost ? QUICK_LOST + "\n" : "") : "";
         if (!missing.isEmpty()) {
             byte[] names = missing.getBytes(StandardCharsets.UTF_8), out = new byte[1 + names.length];
             out[0] = LOST;
             System.arraycopy(names, 0, out, 1, names.length);
             return out;
         }
-        byte[] seed = file.isFile() ? opened(ks, file) : made(ks, file, fresh);
+        byte[] seed = none ? made(ks, file, fresh) : opened(ks, file);
         try {
             PublicKey point = had != null ? had.getCertificate().getPublicKey() : make(IDENTITY);
             byte[] quick = quietly(QUICK, true);
@@ -93,6 +95,24 @@ final class DeviceKeys {
             out.reset();
             return b;
         } finally { Arrays.fill(seed, (byte) 0); }
+    }
+
+    /**
+     * The identity is in the keystore and the seed's file is not in the folder: this device was in use, for the identity is made once that file is there, and its files went some other
+     * way than by the person, who would have taken the keys too. Asked before {@link #begin} where no vault is seen: what is left of it is no new phone's, and stays.
+     * Throws: it cannot be told.
+     */
+    static synchronized boolean orphaned(Context c) throws Exception { return store().getCertificate(IDENTITY) != null && absent(new File(Place.files(c), PQ_FILE)); }
+    /** It is not there, for sure. A folder that cannot be listed, or something else under its name, is no answer: it throws. */
+    private static boolean absent(File file) throws java.io.IOException {
+        if (Files.isRegularFile(file.toPath())) return false;
+        String[] all = file.getParentFile().list();
+        if (all == null || Arrays.asList(all).contains(file.getName()) || !Files.notExists(file.toPath())) throw new java.io.IOException();
+        return true;
+    }
+    /** The names in a folder are on the medium, and the folder's own in the one above it: a cut of the power takes none of them back. */
+    private static void settled(File folder) throws java.io.IOException {
+        for (File f : new File[] {folder, folder.getParentFile()}) try (FileChannel at = FileChannel.open(f.toPath(), StandardOpenOption.READ)) { at.force(true); }
     }
 
     /** A stream whose buffer is wiped by reset, and never grows. */
@@ -132,7 +152,7 @@ final class DeviceKeys {
     /** That this phone has a slot key, for {@link #begin}. A full disk: at the next start. */
     private static synchronized void noted(Context c) {
         File file = new File(Place.files(c), SLOT_FILE);
-        try { if (!Place.released(c) && !file.isFile() && store().getCertificate(SLOT) != null) Files.write(file.toPath(), new byte[0]); } catch (Exception e) { }
+        try { if (!Place.released(c) && !file.isFile() && store().getCertificate(SLOT) != null) { Files.write(file.toPath(), new byte[0]); settled(file.getParentFile()); } } catch (Exception e) { }
     }
     private static synchronized byte[] quietly(String alias, boolean makes) {
         try {
@@ -190,7 +210,7 @@ final class DeviceKeys {
         return seed;
     }
 
-    /** Only where no seed file is stored. */
+    /** Only where no seed file is stored. Before the seed is used the file is on the medium, and it was read back and opened by its key. */
     private static byte[] made(KeyStore ks, File file, byte[] fresh) throws Exception {
         if (fresh.length != 32) throw new IllegalArgumentException();
         ks.deleteEntry(IDENTITY_PQ);
@@ -205,9 +225,12 @@ final class DeviceKeys {
         byte[] iv = c.getIV(), body = c.doFinal(fresh), sealed = Arrays.copyOf(iv, iv.length + body.length);
         System.arraycopy(body, 0, sealed, iv.length, body.length);
         File part = new File(file.getPath() + ".tmp");
-        Files.write(part.toPath(), sealed);
+        try (FileOutputStream out = new FileOutputStream(part)) { out.write(sealed); out.getFD().sync(); }
         if (!part.renameTo(file)) { part.delete(); throw new java.io.IOException(); }
-        return fresh.clone();
+        settled(file.getParentFile());
+        byte[] back = opened(ks, file);
+        if (!java.security.MessageDigest.isEqual(back, fresh)) { Arrays.fill(back, (byte) 0); throw new IllegalStateException(); }
+        return back;
     }
 
     /**

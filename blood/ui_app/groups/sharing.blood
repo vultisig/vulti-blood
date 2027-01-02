@@ -350,7 +350,8 @@ pub enum Job {
     /// What is shared with whom, for the pages. SECRET: the vault's entries.
     Reckon { version: u64, state: mac.sharing.State, entries: std.bytes.Bytes, now: u64, ranges: std.BTreeMap<str, str> }
     /// The user check: it waits for a finger, so never on the thread that draws.
-    Person { reason: str, then: Then }
+    /// `counts`: the check from before does (`App.check_holds`), and nobody is asked.
+    Person { reason: str, then: Then, counts: bool }
     /// What the vault's other devices have not seen, sealed to each. It has sites and usernames.
     Lists { plans: Vec<app.relay.Plan>, at: u64 }
     /// The other devices' activity boxes, read by the open vault.
@@ -390,12 +391,17 @@ pub enum Then {
     /// "Get shared logins?"
     Shared { qr: str, route: str }
     System { then: app.system.Then }
+    /// Every password as a CSV: a check of its own each time, over the page that is there. `opening`: `App.openings`, when it was asked.
+    Csv { opening: u64 }
 }
+
+/// The person has said yes to the CSV: for the vault that was open when it was asked.
+pub fn csv_go_on(mut s: app.App, opening: u64) { if s.open.there() && s.openings == opening { s.sharing.said = ""; begin(mut s, .Csv) } }
 
 pub fn drop_then(move t: Then) {
     match move t {
         .Create { name } | .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
-        .PairBackup | .PairName => (),
+        .PairBackup | .PairName | .Csv { .. } => (),
         .AddWithKey { key } => app.call.end(key),
         .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }
@@ -419,7 +425,7 @@ pub enum Answer {
     Failed { fault: app.call.Fault }
     /// None: the person said no.
     Inbox { inbox: Option<app.Inbox>, locked: bool }
-    Person { yes: bool, then: Then }
+    Person { yes: bool, then: Then, asked: bool }
     Reckoned { given: app.shares.Given }
     Lists { lists: Vec<app.relay.List> }
     /// SECRET: sites and usernames.
@@ -482,7 +488,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .Backup => { s.sharing.said = ""; begin(mut s, .Backup) }
         .Restore => begin(mut s, .Restore),
         .AskCsv => if !s.sharing.busy { s.sheet = .Sharing { sheet: .AskCsv } },
-        .Csv => if s.sheet == (app.Sheet.Sharing { sheet: .AskCsv }) { s.sheet = .None; s.sharing.said = ""; begin(mut s, .Csv) },
+        .Csv => if s.sheet == (app.Sheet.Sharing { sheet: .AskCsv }) { s.sheet = .None; if !s.sharing.busy { s.check_csv() } },
         .TrashCsv => if s.sharing.csv.is_some() { begin(mut s, .TrashCsv) },
         .KeepCsv => { keep_csv(mut s); if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None } }
         .AutoFolder => begin(mut s, .AutoFolder),
@@ -794,11 +800,12 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             defer b.zeroize()
             .Reckoned { given: app.shares.reckon(version, state, b, now, ranges)? }
         }
-        .Person { reason, then } => {
+        .Person { reason, then, counts } => {
+            if counts { return .Person { yes: true, then: move then, asked: false } }
             let yes = app.device.Keys.person(reason)
             // The key's work is another job's, or the next turn's.
             if yes { app.device.Keys.keep() }
-            .Person { yes, then: move then }
+            .Person { yes, then: move then, asked: true }
         }
         .Lists { plans, at } => {
             let all = move plans
@@ -849,7 +856,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     if a is .KeyCopy { .. } { if move a is .KeyCopy { file } { s.picture_done(move file) }; return }
     if a is .KeyCame { .. } { if move a is .KeyCame { n, pixels } { s.key_read_back(n, move pixels) }; return }
     if a is .Person { .. } {
-        if move a is .Person { yes, then } {
+        if move a is .Person { yes, then, asked } {
+            if yes && asked { s.checked() }
             let on_page = then is .Rename { .. }
             let went: Result<(), app.call.Fault> = try s.after_check(yes, move then)
             // A run says what is wrong where it is (`App.trouble`); Rename on its page.
