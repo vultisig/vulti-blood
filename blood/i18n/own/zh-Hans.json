@@ -270,5 +270,8 @@
   "Connect": "连接",
   "Your watch is added as soon as one of your devices is connected": "你的任一设备连接后，手表就会添加",
   "{0} added. Was it reset?": "已添加 {0}。它被重置过吗？",
-  "Yes, remove the old one": "是，移除旧的"
+  "Yes, remove the old one": "是，移除旧的",
+  "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key.": "这部手机的屏幕锁定已关闭，Android 删除了在此打开保险库的密钥。请从另一台设备重新添加这部手机，或用图片密钥恢复备份。",
+  "Restore a backup": "从备份恢复",
+  "Turning off this phone's screen lock locks you out of this vault. Save a backup.": "关闭这部手机的屏幕锁定后，你将无法再打开此保险库。请保存备份。"
 }

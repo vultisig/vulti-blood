@@ -273,5 +273,8 @@
   "Connect": "Verbind",
   "Your watch is added as soon as one of your devices is connected": "Je horloge wordt toegevoegd zodra een van je apparaten verbonden is",
   "{0} added. Was it reset?": "{0} toegevoegd. Is het gereset?",
-  "Yes, remove the old one": "Ja, verwijder het oude"
+  "Yes, remove the old one": "Ja, verwijder het oude",
+  "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key.": "De schermvergrendeling van deze telefoon is uitgezet en Android heeft de sleutel verwijderd die je kluis hier opende. Voeg deze telefoon opnieuw toe vanaf een ander apparaat of zet een reservekopie terug met je afbeeldingssleutel.",
+  "Restore a backup": "Een reservekopie terugzetten",
+  "Turning off this phone's screen lock locks you out of this vault. Save a backup.": "Als je de schermvergrendeling van deze telefoon uitzet, kun je deze kluis niet meer openen. Bewaar een reservekopie."
 }

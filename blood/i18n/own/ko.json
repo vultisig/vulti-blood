@@ -270,5 +270,8 @@
   "Connect": "연결",
   "Your watch is added as soon as one of your devices is connected": "내 기기 중 하나가 연결되면 바로 워치가 추가됩니다",
   "{0} added. Was it reset?": "{0}을(를) 추가했습니다. 초기화한 워치인가요?",
-  "Yes, remove the old one": "예, 이전 워치 제거"
+  "Yes, remove the old one": "예, 이전 워치 제거",
+  "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key.": "이 휴대전화의 화면 잠금이 해제되어 Android가 여기에서 보관함을 열던 키를 삭제했습니다. 다른 기기에서 이 휴대전화를 다시 추가하거나 이미지 키로 백업을 복원하세요.",
+  "Restore a backup": "백업에서 복원",
+  "Turning off this phone's screen lock locks you out of this vault. Save a backup.": "이 휴대전화의 화면 잠금을 끄면 이 보관함을 열 수 없게 됩니다. 백업을 저장하세요."
 }

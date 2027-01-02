@@ -273,5 +273,8 @@
   "Connect": "Verbinden",
   "Your watch is added as soon as one of your devices is connected": "Deine Uhr wird hinzugefügt, sobald eines deiner Geräte verbunden ist",
   "{0} added. Was it reset?": "{0} hinzugefügt. Wurde sie zurückgesetzt?",
-  "Yes, remove the old one": "Ja, die alte entfernen"
+  "Yes, remove the old one": "Ja, die alte entfernen",
+  "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key.": "Die Displaysperre dieses Telefons wurde ausgeschaltet, und Android hat den Schlüssel entfernt, der deinen Tresor hier geöffnet hat. Füge dieses Telefon von einem anderen Gerät aus wieder hinzu oder stelle mit deinem Bildschlüssel ein Backup wieder her.",
+  "Restore a backup": "Backup wiederherstellen",
+  "Turning off this phone's screen lock locks you out of this vault. Save a backup.": "Wenn du die Displaysperre dieses Telefons ausschaltest, kommst du nicht mehr in diesen Tresor. Sichere ein Backup."
 }

@@ -270,5 +270,8 @@
   "Connect": "接続",
   "Your watch is added as soon as one of your devices is connected": "ほかのデバイスのいずれかが接続されると、ウォッチが追加されます",
   "{0} added. Was it reset?": "{0}を追加しました。リセットしたウォッチですか？",
-  "Yes, remove the old one": "はい、古い方を削除"
+  "Yes, remove the old one": "はい、古い方を削除",
+  "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key.": "このスマートフォンの画面ロックがオフになり、ここで保管庫を開くキーをAndroidが削除しました。別のデバイスからこのスマートフォンをもう一度追加するか、画像キーでバックアップを復元してください。",
+  "Restore a backup": "バックアップから復元",
+  "Turning off this phone's screen lock locks you out of this vault. Save a backup.": "このスマートフォンの画面ロックをオフにすると、この保管庫を開けなくなります。バックアップを保存してください。"
 }

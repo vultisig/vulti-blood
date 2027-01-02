@@ -273,5 +273,8 @@
   "Connect": "Connetti",
   "Your watch is added as soon as one of your devices is connected": "Il tuo orologio viene aggiunto appena uno dei tuoi dispositivi è connesso",
   "{0} added. Was it reset?": "Aggiunto: {0}. È stato ripristinato?",
-  "Yes, remove the old one": "Sì, rimuovi il vecchio"
+  "Yes, remove the old one": "Sì, rimuovi il vecchio",
+  "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key.": "Il blocco schermo di questo telefono è stato disattivato e Android ha rimosso la chiave che apriva qui la tua cassaforte. Aggiungi di nuovo questo telefono da un altro dispositivo o ripristina un backup con la tua chiave immagine.",
+  "Restore a backup": "Ripristina un backup",
+  "Turning off this phone's screen lock locks you out of this vault. Save a backup.": "Se disattivi il blocco schermo di questo telefono, non potrai più aprire questa cassaforte. Salva un backup."
 }
