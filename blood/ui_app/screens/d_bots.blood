@@ -280,6 +280,7 @@ fn show_bot(mut s: app.App) {
         for p in s.system.bots.model.pending {
             if s.system.bots.aside.contains(p.id) { continue }
             s.system.bots.shown = p.id.clone()
+            s.system.forward = true
             s.system.bots.ticked = Set.new()
             for l in p.logins { let _ = s.system.bots.ticked.insert(l.id.clone()) }
             s.system.bots.minutes = app.bots.DEFAULT

@@ -205,7 +205,10 @@ fn writes(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, p
     assert ask(mut s, d, r#"{"type":"add-code","host":"bank.com","text":"GEZDGNBVGY3TQOJQ"}"#)? == r#"{"ok":false,"error":"pick","usernames":["ada2","bob"]}"#
     assert ask(mut s, d, r#"{"type":"add-code","host":"none.example","text":"GEZDGNBVGY3TQOJQ"}"#)?.contains("No login for none.example in Vulti")
     assert asked(person) == ""
+    // None of these brings the window to the front, and no Save: the person stays in the browser. A code does, whose login the app shows.
+    assert !app.front_tests.raised(mut s)
     let k = ask(mut s, d, r#"{"type":"add-code","host":"shop.example","text":"GEZDGNBVGY3TQOJQ"}"#)?
+    assert app.front_tests.raised(mut s)
     assert k.contains(r#""ok":true,"locked":false,"username":"ada","totp":{"code":""#) && s.path.len() == 1
     // Found by the search and filled on another page: that page's site joins the login's.
     assert ask(mut s, d, r#"{"type":"used","host":"new.example","username":"neo","on":"www.other.example"}"#)? == r#"{"ok":true,"added":true}"#

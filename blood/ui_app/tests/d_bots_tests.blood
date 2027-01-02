@@ -258,6 +258,10 @@ fn given(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.
     app.d_work_tests.go_on(mut s)?
     // The sheet: who, for what, in its own words; all ticked, for a day. Nobody was asked yet, and nothing was sent.
     assert sheet_up(s) && s.system.bots.ticked.len() == 2 && s.system.bots.minutes == 1440
+    // The window comes to the front for it, once.
+    assert app.front_tests.raised(mut s)
+    app.d_work_tests.go_on(mut s)?
+    assert !app.front_tests.raised(mut s)
     for t in ["Helper wants 1 logins and 1 secret keys", "“pay the bill”", "bank.com · ada", "OpenAI · API key", "Allow", "Decline"] { assert sees(mut s, t) }
     assert ticks(mut s) == 2
     assert !sees(mut s, "shop.example") && !sees(mut s, "sk-zz9") && app.d_work_tests.asked(person) == "" && messages(mut s, way) == ""
@@ -374,9 +378,9 @@ fn refused(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.syn
     let c = ui.Cmds.new<app.Msg>()
     app.on(mut s, .Escape, mut c)
     app.d_work_tests.go_on(mut s)?
-    assert s.sheet == .None && messages(mut s, way) == "" && waiting(s.system.bots.model) == "c"
+    assert s.sheet == .None && messages(mut s, way) == "" && waiting(s.system.bots.model) == "c" && app.front_tests.raised(mut s)
     comes(mut s, way, "c", [bank.clone()])?
-    assert s.sheet == .None
+    assert s.sheet == .None && !app.front_tests.raised(mut s)
     // Another device of the vault answers one that is up: the sheet goes.
     comes(mut s, way, "d", [bank.clone()])?
     assert sheet_up(s)
