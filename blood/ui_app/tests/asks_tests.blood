@@ -145,6 +145,7 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         // Nothing is shared with that member: its ask is dropped.
         assert app.heard_member_code(mut w.s, way, "m1", "Mia", ask("x", "elm.example", "ada")) && w.s.items.member.id.is_empty()
         assert !app.heard_member_code(mut w.s, way, "m1", "Mia", read("{\"t\":\"login_ask\"}"))
+        mia(mut w)?
         w.s.items.asks.take([ask("a", "elm.example", "ada"), read("{\"t\":\"code_ask\",\"id\":\"b\",\"host\":\"oak.example\",\"username\":\"bob\",\"agent\":\"Robo\"}")], "Mia", way, elm(), w.s.now)
         app.asks_changed(mut w.s)
         let t = seen(mut w)
@@ -168,8 +169,9 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         assert w.press("Share") == ""
         w.settle()
         assert seen(mut w).contains("No code here for this login.")
+        // Its button, as closing it.
         w.s.items.member.since -= 1
-        w.send(.Items { msg: .CloseMember })
+        assert w.press("Decline") == ""
         app.work(mut w.s)
         assert answer(w.s, "b") == "{\"t\":\"code_declined\",\"id\":\"b\"}" && w.s.items.member.id.is_empty()
         w.s.items.asks.take([ask("c", "elm.example", "ada")], "Mia", way, elm(), w.s.now)
@@ -227,6 +229,89 @@ test "a locked device: its half goes to the other one, which says who asks, join
         for (ww, hh) in app.walk.SIZES { t.b.w.resize(ww, hh); let _ = t.b.seen(); assert t.b.w.outside().is_empty() }
         t.end()
     } catch { e => app.auto_tests.why(e) } }
+}
+
+/// A login on `host` with a code of its own secret, kept on this device alone: it is whole here when this device is locked too.
+fn coded(mut w: app.walk.Walk, host: str, user: str, secret: str) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let e = app.core_tests.login(host, user, "Test-1!amber", "", T0)?
+    e.quick = true
+    let t = code(0)
+    t.secret = secret.clone()
+    t.alone = true
+    e.totp = .Some(t)
+    w.s.open.save(e, T0 + 1)?
+    w.s.fill()
+}
+/// Mia has all logins of it.
+fn mia(mut w: app.walk.Walk) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let r = app.shares.state(w.s.open)
+    r.all = true
+    r.members.push(mac.sharing.Member { id: "m1", name: "Mia", kind: "phone", key: app.core_tests.soft_of(3)?.public.clone(), added_at: T0 })
+    app.shares.change(mut w.s.open, r, w.s.now)?
+    w.s.fill()
+}
+const SECRETS: [str; 3] = ["GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK"]
+/// Which of the three has the code that `a` got; 9: none.
+fn whose(a: str, at: u64) -> u64 {
+    for i in 0..3 { let t = code(0); t.secret = SECRETS[i].clone(); if a.contains("\"code\":\"${(app.code_now(t, at) ?? app.Code { text: "none", period: 0, left: 0 }).text}\"") { return i } }
+    9
+}
+
+test "the login that an ask is for: that host's; for a bare site its only one; for a subdomain the whole site's; the list for a locked device says the same" {
+    assert app.asks.which(["accounts.google.com", "admin.google.com"], "https://Admin.Google.com./x") == .Some(1) && app.asks.which(["accounts.google.com", "admin.google.com"], "google.com").is_none()
+    assert app.asks.which(["admin.google.com"], "google.com") == .Some(0) && app.asks.which(["admin.google.com"], "accounts.google.com").is_none()
+    assert app.asks.which(["admin.google.com", "google.com"], "mail.google.com") == .Some(1) && app.asks.which(["bank.com"], "www.bank.com") == .Some(0)
+    // As 26.9 lists them: each by its host; the one that is alone on its site, by "*." and the site too.
+    let all = app.auto.code_hashes([("accounts.google.com", "ada"), ("admin.google.com", "ada"), ("admin.google.com", "bob"), ("elm.example", "ada")])
+    assert all == [app.hash_of("accounts.google.com", "ada"), app.hash_of("admin.google.com", "ada"), app.hash_of("admin.google.com", "bob"), app.hash_of("elm.example", "ada"), app.hash_of("*.google.com", "bob")]
+    for (host, user, yes) in [("accounts.google.com", "ada", true), ("mail.google.com", "ada", false), ("google.com", "ada", false), ("google.com", "bob", true), ("accounts.google.com", "bob", false)
+        ("elm.example", "ada", true), ("www.elm.example", "ada", true), ("mail.elm.example", "ada", true), ("elm.example", "bob", false)] { assert app.is_known(all, host, user) == yes }
+}
+
+test "a member's ask for a login on a subdomain, at an open device and at a locked one: its own code, never another subdomain's" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = app.items_tests.opened()?
+        for (i, host) in [(0u64, "accounts.google.com"), (1, "admin.google.com"), (2, "deep.oak.example")] { coded(mut w, host, "ada", SECRETS[i])? }
+        mia(mut w)?
+        let way = app.open_member_codes(mut w.s, "m1")
+        // What each ask gives: whose code, or that it is not taken.
+        for (n, host, gives) in [("a", "admin.google.com", 1u64), ("b", "accounts.google.com", 0), ("c", "google.com", 9), ("d", "mail.google.com", 9), ("e", "oak.example", 2), ("f", "deep.oak.example", 2), ("g", "other.oak.example", 9)] {
+            assert app.heard_member_code(mut w.s, way, "m1", "Mia", ask(n, host, "ada"))
+            assert w.s.items.asks.waiting(w.s.now).contains(n) == (gives != 9)
+            if gives == 9 { continue }
+            assert seen(mut w).contains("$host · ada")
+            w.s.items.member.since = 0
+            w.s.version += 1
+            w.draw()
+            assert w.press("Share") == ""
+            app.work(mut w.s)
+            assert whose(answer(w.s, n), w.s.now) == gives
+            w.settle()
+        }
+        // Locked: by the list beside the vault, and out of the quick store.
+        let k = app.quick.work_of(w.s.open, w.s.memo)
+        let _ = app.quick.rebuild(k)?
+        k.wipe()
+        let logins: Vec<(str, str)> = []
+        for e in w.s.open.contents.entries { if e.totp.is_some() { logins.push((e.host.clone(), e.username.clone())) } }
+        w.s.close()
+        app.beside.change() { mut k => { k.set("codeLogins", app.link.texts_json(app.auto.code_hashes(logins))); true } }
+        let way = app.open_member_codes(mut w.s, "m1")
+        for (n, host, gives) in [("h", "admin.google.com", 1u64), ("i", "accounts.google.com", 0), ("j", "google.com", 9), ("k", "mail.google.com", 9), ("l", "oak.example", 2), ("m", "other.oak.example", 9)] {
+            assert app.heard_member_code(mut w.s, way, "m1", "Mia", ask(n, host, "ada"))
+            assert w.s.items.asks.waiting(w.s.now).contains(n) == (gives != 9)
+            if gives == 9 { continue }
+            w.s.items.member.since = 0
+            w.s.version += 1
+            w.draw()
+            assert w.press("Share") == ""
+            app.work(mut w.s)
+            assert whose(answer(w.s, n), w.s.now) == gives
+            w.settle()
+        }
+    }
 }
 
 /// Eve's `share_hello` with one ask in it.

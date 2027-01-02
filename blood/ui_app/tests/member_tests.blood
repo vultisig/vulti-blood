@@ -8,8 +8,8 @@ fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refu
 
 /// It comes to `host`: `sync_hello`, once the session is open. False: it was refused in the handshake.
 fn come(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_as(mut t, mut e, host, member, mark, 0, false, false) }
-/// The same as device `device` of the vault; `open`: its vault is open, and `turn`: it says that a locked one may begin.
-fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool, tc: str = "") -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+/// The handshake alone. False: it was refused. `reads`: it says in its `hello` what these apps read.
+fn hand(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, reads: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     t.met += 1
     let id = "eve${t.met}"
     std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { f.set("met.$host", std.bytes.of_str("$id host\n")); f.set("met.sid.$id", []) })
@@ -27,11 +27,18 @@ fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: s
         let h = app.link.message("hello")
         h.text("sid", std.enc.hex_str(x.sid))
         h.bytes("response", response)
+        if reads { h.reads() }
         e.side.ch.send_open(move h)?
         true
     } catch { app.call.Fault { .. } => false } }
     t.pass(1)
     if !said || !e.finish(t.wire) { return false }
+    true
+}
+/// The same as device `device` of the vault; `open`: its vault is open, and `turn`: it says that a locked one may begin.
+fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool, tc: str = "") -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_full(mut t, mut e, host, member, mark, device, open, turn, false, tc) }
+fn come_full(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool, reads: bool, tc: str = "") -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if !hand(mut t, mut e, host, reads) { return false }
     let s = app.link.message("sync_hello")
     s.text("mark", mark)
     s.num("device", device)
@@ -131,7 +138,10 @@ test "a member at an open device: its saves join, it gets a package at each chan
         assert set(mut t.a, out)
         t.pass(3)
         let (last, _q) = hears(mut e, t.wire)
-        assert last == "share_removed " && app.auto_tests.steps(t.a) == ""
+        // Its own app says when its copy is gone: for that the session stays a moment, and for no other word.
+        assert last == "share_removed " && app.auto_tests.steps(t.a) == "on the way " && e.send(app.link.message("share_hello"), t.wire) && e.send(left("a1a1"), t.wire)
+        t.pass(2)
+        assert app.auto_tests.steps(t.a) == ""
         // And from then on it is refused before a word.
         assert !come(mut t, mut e, "Mac A", "a1a1", mine)
         e.end()
@@ -252,6 +262,297 @@ test "changes that wait for their logins: none behind them is held up, the vault
     } catch { e => why(e) } }
 }
 
+/// Eve is a member no more: by this device, while she is away.
+pub fn remove_all(mut o: app.setup_screens_tests.One) needs { std.tasks.Tasks, key_shares.Vc } { let s = state(o); s.members = []; by_the_app(mut o, s) }
+/// As the pages do it, by the app's own save.
+fn by_the_app(mut o: app.setup_screens_tests.One, s: mac.sharing.State) { assert try { o.w.s.change_one(app.shares.record(s, o.now)?, .Nothing); true } catch { app.call.Fault { .. } => false } }
+/// The next save of that vault, of something else.
+fn saves_more(mut t: app.auto_tests.Three, site: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { app.auto_tests.change(mut t.a, site, t.a.now); t.a.w.s.change([], .Nothing); t.pass(4) }
+pub fn noted(o: app.setup_screens_tests.One) -> u64 { if o.w.s.open.there() { app.ended.in_vault(o.w.s.open.stored).len() } else { provide { app.device.Memory(o.f) } { if app.beside.kept() is .Some(k) { app.ended.beside(k).len() } else { 0 } } } }
+/// She comes, and says at once who she is, as her app does. What she hears.
+fn hears_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if !come(mut t, mut e, host, member, mark) { return "refused" }
+    let _ = e.send(app.share_host_tests.hello("Eve's phone", e.public, member, mark, "", 0, [seal(t.a, "hers.example", "eve")]), t.wire)
+    t.pass(3)
+    hears(mut e, t.wire).0
+}
+fn left(id: str) -> app.link.Out { let m = app.link.message("share_left"); m.text("member", id); m }
+
+@timeout(ms: 120000)
+test "a member that was away as it was removed is told when it comes: by whoever ended it, by who heard of it open or locked, and after a lock; and once it says that it is gone, no more" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        // The other device is locked, and has her from the open one; then it hears that she is none any more.
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert kept(t.b, "members").contains("a1a1") && noted(t.a) == 0 && noted(t.b) == 0
+        remove_all(mut t.a)
+        t.pass(6)
+        assert noted(t.a) == 1 && state(t.a).members.is_empty()
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        // Locked, it has no record to ask: that she is in the list no more is no end to it, and it says nothing of one until it is opened.
+        assert !kept(t.b, "members").contains("a1a1") && noted(t.b) == 0 && hears_as(mut t, mut e, "Phone B", "a1a1", mine) == "refused"
+        // Who she was: no name, and no key but the one she proves herself by.
+        assert kept(t.a, app.ended.FIELD).contains("a1a1") && !kept(t.a, app.ended.FIELD).contains("Eve") && !kept(t.a, app.ended.FIELD).contains(std.enc.base64_str(e.public, .Standard))
+
+        // By the one that ended it: this word, and nothing of what the vault has. Her save goes nowhere.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed "
+        t.pass(4)
+        assert !app.auto_tests.there(t.a, "hers.example") && app.auto_tests.waiting(t.a) == 0 && app.auto_tests.waiting(t.b) == 0
+        // She has not said that it reached her: again, as often as she comes, and after that device was locked and opened.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed "
+        app.adding_tests.lock(mut t.a, t.wire)
+        assert noted(t.a) == 1 && hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed "
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(6)
+        assert noted(t.a) == 1 && noted(t.b) == 1
+        for host in ["Mac A", "Phone B"] { assert hears_as(mut t, mut e, host, "a1a1", mine) == "share_removed " }
+
+        // Another id, another vault, and every other first word: as a stranger.
+        let other: Vec<u8> = [if x == '0' { '1' } else { '0' } for x in std.bytes.of_str(mine)]
+        for x in [("b2b2", mine.clone()), ("", mine.clone()), ("a1a1", std.text.from_utf8_lossy(other))] { let got = hears_as(mut t, mut e, "Mac A", x.0, x.1); assert got == "sync_none " || got == "" }
+        for name in ["code_piece", "scan_ask", "way_join", "share_left", "share_hello"] {
+            assert hand(mut t, mut e, "Mac A", false)
+            let m = app.link.message(name)
+            m.text("member", "a1a1")
+            m.bytes("link", [1, 2, 3])
+            let _ = e.send(move m, t.wire)
+            t.pass(3)
+            assert hears(mut e, t.wire).0 == "" && noted(t.a) == 1
+        }
+
+        // A word for another id is none. Hers ends it, here and with the next save on the disk; then she is a stranger.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed " && e.send(left("b2b2"), t.wire)
+        t.pass(2)
+        saves_more(mut t, "ash.example")
+        assert noted(t.a) == 1
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed " && e.send(left("a1a1"), t.wire)
+        t.pass(2)
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "refused"
+        saves_more(mut t, "oak.example")
+        assert noted(t.a) == 0 && provide { app.device.Memory(t.a.f) } { if app.beside.kept() is .Some(x) { x.raw(app.ended.FIELD).is_none() } else { false } }
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a member of before is told whatever is open here: the same words, until it says that it is gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        remove_all(mut t.a)
+        t.pass(6)
+        assert noted(t.a) == 1
+        let other: Vec<u8> = [if x == '0' { '1' } else { '0' } for x in std.bytes.of_str(mine)]
+        // Who she says she is, and what she hears: open, locked, with the other vault open, and locked again.
+        let said: Vec<str> = []
+        for turn in 0..4 {
+            if turn == 1 || turn == 3 { app.adding_tests.lock(mut t.a, t.wire) }
+            if turn == 2 {
+                if t.b.w.s.open.there() { app.adding_tests.lock(mut t.b, t.wire) }
+                assert app.adding_tests.unlock_as("some other name", mut t.a, mut t.b, t.wire) == "unlocked unlocked" && t.a.w.s.open.stored.decoy
+                t.pass(4)
+                assert app.ended.in_vault(t.a.w.s.open.stored).is_empty()
+            }
+            let line = ""
+            for x in [("a1a1", mine.clone()), ("b2b2", mine.clone()), ("", mine.clone()), ("a1a1", std.text.from_utf8_lossy(other))] { line.push("${hears_as(mut t, mut e, "Mac A", x.0, x.1)}/") }
+            said.push(line)
+        }
+        for x in said { assert x == said[0] && x.starts_with("share_removed /") && !x[1..x.len()].contains("share_removed") }
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert app.adding_tests.unlock_as("some other name", mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(4)
+        // She says that it is gone: a stranger from then on, here as well.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed " && e.send(left("a1a1"), t.wire)
+        t.pass(2)
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "refused"
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn who(n: u8) -> (str, Vec<u8>) { ("m$n", Vec.filled(app.adding.WHOLE, n)) }
+/// A vault's sharing record: who are members by it, and whom it ended, when.
+fn says(there: [(str, Vec<u8>)], gone: [(str, u64)]) -> app.session.Contents {
+    let members: Vec<mac.sharing.Member> = []
+    for m in there { members.push(mac.sharing.Member { id: m.0.clone(), name: "", kind: "phone", key: [], identity: m.1.clone(), added_at: 0, agent: false, ask: false }) }
+    let t = ""
+    for g in gone { t.push("${if t.is_empty() { "" } else { "," }}\"${g.0}\":${g.1}") }
+    let c = app.session.Contents {}
+    c.shared = .Some(mac.sharing.State { members, base: "{\"all\":false,\"gone\":{$t}}" })
+    c
+}
+test "who was a member: for ninety days, eight at the most, and not one that is a member again; its old id ends no new membership" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let one = app.ended.noted([], [who(1), who(2)], says([who(2)], [("m1", 1000)]), 1000)
+        assert one.len() == 1 && one[0].id == "m1" && one[0].at == 1000
+        // As it lies on the disk, and a clock that was ahead.
+        let back = app.ended.read(std.bytes.of_str(app.ended.text(one)))
+        assert back.len() == 1 && back[0].id == "m1" && back[0].identity == who(1).1 && back[0].at == 1000
+        assert app.ended.still(back, [], 900)[0].at == 900
+        assert app.ended.still(back, [], 1000 + 90 * 86400 - 1).len() == 1 && app.ended.still(back, [], 1000 + 90 * 86400).is_empty()
+        // The ninth: the oldest goes.
+        let all: Vec<app.ended.Ended> = []
+        for n in 1..10u8 { all = app.ended.noted(all, [who(n)], says([], [("m$x", 1000 + x) for x in 1..10u64]), 1000 + n.to_u64()) }
+        assert all.len() == 8 && !all.any({ x => x.id == "m1" }) && all.any({ x => x.id == "m9" })
+        // Shared with again, by another id: the same person's device is a member, and none of these.
+        assert app.ended.noted(one, [], says([("new", who(1).1)], [("m1", 1000)]), 2000).is_empty()
+        // That one is missing is no end: not without a record, not with one that has never heard of it, nor with one that cannot be read. What was noted stays where there is no record.
+        assert app.ended.noted(one, [who(3)], app.session.Contents {}, 2000).len() == 1
+        assert app.ended.noted([], [who(3)], says([who(2)], [("m1", 1000)]), 2000).is_empty() && app.ended.noted(one, [], says([who(2)], []), 2000).is_empty()
+        let torn = says([], []); if torn.shared is .Some(x) { let y = x.clone(); y.base = "{"; torn.shared = .Some(y) }
+        assert app.ended.noted([], [who(3)], torn, 2000).is_empty()
+        // An id that is a member by the record is not ended, whatever it said of it before.
+        assert !app.ended.is(says([who(1)], [("m1", 1000)]), "m1", who(1).1) && app.ended.is(says([], [("m1", 1000)]), "m1", who(1).1) && !app.ended.is(says([("new", who(1).1)], [("m1", 1000)]), "m1", who(1).1)
+        for bad in ["", "null", "{}", "[1]", "[{\"id\":\"m1\"}]", "[{\"id\":\"a b\",\"identity\":\"AAAA\",\"at\":1}]"] { assert app.ended.read(std.bytes.of_str(bad)).is_empty() }
+
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        remove_all(mut t.a)
+        t.pass(4)
+        assert noted(t.a) == 1
+        let s = state(t.a); s.members = [mac.sharing.Member { id: "c3c3", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0 + 20, agent: false, ask: false }]
+        by_the_app(mut t.a, s)
+        t.pass(4)
+        assert noted(t.a) == 0
+        // With her new id she is served; with the old one she is told nothing, for she is a member.
+        assert come(mut t, mut e, "Mac A", "c3c3", mine) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "c3c3", mine, "", 0, []), t.wire)
+        t.pass(6)
+        assert hears(mut e, t.wire).0 == "share_package " && state(t.a).members.len() == 1
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// Every job is done but the reckoning of who gets what, as where it takes its time.
+layer Unreckoned(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Sharing { job: .Reckon { .. } } { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(held, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+        else { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+/// Turns of a device whose reckoning is not done.
+fn unreckoned(mut o: app.setup_screens_tests.One, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Unreckoned(waiting, held) } { for _ in 0..3 { app.work(mut o.w.s) } }
+    }
+}
+
+@timeout(ms: 120000)
+test "a device that was opened a moment ago says who the members are, though it has not reckoned what each gets: a locked one goes on letting them in, and calls none of them ended" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(3, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert kept(t.b, "members").contains("a1a1")
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.pass(2)
+        let (waiting, held) = (std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([]), std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([]))
+        t.a.w.send(.AskUnlock)
+        assert t.a.w.type_into("Vault name", app.adding_tests.NAME) == ""
+        t.a.w.send(.Submit)
+        unreckoned(mut t.a, waiting, held, t.wire)
+        t.c.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..8 { unreckoned(mut t.a, waiting, held, t.wire); t.c.turn(t.wire) }
+        assert t.a.kind() == "unlocked" && t.a.w.s.sharing.given.is_none() && state(t.a).members.len() == 1
+        t.meet("Mac A", "Phone B")
+        for _ in 0..9 { t.a.now += 1; t.b.now += 1; unreckoned(mut t.a, waiting, held, t.wire); t.b.turn(t.wire) }
+        assert kept(t.b, "members").contains("a1a1")
+        assert noted(t.b) == 0
+        assert hears_as(mut t, mut e, "Phone B", "a1a1", mine) == "share_held "
+        std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move held)
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a locked device that hears the list of an open one that has not heard of a member yet does not call it ended, and lets it in again as soon as that one knows" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        assert state(t.b).members.is_empty() && kept(t.a, "members").contains("a1a1")
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.meet("Mac A", "Phone B")
+        // As soon as that list is here, and a while later.
+        let n: u64 = 0
+        while kept(t.a, "members").contains("a1a1") && n < 9 { n += 1; t.pass(1) }
+        assert noted(t.a) == 0 && !hears_as(mut t, mut e, "Mac A", "a1a1", mine).contains("share_removed")
+        for _ in 0..3 { t.meet("Mac A", "Phone B"); t.pass(9); assert noted(t.a) == 0 && !hears_as(mut t, mut e, "Mac A", "a1a1", mine).contains("share_removed") }
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "one that was removed and shared with anew is not called ended by a device that has heard of neither, nor by one that has heard of the removal alone; as soon as it knows, it serves it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        let mine = mark(t.a)
+        assert state(t.b).members.len() == 1
+        // The two do not hear of each other now.
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(3)
+        assert !t.a.w.s.linked_to(2) && app.auto_tests.steps(t.a) == ""
+        remove_all(mut t.a)
+        t.pass(2)
+        let s = state(t.a); s.members = [mac.sharing.Member { id: "c3c3", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0 + 20, agent: false, ask: false }]
+        by_the_app(mut t.a, s)
+        t.pass(2)
+        assert state(t.b).members[0].id == "a1a1"
+        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine) == "sync_none "
+        assert hears_as(mut t, mut e, "Mac A", "c3c3", mine).contains("share_package ")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert state(t.b).members.len() == 1 && state(t.b).members[0].id == "c3c3" && noted(t.b) == 0
+        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine).contains("share_package ")
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "a member at a locked device: its saves are carried, marked as its own, and join by an open one's checks" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
@@ -278,6 +579,9 @@ test "a member at a locked device: its saves are carried, marked as its own, and
         t.pass(12)
         // The open one took them by its checks: one is there and shared, the other changes nothing and waits. Then they are gone here.
         assert app.auto_tests.there(t.a, "new.example") && state(t.a).ids == [id_of(t.a, "new.example")] && t.a.w.s.open.contents.pending.len() == 1 && app.auto_tests.waiting(t.b) == 0
+        // By the one that brought them to the locked device, as if she had come here herself.
+        assert t.a.w.s.open.contents.activity.any({ x => x.kind == "saves_taken" && x.name == "Eve's phone" && x.count == 1 })
+        assert app.shares.from(t.a.w.s.open).any({ x => x.record == t.a.w.s.open.contents.pending[0].record && x.member == "a1a1" })
 
         // Another key, another id, or none: nothing is said, and nothing kept.
         for x in [("a1a1", true), ("b2b2", false), ("", false)] {
@@ -296,6 +600,37 @@ test "a member at a locked device: its saves are carried, marked as its own, and
         assert app.auto_tests.waiting(t.b) == 2 && app.adding_tests.unlock(mut t.b, mut t.a, t.wire) == "unlocked unlocked"
         t.pass(4)
         assert app.auto_tests.there(t.b, "late.example") && state(t.b).ids.contains(id_of(t.b, "late.example")) && t.b.w.s.open.contents.pending.len() == 2 && app.auto_tests.waiting(t.b) == 0
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a locked device says to a member where the vault's devices are, as an open one does; to nobody else, and not before the member has said who it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        let mine = mark(t.a)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        provide { app.device.Memory(t.b.f) } { app.beside.change() { mut m => m.set("tcs", std.bytes.of_str("{\"1\":\"tcMadeUp\"}")); m.set("tcs_at", std.bytes.of_str("{\"1\":$T0}")); true } }
+        assert come(mut t, mut e, "Phone B", "a1a1", mine)
+        // The session is open, and it has not said yet which member it is.
+        assert e.next(t.wire).t() == ""
+        assert e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, []), t.wire)
+        t.pass(2)
+        let m = e.next(t.wire)
+        assert m.t() == "share_held" && app.addresses.read(m).of(1) == .Some("tcMadeUp") && (std.text.from_utf8_slice(m.raw("tcs_at") ?? []) ?? "") == "{\"1\":$T0}"
+        // With another key: nothing but that there is nothing.
+        let other: Vec<u8> = e.public.clone()
+        other[64] ^= 1
+        assert come(mut t, mut e, "Phone B", "a1a1", mine) && e.send(app.share_host_tests.hello("Eve's phone", other, "a1a1", mine, "", 0, []), t.wire)
+        t.pass(2)
+        let n = e.next(t.wire)
+        assert n.t() == "sync_none" && !n.has("tcs") && !n.has("tc")
         e.end()
         t.end()
     } catch { e => why(e) } }
@@ -385,8 +720,177 @@ fn told(mut e: app.share_host_tests.Eve, wire: std.sync.Shared<std.sync.Mutex<ap
         let m = e.next(wire)
         if m.has("error") { return "$out error" }
         if m.t().is_empty() { return out }
-        out.push("${m.t()} ${m.whole().len()}, ")
+        // What goes beside a message counts too.
+        let more = if m.t() == "records" { (m.log("delta") catch { app.call.Fault { .. } => [] }).len() } else { 0 }
+        out.push("${m.t()} ${m.whole().len() + more}, ")
     }
+}
+
+/// B's main vault is not open, in one of three ways; the others are out of the way.
+fn unopened(mut t: app.auto_tests.Three, other: u64) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    app.adding_tests.lock(mut t.a, t.wire)
+    app.adding_tests.lock(mut t.b, t.wire)
+    t.pass(3)
+    // It was open before, each time.
+    assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
+    if other == 2 {
+        let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
+        t.b.w.s.open.stored.roster = [(77u8, it[0].1.clone())]
+        t.b.w.s.open.stored.device = 77
+    }
+    t.pass(2)
+    if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
+    provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
+    t.pass(2)
+}
+
+fn drawn(log: u64) -> Vec<u8> needs { key_shares.Vc } { app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out)) catch { app.call.Fault { .. } => [] } }
+/// A sketch of the log that `o` has beside its vault, and all ids of that log. `how` 0: as it is. 1: as if nothing were in it. 2: without one record, under a salt that hides just this.
+fn sketch_of(o: app.setup_screens_tests.One, how: u64) -> (Vec<u8>, Vec<u8>) needs { key_shares.Vc } {
+    provide { app.device.Memory(o.f) } { try {
+        let .Some(x) = app.beside.held() else { return ([], []) }
+        let h = move x
+        defer h.end()
+        let all = app.beside.summary_of(h.log)?
+        if how == 0 { return (drawn(h.log), all) }
+        let other = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+        defer app.call.end(other)
+        if how == 1 { return (drawn(other), all) }
+        let one = app.link.read(all)?.texts("records")[0].clone()
+        let but = std.bytes.of_str("{\"records\":[\"$one\"],\"retired\":[]}")
+        let rest = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(h.log, but, mut out))?
+        let _ = app.beside.apply(other, h.vault, rest)?
+        for _ in 0..100000u64 {
+            let k = drawn(other)
+            if app.parts_for_sketch(h.log, k)?.all({ p => app.auto.is_empty(p) }) { return (k, app.beside.summary_of(other)?) }
+        }
+        ([], [])
+    } catch { app.call.Fault { .. } => ([], []) } }
+}
+
+/// What `o` has in its log beside the vault and `ids` does not list, each record as a delta of its own.
+fn lacking(o: app.setup_screens_tests.One, ids: [u8]) -> Vec<Vec<u8>> needs { key_shares.Vc } {
+    provide { app.device.Memory(o.f) } { try {
+        let .Some(x) = app.beside.held() else { return [] }
+        let h = move x
+        defer h.end()
+        let (mine, theirs) = (app.link.read(app.beside.summary_of(h.log)?)?.texts("records"), app.link.read(ids)?.texts("records"))
+        let out: Vec<Vec<u8>> = []
+        for one in mine {
+            if theirs.contains(one) { continue }
+            let t = "{\"records\":["
+            let first = true
+            for x in mine { if x != one { t.push("${if first { "" } else { "," }}\"$x\""); first = false } }
+            t.push("],\"retired\":[]}")
+            out.push(app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(h.log, std.bytes.of_str(t), mut out))?)
+        }
+        out
+    } catch { app.call.Fault { .. } => [] } }
+}
+fn log_reads(o: app.setup_screens_tests.One) -> u64 { std.sync.Shared.with_mutex<app.device.Files, u64>(o.f, |mut f: app.device.Files| -> u64 { f.reads() }) }
+
+@timeout(ms: 240000)
+test "what a log holds is said as a sketch: with the same log nothing more, else what it lacks, and where the sketch hid something all the ids once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let read: Vec<u64> = []
+        let all: Vec<str> = []
+        for other in [0u64, 1, 2] {
+            let k = app.core_tests.soft_of(1)?
+            let t = app.auto_tests.Three.new(3, false)?
+            let e = app.share_host_tests.eve(move k)
+            app.auto_tests.change(mut t.b, "elm.example", T0 + 10)
+            app.auto_tests.change(mut t.b, "fir.example", T0 + 11)
+            app.auto_tests.change(mut t.a, "oak.example", T0 + 12)
+            app.auto_tests.change(mut t.a, "yew.example", T0 + 13)
+            t.pass(7)
+            let mine = mark(t.b)
+            unopened(mut t, other)
+            let out = ""
+            // Before: the test reads that file as well.
+            let sketches = [sketch_of(t.b, 0), sketch_of(t.b, 1), sketch_of(t.b, 2)].to_vec()
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| f.count(app.beside.LOG))
+            for how in [0u64, 1, 2] {
+                let (theirs, ids) = (sketches[how].0.clone(), sketches[how].1.clone())
+                assert !theirs.is_empty()
+                out.push("\n$how: ${come_full(mut t, mut e, "Phone B", "", mine, 1, true, true, true)} ")
+                let m = app.link.message("log_sketch")
+                m.bytes("sketch", theirs)
+                let _ = e.send(move m, t.wire)
+                for n in 0..54u64 {
+                    if n == 50 { let m = app.link.message("log_summary"); m.bytes("summary", ids); m.num("more", 1); let _ = e.send(move m, t.wire) }
+                    for w in told(mut e, t.wire).split(", ") {
+                        // Its length goes by its salt a little.
+                        if w.starts_with("log_sketch ") { let size = std.num.parse_u64(w[11..]) ?? 0; assert size > 60 && size < 2000; out.push("$n: log_sketch, ") }
+                        // Which record it is goes by its random id.
+                        else if how == 2 && w.starts_with("records ") { assert (std.num.parse_u64(w[8..]) ?? 0) > 500; out.push("$n: records, ") }
+                        else if !w.is_empty() { out.push("$n: $w, ") }
+                    }
+                    t.pass(1)
+                }
+                out.push(app.auto_tests.steps(t.b))
+                t.pass(3)
+            }
+            // Once for all the sessions of an opening, as the addresses.
+            let reads = log_reads(t.b)
+            if other > 0 { if reads != 1 { std.sys.Stdio.eprintln("read $reads times") }; assert reads == 1 }
+            // Two records come, some seconds apart; then another session.
+            let new = lacking(t.a, sketches[0].1)
+            assert new.len() >= 2
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| f.count(app.beside.LOG))
+            for turn in [0u64, 1] {
+                out.push("\ntakes $turn: ${come_full(mut t, mut e, "Phone B", "", mine, 1, true, true, true)} ")
+                for n in 0..14u64 {
+                    if turn == 0 && (n == 1 || n == 7) {
+                        let m = app.link.message("records")
+                        m.log("delta", new[if n == 1 { 0 } else { 1 }])
+                        let _ = e.send(move m, t.wire)
+                    }
+                    for w in told(mut e, t.wire).split(", ") { if w.starts_with("log_sketch ") { out.push("$n: log_sketch, ") } else if !w.is_empty() { out.push("$n: $w, ") } }
+                    t.pass(1)
+                }
+            }
+            read.push(log_reads(t.b))
+            all.push(move out)
+            e.end()
+            t.end()
+        }
+        if read[1] != read[2] { std.sys.Stdio.eprintln("read ${read[1]} and ${read[2]} times") }
+        let parts = all[0].split("\n")
+        let good = parts.len() == 6 && parts[4].contains("2: log_more ") && parts[4].contains("8: log_more ") && parts[4].contains("2: log_fp ") && read[1] == read[2] && !parts[1].contains("log_summary") && !parts[1].contains("records ") && parts[2].contains("1: records ") && !parts[3].contains(" 1: records") && parts[3].split("log_summary").len() == 2 && parts[3].contains("51: records, ")
+        if !good || all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
+        assert good
+        for p in parts[1..] { assert p.contains("log_sketch, ") }
+        assert all[0] == all[1]
+        assert all[0] == all[2]
+    } catch { e => why(e) } }
+}
+
+test "a member that says what a log holds as a sketch is told nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        let mine = mark(t.a)
+        assert come_full(mut t, mut e, "Mac A", "a1a1", mine, 0, false, false, true) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, []), t.wire)
+        t.pass(2)
+        let (first, _p) = hears(mut e, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        let (theirs, _ids) = sketch_of(t.b, 1)
+        let m = app.link.message("log_sketch")
+        m.bytes("sketch", theirs)
+        let went = e.send(move m, t.wire)
+        let f = app.link.message("log_fp")
+        f.bytes("fp", Vec.filled<u8>(32, 7))
+        let _ = e.send(move f, t.wire)
+        t.pass(25)
+        let (then, _q) = hears(mut e, t.wire)
+        assert first != "" && went && !theirs.is_empty() && then == "" && app.auto_tests.steps(t.a) == "kept "
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
 }
 
 @timeout(ms: 120000)
@@ -408,20 +912,7 @@ test "a device whose main vault is not open goes on as the guest" {
             t.pass(7)
             let mine = mark(t.b)
             let box = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.lockbox.ensure(); app.device.Disk.read(app.lockbox.BOX) ?? [] }
-            app.adding_tests.lock(mut t.a, t.wire)
-            app.adding_tests.lock(mut t.b, t.wire)
-            t.pass(3)
-            // It was open before, each time.
-            assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
-            if other == 2 {
-                let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
-                t.b.w.s.open.stored.roster = [(77u8, it[0].1.clone())]
-                t.b.w.s.open.stored.device = 77
-            }
-            t.pass(2)
-            if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
-            provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
-            t.pass(2)
+            unopened(mut t, other)
             let out = "${come_as(mut t, mut e, "Phone B", "", mine, 1, true, true)} ${told(mut e, t.wire)}| ${app.auto_tests.steps(t.b)}"
             let have = app.link.message("blob_have")
             have.raw("ids", app.link.texts_json(["${file[0..file.len() - 2]}${if file.ends_with("00") { "11" } else { "00" }}"]))
@@ -454,7 +945,9 @@ test "a device whose main vault is not open goes on as the guest" {
             t.end()
         }
         if all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
-        for w in ["true sync_hello ", "device_hello ", "blob_have ", "blob_want ", "blob ", "activity_have ", "| 2"] { if !all[0].contains(w) { std.sys.Stdio.eprintln("no $w: ${all[0]}"); assert false } }
+        for w in ["true sync_hello ", "device_hello ", "blob_have ", "blob_want ", "blob ", "activity_have ", "log_summary ", "| 2"] { if !all[0].contains(w) { std.sys.Stdio.eprintln("no $w: ${all[0]}"); assert false } }
+        // It has not said that it reads the other.
+        assert !all[0].contains("log_sketch") && !all[0].contains("log_fp")
         assert all[0] == all[1]
         assert all[0] == all[2]
     } catch { e => why(e) } }
@@ -643,9 +1136,19 @@ fn on_the_way(o: app.setup_screens_tests.One, was: [u8], had: [u8], host: str) -
     let all: Vec<str> = []
     try {
         let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?, false)?
+        // Of many the last has what waits, and nothing else; while the log is not read, what is retired is behind it.
+        if parts.len() > 2 && o.w.s.open.shows_all()? {
+            let end: Vec<str> = []
+            for x in app.link.read(parts[parts.len() - 1])?.texts("records") { end.push(app.beside.record_id(std.enc.hex_decode_vec(x)?)) }
+            let (there, new): (Vec<str>, Vec<str>) = (app.link.read(had)?.texts("records"), [])
+            for p in o.w.s.open.contents.pending { if !there.contains(p.record) { new.push(p.record.clone()) } }
+            end.sort()
+            new.sort()
+            if end != new { return (0, ["the last has ${end.len()} records, and ${new.len()} wait"]) }
+        }
         for n in 0..parts.len() + 1 { all.push(shows_after(o, was, parts, n, host)?) }
         (parts.len(), all)
-    } catch { e => (0, ["${e.why}"]) }
+    } catch { app.call.Fault { why, .. } => (0, [why.clone()]), std.Malformed { .. } => (0, ["no record"]) }
 }
 fn waits_for(o: app.setup_screens_tests.One, host: str) -> u64 { let n: u64 = 0; for p in o.w.s.open.contents.pending { if p.host == host { n += 1 } }; n }
 /// She comes to Mac A with one save.
@@ -655,6 +1158,7 @@ fn says_saves(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, save
     t.pass(6)
 }
 
+@timeout(ms: 120000)
 test "what waits for the owner goes to another device behind the login it is of, in one delta and in many: her own, and one of the owner's" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
@@ -668,7 +1172,10 @@ test "what waits for the owner goes to another device behind the login it is of,
             let (was, had) = held(t.a)
             let before = t.a.w.s.open.contents.pending.len()
             if host == "new.example" { says_saves(mut t, mut e, seal(t.a, host, "eve")) } else { long(mut t.a, host, "eve", 0); t.pass(4) }
-            says_saves(mut t, mut e, sealed_change(t.a, host, T0 + 60))
+            // The parts go by the records' ids, and those by lot: one with a low id, which is not the last by chance.
+            let save = sealed_change(t.a, host, T0 + 60)
+            while !save.is_empty() && !app.beside.record_id(save).starts_with("0") { save = sealed_change(t.a, host, T0 + 60) }
+            says_saves(mut t, mut e, save)
             let first = password(t.a, host)
             assert first.len() > 6 && first[0..6] != "Test-2" && waits_for(t.a, host) == 1
             // More than goes in one piece, and then more than one part holds.
@@ -676,6 +1183,15 @@ test "what waits for the owner goes to another device behind the login it is of,
                 for i in 0..if big > 20000 { 4u64 } else { 1 } { long(mut t.a, "long$i-$big-$host", "ada", big); t.pass(4) }
                 let (parts, all) = on_the_way(t.a, was, had, host)
                 assert big == 20000 || parts > 2
+                // The same while the log has something that was not read yet, as from a third device.
+                if big > 20000 {
+                    let more = own(t.a, "third-$host")
+                    assert try { app.session.add(t.a.w.s.open.stored.log, more)?; !t.a.w.s.open.shows_all()? } catch { app.call.Fault { .. } => false }
+                    let (_n, unread) = on_the_way(t.a, was, had, host)
+                    let end = all.pop() ?? ""; for got in unread { all.push(got.clone()) }; all.push(end)
+                    t.a.w.s.change([], .Nothing)
+                    t.pass(3)
+                }
                 for got in all { assert got == "none, $before" || got == "${first[0..6]}, $before" || got == "${first[0..6]}, ${before + 1}" }
                 assert all[all.len() - 1] == "${first[0..6]}, ${before + 1}"
             }
@@ -685,14 +1201,34 @@ test "what waits for the owner goes to another device behind the login it is of,
     } catch { e => why(e) } }
 }
 
+test "a change of a few records that was not read here yet goes in one delta, and a member's or a locked device's save with the login it is of" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let (_, had) = held(t.a)
+        for host in ["big.example", "small.example"] {
+            let e = app.core_tests.login(host, "ada", "Test-1!amber", if host == "big.example" { std.text.repeat("ab ", 7000) } else { "" }, T0 + 20)?
+            app.session.add(t.a.w.s.open.stored.log, app.session.sealed(t.a.w.s.open.unlocked, t.a.w.s.open.stored.vault, e)?)?
+        }
+        assert !t.a.w.s.open.shows_all()?
+        let whole = app.parts_for(t.a.w.s.open.stored.log, had)?
+        assert app.in_order(t.a.w.s, whole, false)? == whole && whole.len() == 1 && whole[0].len() > 16384
+        app.session.add(t.a.w.s.open.stored.log, sealed_change(t.a, "small.example", T0 + 60))?
+        let more = app.parts_for(t.a.w.s.open.stored.log, had)?
+        assert app.in_order(t.a.w.s, more, false)? == more && more.len() == 1 && app.link.read(more[0])?.raws("records").len() == 3
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 /// The login that `seal` makes, as an open device has it.
 fn own(o: app.setup_screens_tests.One, site: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } { try { app.session.sealed(o.w.s.open.unlocked, o.w.s.open.stored.vault, app.core_tests.login(site, "eve", "Test-1!from eve", "", T0 + 50)?)? } catch { app.call.Fault { .. } => [] } }
 /// What a locked device or a member may say of that login: a change, its deletion, the same login with another password, and an agent's new password.
-fn save_of(o: app.setup_screens_tests.One, kind: str, site: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
-    if kind == "change" { return sealed_change(o, site, T0 + 60) }
+fn save_of(o: app.setup_screens_tests.One, kind: str, site: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } { save_at(o, kind, site, T0 + 60) }
+fn save_at(o: app.setup_screens_tests.One, kind: str, site: str, at: u64) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
+    if kind == "change" { return sealed_change(o, site, at) }
     try {
-        let e = app.core_tests.login(site, "eve", "Test-2!by eve", "", T0 + 60)?
-        if kind == "delete" { e.edit_of = .Some("eve"); e.retired_at = T0 + 60; e.changes = [] }
+        let e = app.core_tests.login(site, "eve", "Test-2!by eve", "", at)?
+        if kind == "delete" { e.edit_of = .Some("eve"); e.retired_at = at; e.changes = [] }
         if kind == "agent" { e.agent_change = true }
         let f = app.shares.entries_frame([e])
         app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(o.w.s.open.stored.vault, f.view_of()[4..], mut out))?
@@ -704,6 +1240,7 @@ fn part(record: [u8]) -> Vec<u8> { std.bytes.of_str("{\"records\":[\"${std.enc.h
 fn brings(mut o: app.setup_screens_tests.One, record: [u8]) -> bool needs { key_shares.Vc } { provide { app.device.Memory(o.f) } { try { app.auto.took_records(mut o.w.s, part(record))?; true } catch { app.call.Fault { .. } => false } } }
 fn lies_there(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.INBOX_LOG).is_some() } }
 
+@timeout(ms: 120000)
 test "a change that comes from another device before its login waits beside the vault, and then for the owner: in a session, over a link, and to a locked device that is opened" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
@@ -840,51 +1377,223 @@ test "more changes than are looked at at once wait for a login that comes later:
     } catch { e => why(e) } }
 }
 
-/// Eve is a member no more: by this device, while she is away.
-pub fn remove_all(mut o: app.setup_screens_tests.One) needs { std.tasks.Tasks, key_shares.Vc } { let s = state(o); s.members = []; by_the_app(mut o, s) }
-
-/// As the pages do it, by the app's own save.
-fn by_the_app(mut o: app.setup_screens_tests.One, s: mac.sharing.State) { assert try { o.w.s.change_one(app.shares.record(s, o.now)?, .Nothing); true } catch { app.call.Fault { .. } => false } }
-
-/// She comes, and says at once who she is, as her app does. What she hears.
-fn hears_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
-    if !come(mut t, mut e, host, member, mark) { return "refused" }
-    let _ = e.send(app.share_host_tests.hello("Eve's phone", e.public, member, mark, "", 0, [seal(t.a, "hers.example", "eve")]), t.wire)
-    t.pass(3)
-    hears(mut e, t.wire).0
-}
-
 @timeout(ms: 120000)
-test "one that was removed and shared with anew is not called ended by a device that has heard of neither, nor by one that has heard of the removal alone; as soon as it knows, it serves it" {
+test "a member deletes a login that this device has not heard of, and an agent has a new password for one: each waits for the login, and then asks" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
         let e = app.share_host_tests.eve(move k)
         app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
         assert join(mut t.a, e, false)
-        t.pass(2)
-        t.meet("Mac A", "Phone B")
-        t.pass(9)
+        while t.a.now < T0 + 90 { t.pass(1) }
+        let kinds = ["delete", "agent"]
+        // Open: kept, and the vault is not written for it. One whose login is here asks at once.
+        comes(mut t, own(t.a, "here.example"))
+        for x in kinds { says_saves(mut t, mut e, save_of(t.a, x, "$x.example")) }
+        says_saves(mut t, mut e, save_of(t.a, "delete", "here.example"))
+        assert app.auto_tests.waiting(t.a) == 2 && waits_for(t.a, "here.example") == 1 && t.a.w.s.open.contents.pending.len() == 1
+        for x in kinds { comes(mut t, own(t.a, "$x.example")) }
+        t.pass(4)
+        for x in kinds { assert password(t.a, "$x.example") == "Test-1!from eve" && waits_for(t.a, "$x.example") == 1 }
+        assert app.auto_tests.waiting(t.a) == 0
+        // By way of this device, locked, and through an unlock.
         let mine = mark(t.a)
-        assert state(t.b).members.len() == 1
-        // The two do not hear of each other now.
-        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
-        t.rounds(3)
-        assert !t.a.w.s.linked_to(2) && app.auto_tests.steps(t.a) == ""
-        remove_all(mut t.a)
-        t.pass(2)
-        let s = state(t.a); s.members = [mac.sharing.Member { id: "c3c3", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0 + 20, agent: false, ask: false }]
-        by_the_app(mut t.a, s)
-        t.pass(2)
-        assert state(t.b).members[0].id == "a1a1"
-        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine) == "sync_none "
-        assert hears_as(mut t, mut e, "Mac A", "c3c3", mine).contains("share_package ")
-        t.meet("Mac A", "Phone B")
-        t.pass(9)
-        assert state(t.b).members.len() == 1 && state(t.b).members[0].id == "c3c3"
-        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine).contains("share_package ")
+        let save = save_of(t.a, "delete", "late.example")
+        app.adding_tests.lock(mut t.a, t.wire)
+        assert come(mut t, mut e, "Mac A", "a1a1", mine) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, [save]), t.wire)
+        t.pass(3)
+        assert app.auto_tests.waiting(t.a) == 1
+        if t.b.w.s.open.there() { app.adding_tests.lock(mut t.b, t.wire) }
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(6)
+        assert app.auto_tests.waiting(t.a) == 1 && waits_for(t.a, "late.example") == 0
+        comes(mut t, own(t.a, "late.example"))
+        t.pass(4)
+        assert app.auto_tests.waiting(t.a) == 0 && waits_for(t.a, "late.example") == 1 && password(t.a, "late.example") == "Test-1!from eve"
+        // Not for ever for one that never comes, and by when it was made: another device that had it later has no more of it then.
+        for at in [T0 + 60 - app.share.ONE_COMES, T0 + 120 - app.share.ONE_COMES + 86400] { says_saves(mut t, mut e, save_at(t.a, "delete", "old$at.example", at)) }
+        assert app.auto_tests.waiting(t.a) == 1
         e.end()
         t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a deletion or an agent's password that has nothing to change is over at once, also of a login that the owner made: it asks neither then nor later" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        while t.a.now < T0 + 90 { t.pass(1) }
+        // By the owner's own hand, and from her.
+        for host in ["agent.example", "trash.example"] { long(mut t.a, host, "eve", 0); t.pass(4) }
+        says_saves(mut t, mut e, seal(t.a, "hers.example", "eve"))
+        for host in ["trash.example", "hers.example"] { trash(mut t.a, host, t.a.now); t.pass(4) }
+        says_saves(mut t, mut e, agents(t.a, "agent.example", "Test-1!amber"))
+        for host in ["trash.example", "hers.example"] { says_saves(mut t, mut e, save_of(t.a, "delete", host)) }
+        assert app.auto_tests.waiting(t.a) == 0 && t.a.w.s.open.contents.pending.is_empty()
+        // The password changes, and the two are brought back: none of it is asked now.
+        for x in t.a.w.s.open.contents.entries { if x.host == "agent.example" { let y = x.clone(); y.password = "Test-3!amber"; t.a.w.s.change_one(y, .Nothing) } }
+        t.pass(4)
+        for host in ["trash.example", "hers.example"] { trash(mut t.a, host, 0); t.pass(4) }
+        assert app.auto_tests.waiting(t.a) == 0 && t.a.w.s.open.contents.pending.is_empty()
+        // One that has something to change asks.
+        says_saves(mut t, mut e, agents(t.a, "agent.example", "Test-4!amber"))
+        says_saves(mut t, mut e, save_at(t.a, "delete", "trash.example", T0 + 80))
+        assert app.auto_tests.waiting(t.a) == 0 && waits_for(t.a, "agent.example") == 1 && waits_for(t.a, "trash.example") == 1
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+/// Into the Trash, or out of it: `at` 0.
+fn trash(mut o: app.setup_screens_tests.One, host: str, at: u64) { for x in o.w.s.open.contents.entries { if x.host == host { let y = x.clone(); y.retired_at = at; o.w.s.change_one(y, .Nothing); return } } }
+fn agents(o: app.setup_screens_tests.One, site: str, password: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
+    try {
+        let e = app.core_tests.login(site, "eve", password, "", T0 + 60)?
+        e.agent_change = true
+        let f = app.shares.entries_frame([e])
+        app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(o.w.s.open.stored.vault, f.view_of()[4..], mut out))?
+    } catch { app.call.Fault { .. } => [] }
+}
+
+/// What a locked device sends to one that had that, in its order.
+fn locked_parts(o: app.setup_screens_tests.One, had: [u8]) -> Vec<Vec<u8>> { provide { app.device.Memory(o.f) } { try { let log = app.beside.log_held(); defer app.call.end(log); app.auto.held_parts(app.parts_for(log, had)?)? } catch { app.call.Fault { .. } => [] } } }
+fn after_each(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], host: str) -> Vec<str> needs { std.tasks.Tasks, key_shares.Vc } {
+    let all: Vec<str> = []
+    for n in 0..parts.len() + 1 { all.push(try { shows_after(o, was, parts, n, host)? } catch { e => "${e.why}" }) }
+    all
+}
+
+@timeout(ms: 120000)
+test "a locked device sends a few records in one delta, and of many parts what may wait for the owner behind the login it is of" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for waits in [false, true] {
+            let k = app.core_tests.soft_of(9)?
+            let t = app.auto_tests.Three.new(2, false)?
+            let e = app.share_host_tests.eve(move k)
+            app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+            assert join(mut t.a, e, false)
+            while t.a.now < T0 + 90 { t.pass(1) }
+            let (was, had) = held(t.b)
+            says_saves(mut t, mut e, seal(t.a, "new.example", "eve"))
+            if waits { says_saves(mut t, mut e, sealed_change(t.a, "new.example", T0 + 60)) }
+            for i in 0..3 { long(mut t.a, "long$i.example", "ada", if i == 0 { 20000 } else { 500000 }); t.pass(4) }
+            let (late, came) = (sealed_change(t.a, "came.example", T0 + 60), own(t.a, "came.example"))
+            app.adding_tests.lock(mut t.a, t.wire)
+            let parts = locked_parts(t.a, had)
+            assert parts.len() > 2
+            // What is retired is behind it all.
+            for i in 0..parts.len() { assert try { let m = app.link.read(parts[i])?; !app.has_retired(m) || m.raws("records").is_empty() && i + 1 == parts.len() } catch { app.call.Fault { .. } => false } }
+            let all = after_each(t.b, was, parts, "new.example")
+            for got in all { assert got == "none, 0" || got == "Test-1, 0" || waits && got == "Test-1, 1" }
+            assert all[all.len() - 1] == (if waits { "Test-1, 1" } else { "Test-1, 0" })
+            // Came while it was locked, the change and then the login: it cannot tell which is which, and they go together.
+            assert brings(mut t.a, late) && brings(mut t.a, came)
+            let more = locked_parts(t.a, had)
+            assert more.len() > 2
+            let seen = after_each(t.b, was, more, "came.example")
+            for i in 0..seen.len() { assert seen[i] == "Test-1, ${if waits { 2u64 } else { 1 }}" || i + 1 < seen.len() && seen[i].starts_with("none") && (i == 0 || seen[i - 1].starts_with("none")) }
+            e.end()
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "what a locked device took of a login that was changed elsewhere goes on behind nothing that is retired for it: the login is never gone, and what waits for it waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        while t.a.now < T0 + 90 { t.pass(1) }
+        says_saves(mut t, mut e, seal(t.a, "new.example", "eve"))
+        says_saves(mut t, mut e, sealed_change(t.a, "new.example", T0 + 60))
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        assert waits_for(t.b, "new.example") == 1
+        let (was, had) = held(t.b)
+        // Something that it knows itself goes first.
+        long(mut t.a, "pine.example", "ada", 0)
+        t.pass(5)
+        // A hears of it while it is locked.
+        app.adding_tests.lock(mut t.a, t.wire)
+        for x in t.b.w.s.open.contents.entries { if x.host == "new.example" { let y = x.clone(); y.password = "Test-3!by the owner"; t.b.w.s.change_one(y, .Nothing) } }
+        t.pass(3)
+        for i in 0..3 { long(mut t.b, "long$i.example", "ada", 500000); t.pass(4) }
+        let took: u64 = 0
+        for p in try { app.parts_for(t.b.w.s.open.stored.log, had)? } catch { app.call.Fault { .. } => [] } { took += provide { app.device.Memory(t.a.f) } { app.beside.take_records(p) } }
+        assert took > 0
+        let parts = locked_parts(t.a, had)
+        assert parts.len() > 1
+        let all = after_each(t.b, was, parts, "new.example")
+        for got in all { assert got == "Test-1, 1" || got == "Test-3, 1" }
+        assert all[all.len() - 1] == "Test-3, 1"
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "what waits for the owner has its tag however old it is, behind the newest, and once" {
+    let now: u64 = T0 + 90 * 86400
+    for n in [3u64, 600] {
+        let c = app.session.Contents {}
+        for i in 0..n { c.entries.push(vault.entry.Entry { id: "id$i", updated_at: now - i }) }
+        let (one, two) = (app.session.Pending { record: "r1", host: "", username: "", saved_at: 5 }, app.session.Pending { record: "r2", host: "", username: "", saved_at: now - 1 })
+        c.pending = [move one, move two]
+        let (tags, from) = app.beside.have(c, now)
+        assert tags[0] == app.beside.tag_of("id0", now) && tags[tags.len() - 1] == app.beside.tag_of_record("r1")
+        for r in ["r1", "r2"] { let k: u64 = 0; for x in tags { if x == app.beside.tag_of_record(r) { k += 1 } }; assert k == 1 }
+        // All that is newer than `from` is among the first 512.
+        let first = tags[0..std.num.min(tags.len(), 512)].to_vec()
+        for e in c.entries { if e.updated_at > from { assert first.contains(app.beside.tag_of(e.id, e.updated_at)) } }
+    }
+}
+
+fn turns(mut o: app.setup_screens_tests.One, host: str, on: bool) needs { std.tasks.Tasks, key_shares.Vc } {
+    let s = state(o)
+    let id = id_of(o, host)
+    s.ids.retain { x => x != id }
+    if on { s.ids.push(id) }
+    assert set(mut o, s)
+}
+fn is_given(o: app.setup_screens_tests.One, host: str) -> bool { state(o).ids.contains(id_of(o, host)) }
+
+@timeout(ms: 120000)
+test "a share is turned on two devices that do not hear of each other: what was done last counts on both, ended as well as begun" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for last in [false, true] {
+            let k = app.core_tests.soft_of(9)?
+            let t = app.auto_tests.Three.new(2, false)?
+            let e = app.share_host_tests.eve(move k)
+            for n in ["elm", "oak", "ash", "fir", "yew"] { app.auto_tests.change(mut t.a, "$n.example", T0 + 10) }
+            while t.a.now < T0 + 90 { t.pass(1) }
+            assert join(mut t.a, e, false)
+            turns(mut t.a, "elm.example", !last)
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert t.a.w.s.linked_to(2) && id_of(t.b, "yew.example") != "" && is_given(t.b, "elm.example") == !last
+            provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+            t.rounds(2)
+            assert !t.a.w.s.linked_to(2) && !t.b.w.s.linked_to(1)
+            // Six within a second on A. Three seconds after that B turns it, and has heard of none of them.
+            for n in ["oak", "ash", "fir", "yew"] { turns(mut t.a, "$n.example", true) }
+            turns(mut t.a, "elm.example", last)
+            turns(mut t.a, "elm.example", !last)
+            t.pass(3)
+            assert is_given(t.b, "elm.example") == !last && !is_given(t.b, "oak.example")
+            turns(mut t.b, "elm.example", last)
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert t.a.w.s.linked_to(2)
+            for got in [is_given(t.a, "elm.example"), is_given(t.b, "elm.example")] { assert got == last }
+            assert is_given(t.a, "oak.example") && is_given(t.b, "oak.example") && is_given(t.b, "yew.example")
+            e.end()
+            t.end()
+        }
     } catch { e => why(e) } }
 }
 
@@ -932,13 +1641,14 @@ test "a change of the sharing that comes in parts, of which the first ends the r
             assert provide { app.device.Memory(t.b.f) } { try { app.auto.took_records(mut t.b.w.s, p)?; true } catch { app.call.Fault { .. } => false } }
             for _ in 0..3 { t.b.turn(t.wire) }
             if state(t.b).members.is_empty() { without += 1 }
-            assert app.auto_tests.steps(t.b) == "kept "
+            assert app.auto_tests.steps(t.b) == "kept " && t.b.w.s.sharing.kept_members.contains("a1a1")
         }
         // The record of before stays until the new one has come.
         assert without == 0 && state(t.b).members.len() == 1
         t.pass(3)
         assert !hears(mut e, t.wire).0.contains("share_removed")
         assert hears_as(mut t, mut e, "Phone B", "a1a1", mine).contains("share_package ")
+        assert noted(t.b) == 0
         e.end()
         t.end()
     } catch { e => why(e) } }

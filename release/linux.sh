@@ -30,6 +30,7 @@ sh "$vb_root/linux/pkg/window.sh" "$w/app/vulti-blood"
 # The words: the translators' tables of the released app, at the pinned commit.
 words=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
 mkdir -p "$w/words"; git -C "$words" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/words"
+python3 -B "$vb_root/blood/ui_app/words.py" --tables "$w/words/i18n/words" > "$w/words.log" || { cat "$w/words.log" >&2; exit 1; }   # a text with no translation stops the build
 mkdir "$w/res/words"; cp "$w/words/i18n/words/en.json" "$w/res/words/"
 python3 -B "$vb_root/blood/i18n/pack.py" "$w/words/i18n/words" "$w/res/words.pack"
 "$(vb_python)" -B "$vb_root/linux/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/res/symbols.otf"

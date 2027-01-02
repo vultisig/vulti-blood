@@ -74,6 +74,7 @@ if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"
 # The released watch app says nothing itself of whose work is in it: the released app's own list of its parts goes beside ours.
 if [ "$VB_WATCH" = YES ] && [ "$VB_WATCH_CORE" = released ]; then cp "$VULTI_WATCH/site/licences.txt" "$out/xcode/notices/licences-watch.txt"; fi
+python3 -B "$root/blood/ui_app/words.py" --tables "$words" >&2 || exit 1   # those of another version leave texts in English
 python3 "$root/blood/i18n/pack.py" "$words" "$out/xcode/words.pack"
 cp "$words/en.json" "$out/xcode/words/"
 for f in "$root"/ios/ui_shell/watch/usage/*.strings; do

@@ -156,7 +156,7 @@ class Ours(Device):
         s.do("press\tRemove", "press\tRemove", "rest\t0.3", "nav\tback"); return time.time()
     def adds(s):
         """Add device: the code for the other device, then the one for the new device."""
-        s.do("nav\tsettings", "rest\t0.5", f"press\t{V}", "rest\t0.5", "press\tAdd device", "wait\tshowqr\t20", "rest\t0.7"); return s.code("add1")
+        s.do("nav\tsettings", "rest\t0.5", f"press\t{V}", "rest\t0.5", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t20", "rest\t0.7"); return s.code("add1")
     def adds_new(s): s.do("shown\tNow scan with the new device\t60", "rest\t0.5", secs=70); return s.code("add2")
     def coded(s, host):
         (x / "code.json").write_text(json.dumps({"type": "add-code", "host": host, "username": "ada", "text": f"otpauth://totp/{host}:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer={host}"})); s.do(f"browser\t{x}/code.json", "rest\t0.3")
@@ -167,6 +167,7 @@ class Ours(Device):
         if ok: s.do("rest\t1.2", "press\tShare\t5")   # its first moment takes no answer
         return t if ok else None
     def answered(s): return bool(re.search(r"\d+ s left", s.tree()))
+    def quiet(s): return "2FA code" not in s.tree()
     def asked_logins(s, secs=60): return s.do(f"shown\tAllow\t{secs}", secs=secs + 9, may=True)[0].startswith("ok")
     def says(s, yes): s.do("press\t" + ("Allow\t9" if yes else "Decline"), secs=30)
     def updates(s, host, word, secs=60):
@@ -224,6 +225,7 @@ class Released(Device):
             time.sleep(.05)
         t = time.time(); s.ask("give", host); return t
     def answered(s): return s.ask("answer", s.asked) == "GIVEN"
+    def quiet(s): return s.ask("asked") == "none"
     def asked_logins(s, secs=60): return soon(lambda: s.ask("loginasks") != "none", secs, time.time()) is not None
     def says(s, yes): s.ask("allow" if yes else "decline")
     def updates(s, host, word, secs=60):
@@ -360,9 +362,8 @@ def agent(devs, g):
     r = g.tool("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="change", reason="a test", wait_seconds=1); say("nobody answered within the call: it says that the ask is with the owner", "the ask is on their device" in r); a.asked_logins(); a.says(False); time.sleep(1)
     r = g.tool("vulti_status"); say("the status says the answer that came meanwhile", "The owner declined your ask" in r); t = time.time(); r = g.tool("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="change", reason="a test", wait_seconds=40); say("and so does the same call, with nobody asked again", "declined" in r and time.time() - t < 2)
     r = need(); a.asked_logins(); a.says(True); t = time.time(); r = r(); told("allowed: the guest has the password", soon(lambda: w in g.tool("vulti_get", site=h), 20, t))
-    # A 26.9 owner's Allow brings the codes of the next minutes with it.
-    if kind[a.name] == "r": t = g.asks(h); told("a code is there with the allowance, and nobody is asked", soon(g.answered, 5, t)); say("the owner was not asked for it", a.ask("asked") == "none")
-    else: t = g.asks(h); ok = a.answers(h); told("a code is asked for, and there", ok and soon(g.answered, 20, ok))
+    # The Allow brings the codes of the next minutes with it.
+    t = g.asks(h); told("a code is there with the allowance, and nobody is asked", soon(g.answered, 5, t)); say("the owner was not asked for it", a.quiet())
     t = g.saves("elm.example", "Elm-1!word"); told("a new login is in the vault on A", soon(lambda: a.has("elm.example", "Elm-1!word"), 75, t))
     r = g.tool("vulti_edit", site=h, username="ada", password="Cedar-2!new"); t = time.time(); say("a change waits with the owner, who takes it", "Saved" in r and a.updates(h, "Cedar-2!new"), time.time() - t); told("the guest has it so", soon(lambda: "Cedar-2!new" in g.tool("vulti_get", site=h), 30, time.time()))
     a.lock(); t = g.saves("fir.example", "Fir-1!word"); told("the owner locked: a save is with A", since(a, "carried=[1-9]", t, 75)); t = opens(a, b, "second"); b.lock(); told("and unlocked: it is in the vault", soon(lambda: a.has("fir.example", "Fir-1!word"), 75, t))

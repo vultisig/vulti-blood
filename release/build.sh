@@ -31,7 +31,7 @@ case $platform in
             python3 -I "$here/extensions.py" "$out/work/src/browser" "$out"; kind=ext ;;
     wear) unset VB_PACKAGED; vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; notfor=0; sh "$here/wear.sh" "$out" || notfor=$?; [ "$notfor" = 0 ] || [ "$notfor" = 3 ] || exit "$notfor"; kind=wear
         . "$here/tools.sh"; vb_android ;;   # as for android: the check reads the bundle's manifest back with the pinned bundletool
-    wasm) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/wasm.sh" "$out"; kind=web ;;
+    wasm) unset VB_PACKAGED; vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/wasm.sh" "$out"; kind=web ;;
     *) vb_die "no release build for $platform yet" ;;
 esac
 out=$(cd "$out" && pwd)

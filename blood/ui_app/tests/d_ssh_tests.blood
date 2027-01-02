@@ -280,7 +280,7 @@ fn scene2(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
     b.s.fill()
     b.s.path = [.Entry { id: e.id.clone() }]
     b.go(T0 + 62)
-    assert b.list() == "" && b.sees("The key is in another of your devices and never leaves it. Only that device signs with it.")
+    assert b.list() == "" && b.sees("The key is in another of your devices and never leaves it.")
     assert app.system.ssh_here(b.s, e.id).is_none()
     // Pasted: kept in the vault, and none of the agent's.
     a.to_ssh_form()

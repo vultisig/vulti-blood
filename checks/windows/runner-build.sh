@@ -38,13 +38,13 @@ fi
 v=$(sed -n 's/^VERSION=//p' "$root/release/version"); for x in "setup $v" "setup-next ${v%.*}.$((${v##*.} + 1))"; do set -- $x; MSI=$out/$1.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/$1.exe" $2 > /dev/null; done
 case " ${ONLY:-} " in *" past "*) for x in 255 256; do MSI=$out/setup-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$t/$x.exe" 26.$x > /dev/null; done ;; esac
 # What is on people's PCs, by its number (FROM, or these; 0.0.1 is what the packages to try were called): each goes straight to this build. Today's program in it, not the one of then.
-case " ${ONLY:-} " in *" from "*) for x in ${FROM:-0.0.1 26.46.4448 26.46.4463 27.3 27.4 27.5}; do MSI=$out/from-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/from-$x.exe" $x > /dev/null; done ;; esac
+case " ${ONLY:-} " in *" from "*) for x in ${FROM:-0.0.1 26.46.4448 26.46.4463 27.3 27.4 27.5 27.6}; do MSI=$out/from-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/from-$x.exe" $x > /dev/null; done ;; esac
 # The release build of the same commit, as `release/build.sh` makes it, with the names of reports/production/try-it.md: what by_hand.ps1 installs and uses. VULTI_SRC: a clone with v26.9.
 (export VB_KIND=release VB_REHEARSAL=1 VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_WINDOWS_UPGRADE_CODE=a3a0d8a5-5a3e-4b0c-9d0e-3c6e0c1b7f52
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }
  python3 "$root/release/check.py" windows "$t/release"/*-setup.exe "$t/release"/*.msi || true)   # said here; release/build.sh is where it stops
 # The same look at the test build, which has to find what the release build may not have: else the 0 above says nothing of the two ways a cryptographer has yet to read.
-for x in "$out/setup.exe" "$out/setup.msi"; do python3 "$root/release/check.py" windows "$x" > "$t/marks" 2>&1 || true; for m in "iroh may go directly" "all ways at once"; do if grep -q "$m" "$t/marks"; then echo "marks: $(basename "$x") has '$m'"; else echo "marks: FAIL $(basename "$x") has not '$m'"; exit 1; fi; done; tail -1 "$t/marks"; done
+for x in "$out/setup.exe" "$out/setup.msi"; do python3 "$root/release/check.py" windows "$x" > "$t/marks" 2>&1 || true; for m in "iroh may go directly" "all ways at once"; do if grep -q "$m" "$t/marks"; then echo "marks: $(basename "$x") has '$m'"; else echo "marks: FAIL $(basename "$x") has not '$m'"; exit 1; fi; done; grep "has the crash text" "$t/marks" && exit 1; grep "the release name" "$t/marks" || true; tail -1 "$t/marks"; done
 (cd "$t/release" && sha256sum *-setup.exe *.msi && stat -c '%s %n' *-setup.exe *.msi)
 cp "$t/release"/*-setup.exe "$out/release-setup.exe"; cp "$t/release"/*.msi "$out/release-setup.msi"; rm -rf "$t/release"
 case " ${ONLY:-cases speed} " in *" cases "*|*" speed "*)
@@ -80,4 +80,4 @@ case " ${ONLY:-} " in *" beside "*) (u=$root/checks/upgrade j=$out/moves; mkdir 
     export JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME} JNA=$j/jna.jar; export PATH=$JAVA_HOME/bin:$t/kotlinc/bin:$PATH
     git -C "$VULTI_SRC" archive fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 android bindings desktop i18n | tar -x -C "$t/w/v26.9"
     javac -d "$t/w/jars/shared" "$u/Side.java" "$u/Net.java"; sh "$u/jar.sh" engine "$t/w/v26.9" "$t/w/jars/v26.9.jar"; sh "$u/build.sh" "$t/w" v26.9; cp -r "$t"/w/jars/*.jar "$t/w/jars/shared" "$t/w/v26.9/i18n" "$j/") ;; esac
-ls -l "$out"; vb_built_with; "$W/mingw/bin/ld.lld" --version
+ls -l "$out"; echo "the packages to try were built with (BUILT-WITH beside them):"; (export VB_PACKAGED=yes; vb_built_with) | tee "$out/BUILT-WITH"; echo "the programs of the tests keep the crash text: $(vb_built_with | grep ^crash_text=)"; "$W/mingw/bin/ld.lld" --version

@@ -226,7 +226,7 @@ try:
     made = start("a", [l for l in create if l != "end"]); made.wait()
     for f in [*(d / "a").glob("*.png"), *x.glob("*.png")]: f.parent == x or shutil.copy(f, x)
     if end("a vault with one login", start("a", ALONE + add("shared.example", "first word") + ["waitentries\t1\t8", "sleep\t1", "press\tLock", "wait\tlocked\t5"])) and \
-       end("its second device, by the relay", start("a", ALONE + ["waitquick\t10", "sleep\t0.6", "press\tAdd device", "wait\tshowqr\t10", "savekey\tadd.png", "wait\temergencyformtrue\t60", "sleep\t1", "state"]),
+       end("its second device, by the relay", start("a", ALONE + ["waitquick\t10", "sleep\t0.6", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t10", "savekey\tadd.png", "wait\temergencyformtrue\t60", "sleep\t1", "state"]),
            start("b", ["wait\tlocked\t8", "waitfile\tadd.png\t60", "drop\tadd.png", "wait\temergencyformtrue,unlocked,finished,failed\t90", "sleep\t1", "state"])):
         for k, net in enumerate(which):
             if net in GONE: gone(net, "t", f"{k}t"); gone(net, "ti", f"{k}i")

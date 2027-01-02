@@ -140,6 +140,19 @@ test "Open with your key offers the way of a code always: a line that went away 
     assert has(seen(mut w), "AXButton Have a code? Use it") && has(seen(mut w), "AXButton Cancel")
 }
 
+test "Open with your key: a vault that has a code is asked for it first, beside the picture; a backup's file asks as before" {
+    let w = at(.KeyOpen)
+    w.s.main_coded = true
+    let x = seen(mut w)
+    assert has(x, "AXStaticText Scan your code, or choose the picture key you saved") && has(x, "AXButton Scan code") && has(x, "AXButton Choose your key") && has(x, "AXButton Cancel") && !has(x, "AXButton Have a code? Use it")
+    for (wide, tall) in [(390.0f32, 844.0f32), (195.0, 422.0)] { w.resize(wide, tall); w.draw(); assert w.outside().is_empty() }
+    assert w.press("Scan code") == "" && w.s.screen == .Scanning
+    w.s.screen = .KeyOpen
+    w.s.incoming.file = [1]
+    w.draw()
+    assert !has(seen(mut w), "AXButton Scan code")
+}
+
 test "a key that was read asks for the vault's name, a code for its passphrase too; a failure says why" {
     let t = seen(mut at(.EmergencyOpen { code: false }))
     assert has(t, "AXHeading Emergency key") && !t.contains("Passphrase") && has(t, "AXButton Open (disabled)")

@@ -20,11 +20,17 @@ pub fn Held.of(sealed: [u8]) -> Held { Held { b: sealed.to_vec(), bytes: true } 
 
 /// Of the text that a log or a backup has.
 pub fn Held.read(text: str) -> Held {
-    if !text.is_empty() && !has_capital(text) {
-        if unhex(text) is .Some(b) { return Held { b, bytes: true } }
-    }
     let t: [u8] = text
+    if Held.of_digits(t) is .Some(h) { return h }
     Held { b: t.to_vec(), bytes: false }
+}
+
+/// Of a text that is lowercase hex of whole bytes, at least one; `.None` for any other.
+fn Held.of_digits(text: [u8]) -> Option<Held> {
+    let half = text.len() / 2
+    if half == 0 || text.len() % 2 != 0 { return .None }
+    let b = std.Vec.zeroed_u8(half)
+    if undigits(mut b, text) { .Some(Held { b, bytes: true }) } else { .None }
 }
 
 /// How long the text is.
@@ -60,17 +66,60 @@ fn Held.write_json(h: Held, mut out: std.bytes.Bytes) {
     out.push_byte('"')
 }
 
-/// A letter A to Z, or any of `@[\]^_`: the bit of a letter without that of a small one. (No digit has the first.)
+/// The bytes of lowercase hex, 32 digits at a time and each looked at once. False: it is not that, and what is in `to` is of no use.
 @overflow(wrap)
-fn has_capital(b: [u8]) -> bool {
-    let any: u64 = 0
-    let n = b.len() / 8
-    for i in 0..n {
-        let x = std.bytes.load_u64_le(b, 8 * i)
-        any = any | ((x & 0x4040404040404040) & ((x ^ 0x2020202020202020) << 1))
+fn undigits(mut to: [u8], text: [u8]) -> bool requires text.len == 2 * to.len {
+    let n = text.len()
+    if n < 32 {
+        let bad: u8 = 0
+        for i in 0..to.len() {
+            let (a, b) = (LOWER[text[2 * i].to_u64()], LOWER[text[2 * i + 1].to_u64()])
+            bad = bad | a | b
+            to[i] = (a << 4) | (b & 15)
+        }
+        return bad < 16
     }
-    for i in 8 * n..b.len() { if b[i] & 0x60 == 0x40 { any = 1 } }
-    any != 0
+    let none = std.simd.u8x16.splat(0)
+    let bad = none
+    let i: u64 = 0
+    while i + 32 <= n {
+        let (b, e) = sixteen(text, i)
+        bad = bad | e
+        std.simd.u8x16.store(b, mut to, i / 2)
+        i = i + 32
+    }
+    // The last ones with some of those before them.
+    if i < n {
+        let (b, e) = sixteen(text, n - 32)
+        bad = bad | e
+        std.simd.u8x16.store(b, mut to, n / 2 - 16)
+    }
+    (bad != none).bitmask() == 0
+}
+
+/// The sixteen bytes of the 32 digits at `i`, and what is not 0 where one is none.
+@inline(always) @overflow(wrap)
+fn sixteen(text: [u8], i: u64) -> (simd<u8, 16>, simd<u8, 16>) {
+    let (a, x) = halves(std.simd.u8x16.load(text, i))
+    let (b, y) = halves(std.simd.u8x16.load(text, i + 16))
+    // Of each two the first is the high half: those of `a` to the first eight places, those of `b` to the last. 255: nothing.
+    let high = std.simd.u8x16.swizzle(a, std.simd.u8x16.from_array([0, 2, 4, 6, 8, 10, 12, 14, 255, 255, 255, 255, 255, 255, 255, 255]))
+        | std.simd.u8x16.swizzle(b, std.simd.u8x16.from_array([255, 255, 255, 255, 255, 255, 255, 255, 0, 2, 4, 6, 8, 10, 12, 14]))
+    let low = std.simd.u8x16.swizzle(a, std.simd.u8x16.from_array([1, 3, 5, 7, 9, 11, 13, 15, 255, 255, 255, 255, 255, 255, 255, 255]))
+        | std.simd.u8x16.swizzle(b, std.simd.u8x16.from_array([255, 255, 255, 255, 255, 255, 255, 255, 1, 3, 5, 7, 9, 11, 13, 15]))
+    let twice = high + high
+    let four = twice + twice
+    let eight = four + four
+    ((eight + eight) | low, x | y)
+}
+
+/// What sixteen digits are, and what is not 0 where one is none: 0 to 9 are the first ten from '0' on, the letters the first six from 'a' on.
+@inline(always) @overflow(wrap)
+fn halves(v: simd<u8, 16>) -> (simd<u8, 16>, simd<u8, 16>) {
+    let digit = v + std.simd.u8x16.splat(208)
+    let letter = v + std.simd.u8x16.splat(159)
+    let wrong = std.simd.u8x16.min(std.simd.u8x16.sat_sub(digit, std.simd.u8x16.splat(9)), std.simd.u8x16.sat_sub(letter, std.simd.u8x16.splat(5)))
+    (std.simd.u8x16.min(digit, std.simd.u8x16.sat_add(letter, std.simd.u8x16.splat(10))), wrong)
 }
 
 /// Lowercase hex, four bytes at a time in one word: no slower than a copy of the text.

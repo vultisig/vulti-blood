@@ -374,6 +374,8 @@ pub struct App {
     wants_third: bool = false
     route: VaultRoute = VaultRoute {}
     main_one: bool = false
+    /// It has a code, as every vault on one device that is not marked as one with a picture alone: its code is asked for beside the picture (`App.look_at_kind`).
+    main_coded: bool = false
     /// The vault that another device is being added to had a code.
     had_code: bool = false
     open: app.session.Open
@@ -476,6 +478,11 @@ pub struct App {
     /// Beside each line of the Sort menu; counted once, with `shown`.
     totals: app.listing.Totals = app.listing.Totals {}
     shown: app.listing.Shown = app.listing.Shown {}
+    /// How many links there were; and the devices that a link with them was answered on, as of this round (`Flow.put_off`).
+    links_made: u64 = 0
+    answered: Vec<u8> = []
+    /// A change is told of that was not read here yet (`tell_unread`).
+    tells_unread: bool = false
     lines: Vec<app.listing.Line> = []
     list: ui.VList
     version: u64 = 0
@@ -1349,7 +1356,12 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
-        .AddDevice => if s.can_add_device() { s.path = []; s.todo.push(.AddDevice) },
+        // From Settings and the list: a device or a watch is asked first. The choice itself, and a setup's page, go on.
+        .AddDevice => if s.can_add_device() {
+            s.path = []
+            if s.screen == .Unlocked { s.screen = .System { screen: .AddChoice } }
+            else { if s.screen == (Screen.System { screen: .AddChoice }) { s.rest() }; s.todo.push(.AddDevice) }
+        },
         .SavedElsewhere => if s.step == .Setup { s.todo.push(.SavedElsewhere) },
         .Back => { s.devices = 0; s.typed[AGAIN].wipe() }
 
