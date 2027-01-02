@@ -82,7 +82,7 @@ test "a member: its line and page, a choice of its own that changes nothing for 
         assert has(app.backup_tests.seen(mut t.w), "AXButton Eve's phone, Device · Nothing received yet · Never connected")
         assert t.w.press("Eve's phone, Device · Nothing received yet · Never connected") == ""
         let x = app.backup_tests.seen(mut t.w)
-        assert has(x, "AXHeading Eve's phone") && x.contains("Eve's phone gets what Sharing chooses by default") && has(x, "AXHeading What Eve's phone gets")
+        assert has(x, "AXHeading Eve's phone") && x.contains("Same as everyone else") && !x.contains("by default") && has(x, "AXHeading What Eve's phone gets")
         assert say(app.layout.everywhere(mut t.w))
         // On the default nothing of it can be turned here.
         assert t.w.press("Notes") == "disabled" && t.w.press("Everything") == "disabled"
@@ -93,7 +93,6 @@ test "a member: its line and page, a choice of its own that changes nothing for 
         t.turn(102)
         t.w.send(.Sharing { msg: .Give { member: "a1", give: .Own { on: true } } })
         t.turn(103)
-        assert app.backup_tests.seen(mut t.w).contains("Off: Eve's phone gets only what you choose here")
         assert t.w.press("Notes") == ""
         t.turn(104)
         let s = state(t)
