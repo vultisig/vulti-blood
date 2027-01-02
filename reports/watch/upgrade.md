@@ -32,6 +32,38 @@ The released app's id is refused everywhere without `REPLACES_RELEASED=yes`, and
 | `ios/lab/check.sh` (XcodeGen 2.49.0): the phone's project without a watch, with ours, under another id, as the rehearsal with each of the two, and in the released app's place by its text alone | 0 faults; 6 wrong ones refused, each for its reason; the old fixed name is caught |
 | `checks/watch/release_check.py`: made-up bundles | ours passes, 26 of 26 broken ones refused; the carried one passes under both names, 5 of 5 wrong ones refused |
 
+## The build, in one script
+
+`scripts/test-now/iphone-release.sh` makes 26.9's watch app from its tag, puts it into our iPhone app, signs all four with the profiles that are on the Mac, and looks at the result. It installs nothing. Without more it takes the scratch
+names; with `REPLACES_RELEASED=yes` and each name given by hand, the owner's alone, the released app's. `ios/lab/watch-signed.py` holds the signed app against its names and, with `OLD`, against the kept 26.9. `checks/watch/place.py` runs the
+script from end to end on Linux, with stand-ins for Apple's tools: made under both sets of names and beside a made-up old one; 23 wrong ones refused, each for its reason (team, number, keychain group, key service, processor, no watch app, profiles, each
+name left out, another program than the one named).
+
+## Which 26.9 a watch may have
+
+- Commits have the numbers 6 to 9; **10 and 11 are in none**, so nothing here was read of their sources.
+- `apple/Watch`, `apple/PhoneWatch` and the nine shared files of the watch app are **the same, byte for byte, in 26.7, 26.8, the tag v26.9 and the main branch after it.** 26.6 is without "marks", a list that its later readers take as empty when it is not there.
+  The key service is `org.vulti.app.watch` in all of them. The core under it has only additions since 26.7.
+- So the tag's watch app reads what one of these stored: it is the same code, and for 26.6 by reading. By running: only the tag's (900 checks).
+- An iPhone app whose watch app is for arm64 alone gives an older watch nothing new. What is on such a watch is then an earlier build's; whether it stays there is the system's.
+
+## The keychain, and a copy of the folders
+
+A copy of an app's folders has no keychain item in it. It is a way back only with the keys that the vault's files are sealed and found by. What our iPhone app does with the released app's items, by reading `60619c3ce` (`blood/ui_keys/keys.blood`, `core/device_keys.blood`,
+`core/net_identity.blood`, `core/throttle.blood`, `ios/ui_shell/enclave.py`):
+
+| Item | Ours |
+|---|---|
+| `identity.enclave`, `identity.software`, `identity.pq` | read. Added only where none is and the phone has no vault; **never changed, never deleted** |
+| `quickkey.enclave`, `quickkey.software` (the vault's files are found and opened with it) | the same |
+| `sshkey.…` | a new one is stored under its own name. **Deleted when a person deletes that SSH key in our app**: a copy of the folders does not bring it back |
+| `tailcat.identity`, `tailcat.identity.iroh` (the device's addresses on the net, no vault's key) | read; **may be written again**, in the released app's form, as the released app does too |
+| `get.throttle` (the count of lookups) | **written again at lookups**, in the released app's form |
+| the watch's items, on the watch | our iPhone app cannot reach them. 26.9's watch app handles them as before |
+
+So: the keys of the vault stay as they are, and two small items do not, whose loss costs no vault. No SSH key is deleted while the way back is to stay open. Two things this does not show: that the folders can be put back at all (never tried), and that the other devices take a phone
+that went back in time; after any change of keys or members since the copy it is not to be used.
+
 ## For the Mac: the simulators' pair
 
 A pair of simulators of your own, made-up data, signed ad hoc. `K` is the folder for all of it. Stop at the first thing that is lost, keep the simulators, and write it.
