@@ -10,6 +10,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | linux-x64 .rpm | package | not measured | 8,619,925 | 8,621,893 | 8,623,413 | 8,626,937 |
 | linux-x64 .rpm | installed | not measured | 25,325,351 | 25,329,985 | 25,338,981 | 25,343,087 |
 | linux-x64 .rpm | program | not measured | 16,590,680 | 16,594,776 | 16,602,968 | 16,607,064 |
+| linux-x64 .AppImage | package | not measured | not measured | not measured | not measured | 11,897,336 |
 | mac .app | package | 103,107,318 | not measured | not measured | not measured | not measured |
 | mac .app | program | 73,909,840 | not measured | not measured | not measured | not measured |
 | android-arm64 .apk | package | not measured | 13,957,049 | 13,958,073 | 13,964,737 | 13,965,953 |
@@ -30,7 +31,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | vulti-agent linux-arm64 .tar.gz | installed | not measured | not measured | not measured | not measured | 4,427,154 |
 | vulti-agent linux-arm64 .tar.gz | program | not measured | not measured | not measured | not measured | 4,401,952 |
 
-**Not measured in 27.15:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear .aab, apple-watch .app, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
+**Not measured in 27.15:** linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear .aab, apple-watch .app, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
 **Notes**
 
@@ -44,6 +45,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 - released, vulti-agent linux-x64 .tar.gz, package: 26.9, put together by hand from its source, not its download
 - released, vulti-agent linux-x64 .tar.gz, installed: the same; the Java runtime 36,033,071 of it
 - 27.11, wear-arm64 .apk, package: signed with the test key; both halves
+- 27.15, linux-x64 .AppImage, package: the Linux session's
 - 27.15, wear-arm64 .apk, package: signed, both halves, the Wear session's
 
 **Why it grew**
