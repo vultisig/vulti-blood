@@ -6,7 +6,7 @@ def end(s, i):
     """The place of the last brace of the test whose body begins at i: on its own line, or on the next one that begins with a brace, as the formatter lays them."""
     e = s.index("\n", i); after = s[e + 1:e + 2]
     if s[i:e].rstrip().endswith("}") and after not in (" ", "}"): return i + s[i:e].rindex("}")
-    at = s.index("\n}", i) + 1; stop = s.find("\n", at); line = s[at:stop if stop >= 0 else len(s)]; assert not line.strip(" }"), line; return at + line.rindex("}")
+    at = s.index("\n}", i) + 1; stop = s.find("\n", at); line = s[at:stop if stop >= 0 else len(s)]; assert not re.sub(r"^\} catch \{.*\}", "", line).strip(" }"), line; return at + line.rindex("}")
 # What fails in a test has to fail here: a trap, as of an `assert`. The compiler says in which tests nothing can (WORKSPACE/calm: their numbers, by cases_app.sh).
 LEAD, TAIL = " try {", "} catch { _ => { assert false } } }"; calm = set(map(int, (w / "calm").read_text().split())) if (w / "calm").exists() else set(); left = {l for l in (w / "left").read_text(encoding="utf-8").splitlines() if l and l[0] != "#"} if (w / "left").exists() else set()   # left: what only the test runner may have
 def leaves(ns, body, parts):
