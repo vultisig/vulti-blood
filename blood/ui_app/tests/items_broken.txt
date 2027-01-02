@@ -282,6 +282,8 @@ one check: the lock does not end it~app/state.blood~s/^    s.check_over()$//~a c
 one check: a clock that was set back does not end it~app/work.blood~s/^    if s.now < s.check_at { s.check_over() }$//~a check ends with the lock
 one check: Android's keystore is not asked in time~app/flow.blood~s/if key \&\& s.words.os == .Android { KEYSTORE_COUNTS }/if false { KEYSTORE_COUNTS }/~a check counts for two minutes
 one check: every one goes by the last~app/flow.blood~s/{ s.check_once(reason, title, move then, false) }/{ let counts = s.check_holds(true); s.check_once(reason, title, move then, counts) }/~a device that is added
+one check: any way in takes the mark of an unlock~app/work.blood~s/^    if how is .Key { .. } { s.check_at = /    if true { s.check_at = /~an unlock that was refused
+one check: a no leaves its mark~app/state.blood~s/^    s.check_asked = 0$//~an unlock that was refused
 one check: a new key for itself goes by the last one~app/screens/d_export.blood~s/let counts = removing != 0 \&\& s.check_holds(true)/let counts = s.check_holds(true)/~a watch that is removed
 one check: what it was goes before the new key is made~app/screens/d_export.blood~s/^    if counts { s.keep_check() }$//~a watch that is removed
 Lock: what was looked at keeps the time of that reading~app/jobs.blood~s/app.kind_of_main(); app.places.even(); /app.kind_of_main(); /~neither of its two files

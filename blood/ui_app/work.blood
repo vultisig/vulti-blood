@@ -698,6 +698,7 @@ fn open_vault(mut s: App) fails { app.call.Fault } {
 }
 
 fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Entering) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let check = std.mem.replace(mut s.check_asked, 0)
     match how {
         .Key { share } => { let proof = std.mem.replace(mut s.proof, 0); s.stop(); s.proof = proof; s.let_go(s.key_share); s.key_share = share; s.by_key = true; s.has_main = true }
         .Other | .Watch => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }
@@ -705,8 +706,8 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     }
     s.open = move o
     s.opened_at = s.now
-    // The check it was opened with counts from when it was begun: when it was answered nobody has noted.
-    s.check_at = std.num.max(s.check_at, std.mem.replace(mut s.check_asked, 0))
+    // Opened by its key: the same job had the person's yes, which counts from when that was begun. Any other way in had one of its own, or none.
+    if how is .Key { .. } { s.check_at = std.num.max(s.check_at, check) }
     // Numbers that no vault opened before it had: what was done for one of them (the Get store, the agent's list) is not done for this one.
     s.openings += 1
     s.open.version += s.openings << 32

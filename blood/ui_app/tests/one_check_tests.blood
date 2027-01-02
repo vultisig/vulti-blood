@@ -207,3 +207,26 @@ test "a device that is added has a check of its own, right after another too" {
         o.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "an unlock that was refused or failed leaves no yes behind: a vault that then opens another way has the person asked" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.adding_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (o, code) = app.d_export_tests.alone(NAME)?
+        o.turn(wire)
+        app.adding_tests.lock(mut o, wire)
+        says(o.k, false)
+        let _ = app.d_export_tests.by_code(mut o, code, wire)
+        assert !o.w.s.open.there() && o.w.s.check_asked == 0 && !o.w.s.check_holds(false)
+        says(o.k, true)
+        o.w.send(.Done)
+        assert app.d_export_tests.by_code(mut o, code, wire) == "keepbackup" && o.w.s.check_holds(false)
+        // The same vault, as another device opens it, with such a mark still there.
+        let open = std.mem.replace(mut o.w.s.open, app.session.Open.none())
+        o.w.s.check_over()
+        o.w.s.check_asked = o.now
+        provide { app.device.Memory(o.f), app.link.Wire(wire, "Mac A") } { app.entered(mut o.w.s, move open, [], .Other)? }
+        assert o.w.s.open.there() && o.w.s.check_asked == 0 && !o.w.s.check_holds(false)
+        o.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
