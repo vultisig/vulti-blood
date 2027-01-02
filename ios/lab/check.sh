@@ -52,7 +52,7 @@ class Project:
     def files(s, target): return [re.search(r"path = \"?([^\";]+)", s.o[re.search(r"fileRef = ([0-9A-F]{24})", s.o[f])[1]])[1] for p in s.list(target, "buildPhases") for f in s.list(p, "files") if "fileRef" in s.o[f] and "path" in s.o[re.search(r"fileRef = ([0-9A-F]{24})", s.o[f])[1]]]
 def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pbxproj")
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
-ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
+ok("the app's target", app); ok("a failure leaves no crash file", any("no_dumps_apple.c" in f for f in p.files(app))); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
 ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
 flags = (Path(sys.argv[2]) / "ios/link-flags").read_text().strip()
 for name in ("VultiBlood", "VultiAutoFill", "VultiShare"):
