@@ -1142,7 +1142,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     give_pieces(mut s)
 }
 
-/// Whether the watch may alert its wearer, as it says at each meeting: kept beside the vault for the page that a locked phone shows, and for nothing else. An older watch says
+/// Whether the watch may alert its wearer, as it says at each meeting: kept beside the vault for the unlock's page after the check, and for nothing else. An older watch says
 /// nothing of it, and nothing is said here then.
 fn alerts_round(mut s: app.App) needs { app.device.Disk } {
     if s.system.watch.phone.is_empty() { return }
