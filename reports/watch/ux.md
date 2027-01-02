@@ -27,7 +27,7 @@ Rules for every row: one thing to do on a page, one sentence, one button. Never 
 
 **The locked page names no watch:** its button is "Unlock" alone for every vault; then the name, then the check, then "Asking your watch" or the picture key's page. The Inbox's connection says "Connected" or "Not connected" while locked, the name once the vault is open.
 
-**The Apple Watch needs Vulti on its face:** the notice reaches a closed watch app only by the complication. So "Add Vulti to your watch face" is a step of setting up: no "Ready" on the watch without it, and the phone, which knows it, says it at adding, in the Inbox, and at Unlock at once in place of searching, with one picture of how and the picture key below. No transfers left today: "Open Vulti on your watch".
+**The Apple Watch and its face:** whether a notice reaches a closed watch app without Vulti on the face is being tried. Until then the complication is offered and is no condition: "Ready" isn't withheld for it.
 
 **Limits, secure's:** finding and linking without an end while the page is on; all asking ends 2 minutes after the person's check on the phone, then "Try again"; one notice for a press; one check of face or finger counts for 2 minutes, but an emergency key, an export, a backup, adding or removing a device always have their own.
 

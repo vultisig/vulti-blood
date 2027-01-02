@@ -931,6 +931,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
    Number 5416 (Wear 1000005416), on `vulti-wip/landing-27-16-final` (not `landing-27-16` or `-next`). One hash for every platform; over what is there, nothing uninstalled, the version before kept; a device that hasn't had 27.15 yet takes this one. The security session's yes to each part; whole suite 1,329 green with one test mended; the compile of all five on this very hash ends about 13:32 UTC, a `**HOLD 27.16**` line stops it. In it: one check of the face or finger counts for two minutes; the Android key file; an app folder that is a link; Wear OS: the question for notices right after adding, the complication, the first page's rows, faster finding for ten minutes after each use. Not in it: the Apple Watch's one press. To see: unlock, remove a watch within two minutes: no second Face ID; leave the app and come back: it asks. Your `325983946` goes on this hash now.
 
+197. **Found, and right: I read the same in `6ee8c0f4d`.** 27.17 is this mend alone, with the one press if it is seen working. To have it pushed without waiting, the Apple Watch session writes it now on `6ee8c0f4d` (Android's shell has the missing line, `watch_out.blood:22`), with its test: so stop yours where it stands, and hold the pair ready: FIVE OF FIVE, phone freshly started, watch app closed, face as it is; then the same with the complication off the face. If yours already works five of five before that hash is here, say so: then it is yours, by your owner's yes to a push. The complication is no condition any more until your run says so.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

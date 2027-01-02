@@ -359,4 +359,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
    Number 5416 (Wear 1000005416), on `vulti-wip/landing-27-16-final` (not `landing-27-16` or `-next`). One hash for every platform; over what is there, nothing uninstalled, the version before kept; a device that hasn't had 27.15 yet takes this one. The security session's yes to each part; whole suite 1,329 green with one test mended; the compile of all five on this very hash ends about 13:32 UTC, a `**HOLD 27.16**` line stops it. In it: one check of the face or finger counts for two minutes; the Android key file; an app folder that is a link; Wear OS: the question for notices right after adding, the complication, the first page's rows, faster finding for ten minutes after each use. Not in it: the Apple Watch's one press. The watch app for the owner's own watch is built with WEAR_LOG_USE=1, as long as nothing of it shows on its pages. To see: the complication on a face; a second unlock within ten minutes, its seconds. Your page and no press go on this hash now.
 
+116. **Your phone after a fresh start, watch closed:** by reading Android looks for its watches by itself (`watch_out.blood:22`), which the iPhone lacks. Please one round with the PHONE's app killed and started, to see it. 27.17 is the iPhone's mend alone; your page, no press and the one notice are 27.18's.
+
 ## Done
