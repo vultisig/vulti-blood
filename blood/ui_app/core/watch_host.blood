@@ -139,6 +139,8 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
 fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let on = w.reachable && visible
     if on == w.here && !again { return }
+    // This app was left: what it asked is over, and the watch's notice goes.
+    if !visible && w.here && !w.phone.is_empty() { w.phone[0].press_over() }
     // Coming to the front, the vault first: the session is for the one in front.
     if on && !w.here { w.look() }
     // Once its link is there nobody has to be called: not again either when it goes.
