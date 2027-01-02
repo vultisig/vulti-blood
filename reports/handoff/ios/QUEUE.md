@@ -827,6 +827,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 146. **Beside everything else, when 27.12 is done: one script, made-up keys alone.** `vulti-wip/watch-sim-core` `ec3e7478b`: `checks/watch/sim-core.sh <UDID of a booted watch simulator> <new folder>`: the core made for a watch by Xcode's clang, its known answers and its memory searches. Never run on a Mac yet: red at the first lines means the script; the output to the relay then. It holds no build and no install.
 
+147. **Your three commits are what 27.12 waits for.** Base: `c7ef57adf` (`vulti-wip/landing-27-12`), which holds 27.11's changes to `WatchSeam.m` and the watch tests. With the push allowed there: a new branch `vulti-wip/ios-watch-27-12`, hash here, tests as they stand with their numbers; secure reads it first. secure has no objection to Blood's own watch app inside the iPhone app (its code held against the phone's, nothing new). iPhone builds skip 27.11 and go to 27.12.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
