@@ -621,7 +621,7 @@ fn started(move job: ui_shell.jobs.Job, at: std.sync.Shared<std.sync.Mutex<app.r
             .Text { text } => { let t = text; let b = std.bytes.of_str(t); std.text.zeroize(mut t); begin(5, [], move b) }
             x => { x.wipe(); 0 }
         }
-        .Read { image, barcodes } => begin(6, big(if barcodes { 3200 } else { 2048 }), move image)
+        .Read { image, barcodes } => begin(26, big(if barcodes { 3200 } else { 2048 }), move image)
         .Pixels { image, side } => begin(6, big(side), move image)
         .Page { pdf, side, page } => {
             if page > 2147483647 { let bytes = move pdf; bytes.zeroize(); return 0 }

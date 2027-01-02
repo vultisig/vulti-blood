@@ -1,9 +1,9 @@
 # Offline recognition assets
 
-Vulti packages one copy of the English PaddleOCR PP-OCRv3 detector, recognizer
+Vulti downloads one copy of the English PaddleOCR PP-OCRv3 detector, recognizer
 and alphabet for document scans, cards and IDs including passport MRZ lines.
 The Blood reader in `blood/pkg_ocr` runs the models directly. The Android
-worker loads the assets on first use. No ONNX runtime or Google service is
+worker loads the verified private copy after consent. The APK excludes these files. No ONNX runtime or Google service is
 required.
 
 These are byte-for-byte copies of `android/vault/src/main/assets/ocr/` from
