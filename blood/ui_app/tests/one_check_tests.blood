@@ -1,9 +1,8 @@
-/// One check of the person counts for two minutes: what it is taken for, what ends it, and what has one of its own each time.
+/// One check of the person counts for two minutes: what it is taken for, what ends it, and what asks each time or never.
 namespace app.one_check_tests
 
 const T0: u64 = 1766700000
 const NAME: str = "blood test one"
-const KEY: str = "-----BEGIN OPENSSH PRIVATE KEY-----\nbWFkZSB1cA==\n-----END OPENSSH PRIVATE KEY-----"
 
 /// How often the person was asked.
 fn asked(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> u64 { k.with_mutex { mut x => x.checks } }
@@ -62,89 +61,35 @@ test "a check ends with the lock, with another app in front, and as a phone's ap
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
-test "a backup, the passwords as a CSV, a private SSH key and Delete vault: each has a check of its own, right after another too; a no does nothing" {
+test "a backup by hand, the CSV, a private SSH key and Delete vault ask nothing, as in the released app, also long after the last check" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.backup_tests.stage()?
         let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
-        fields.insert("private_key", KEY)
+        fields.insert("private_key", "made up")
         fields.insert("public_key", "ssh-ed25519 AAAAC3 made@up")
         let e = vault.entry.Entry { id: "0a77", created_at: T0, updated_at: T0, item: .Some(vault.entry.Item { kind: item.SSH, title: "Made up", fields: move fields, folder: "" }) }
         provide { app.device.Memory(t.f) } { t.w.s.open.save(move e, T0 + 90)? }
         t.w.s.fill()
         t.turn(100)
         let n = asked(t.k)
-        for yes in [false, true] {
-            says(t.k, yes)
-            t.w.s.checked()
-
-            t.w.s.path = [.Settings, .Sharing { page: .Backup }]
-            assert t.w.press("Save encrypted backup…") == ""
-            assert !t.w.s.sharing.busy && t.w.s.screen == .Unlocked
-            t.turn(100)
-            n += 1
-            assert asked(t.k) == n && app.backup.kept(t.w.s.open.stored).mark.is_some() == yes
-
-            assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
-            t.turn(100)
-            n += 1
-            assert asked(t.k) == n && t.w.s.sharing.csv.is_some() == yes && t.w.s.screen == .Unlocked
-            if yes { t.w.send(.Sharing { msg: .KeepCsv }) }
-
-            // On its page: Reveal, and Copy of what was not shown.
-            t.w.s.path = [.Entry { id: "0a77" }]
-            for copies in [false, true] {
-                t.w.s.hide()
-                t.w.send(if copies { app.Msg.Copy { id: "0a77", key: "private_key" } } else { .Reveal { key: "private_key" } })
-                assert t.w.s.reveal == ""
-                // Pressed twice, asked once.
-                t.w.send(.Reveal { key: "private_key" })
-                t.turn(100)
-                n += 1
-                assert asked(t.k) == n && (t.w.s.reveal == "private_key") == yes && t.w.s.copies == 0
-            }
-            // The other half of it, and what is no key, ask nothing.
-            t.w.send(.Reveal { key: "public_key" })
-            t.turn(100)
-            assert asked(t.k) == n && t.w.s.reveal == "public_key"
-
-            // In its form.
-            t.w.send(.EditEntry)
-            t.turn(100)
-            let at = if t.w.s.items.covered.is_empty() { assert false; 0u64 } else { t.w.s.items.covered[0] }
-            t.w.send(.Items { msg: .ToEdit { at } })
-            t.turn(100)
-            n += 1
-            assert asked(t.k) == n && t.w.s.items.covered.contains(at) != yes
-            t.w.send(.Cancel)
-        }
-
-        for yes in [false, true] {
-            says(t.k, yes)
-            t.w.s.checked()
-            t.w.s.path = [.Settings]
-            t.w.send(.AskVault)
-            t.w.s.fields[app.WORD] = ui.TextField { value: "DELETE" }
-            t.w.send(.DeleteVault)
-            assert t.w.s.open.there()
-            t.turn(100)
-            n += 1
-            assert asked(t.k) == n && t.w.s.open.there() != yes && t.w.s.has_main != yes
-        }
-        t.end()
-    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
-}
-
-test "a yes that comes after the vault was locked and opened again does nothing for the one that is open now" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let t = app.backup_tests.stage()?
+        says(t.k, false)
+        t.w.s.path = [.Settings, .Sharing { page: .Backup }]
+        assert !t.w.s.check_holds(false) && t.w.press("Save encrypted backup…") == ""
         t.turn(100)
-        let was = t.w.s.openings
-        t.w.s.openings += 1
-        t.land(.Sharing { answer: .Person { yes: true, then: .Own { what: .DeleteVault, opening: was }, asked: true } })?
-        assert t.w.s.todo.is_empty()
-        t.land(.Sharing { answer: .Person { yes: true, then: .Own { what: .DeleteVault, opening: was + 1 }, asked: true } })?
-        assert t.w.s.todo.len() == 1
-        t.w.s.todo = []
+        assert app.backup.kept(t.w.s.open.stored).mark.is_some()
+        assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
+        t.turn(100)
+        assert t.w.s.sharing.csv.is_some()
+        t.w.send(.Sharing { msg: .KeepCsv })
+        t.w.s.path = [.Entry { id: "0a77" }]
+        t.w.send(.Reveal { key: "private_key" })
+        assert t.w.s.reveal == "private_key"
+        t.w.s.path = [.Settings]
+        t.w.send(.AskVault)
+        t.w.s.fields[app.WORD] = ui.TextField { value: "DELETE" }
+        t.w.send(.DeleteVault)
+        t.turn(100)
+        assert !t.w.s.open.there() && !t.w.s.has_main && asked(t.k) == n
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
@@ -244,4 +189,21 @@ test "a watch that is added again within two minutes asks nothing of the person 
         t.a.open.stored.decoy = false
         t.end()
     } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a device that is added has a check of its own, right after another too" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.adding_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (o, _) = app.d_export_tests.alone(NAME)?
+        o.turn(wire)
+        o.w.s.check_at = o.now
+        assert o.w.s.check_holds(true) && o.w.s.can_add_device()
+        let n = asked(o.k)
+        says(o.k, false)
+        o.w.s.todo.push(.AddDevice)
+        o.turn(wire)
+        assert asked(o.k) == n + 1 && !o.w.s.sharing.adding.on()
+        o.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

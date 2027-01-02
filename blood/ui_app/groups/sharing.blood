@@ -391,34 +391,12 @@ pub enum Then {
     /// "Get shared logins?"
     Shared { qr: str, route: str }
     System { then: app.system.Then }
-    /// In an open vault, over the page that is there. `opening`: `App.openings`, when it was asked.
-    Own { what: Own, opening: u64 }
-}
-/// What has a check of its own each time, however fresh the last one is.
-pub enum Own {
-    Backup
-    Csv
-    DeleteVault
-    /// An SSH key's private half, on its page; and in its form, whose place on the screen is `sheet`.
-    Reveal { id: str, key: str }
-    Edit { at: u64, sheet: u64 }
-}
-/// The person has said yes to it.
-pub fn own_go_on(mut s: app.App, move what: Own, opening: u64) {
-    if !s.open.there() || s.openings != opening { return }
-    match move what {
-        .Backup => { s.sharing.said = ""; begin(mut s, .Backup) }
-        .Csv => { s.sharing.said = ""; begin(mut s, .Csv) }
-        .DeleteVault => s.todo.push(.DeleteVault),
-        .Reveal { id, key } => if s.page_entry() is .Some(i) { if s.open.contents.entries[i].id == id { s.reveal_now(key); s.version += 1 } },
-        .Edit { at, sheet } => if s.sheet_no == sheet { s.items.covered.retain { x => x != at }; s.version += 1 }
-    }
 }
 
 pub fn drop_then(move t: Then) {
     match move t {
         .Create { name } | .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
-        .PairBackup | .PairName | .Own { .. } => (),
+        .PairBackup | .PairName => (),
         .AddWithKey { key } => app.call.end(key),
         .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }
@@ -502,11 +480,10 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
             if page == .Rename { s.error = ""; for at in [app.NAME, app.AGAIN] { s.typed[at].wipe() }; s.enter(app.NAME, mut c) }
         }
         .WithFiles => s.sharing.with_files = !s.sharing.with_files,
-        // The setup's page of the first backup stands right behind the vault's making, and asks nothing.
-        .Backup => if s.screen == .Unlocked { if !s.sharing.busy { s.check_own(s.t("Back up"), .Backup) } } else { s.sharing.said = ""; begin(mut s, .Backup) }
+        .Backup => { s.sharing.said = ""; begin(mut s, .Backup) }
         .Restore => begin(mut s, .Restore),
         .AskCsv => if !s.sharing.busy { s.sheet = .Sharing { sheet: .AskCsv } },
-        .Csv => if s.sheet == (app.Sheet.Sharing { sheet: .AskCsv }) { s.sheet = .None; if !s.sharing.busy { s.check_own(s.t("Export CSV"), .Csv) } },
+        .Csv => if s.sheet == (app.Sheet.Sharing { sheet: .AskCsv }) { s.sheet = .None; s.sharing.said = ""; begin(mut s, .Csv) },
         .TrashCsv => if s.sharing.csv.is_some() { begin(mut s, .TrashCsv) },
         .KeepCsv => { keep_csv(mut s); if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None } }
         .AutoFolder => begin(mut s, .AutoFolder),

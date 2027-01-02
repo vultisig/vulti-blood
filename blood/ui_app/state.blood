@@ -576,10 +576,9 @@ pub struct App {
     /// The check that was kept for the vault, or for a run that has ended, is to be let go of (`work`).
     let_key: bool = false
     /// When the person last said yes to a check that counts for what comes soon after (`App.check_holds`), 0: none does. `check_asked`: when the check of an
-    /// unlock that is still going on was begun. `own_asked`: the job that asks for something with a check of its own.
+    /// unlock that is still going on was begun.
     check_at: u64 = 0
     check_asked: u64 = 0
-    own_asked: u64 = 0
     /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
     heeding: bool = false
     /// A Lock came while the vault opened to a page with a new key: it locks once that page is left, or as its time is up (`App.lock_due`).
@@ -1615,8 +1614,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let hide = s.reveal == key
             s.hide()
             if hide { return }
-            if s.open.there() { if s.page_entry() is .Some(i) { if is_private_key(s.open.contents.entries[i], key) { s.ask_reveal(i, key); return } } }
-            s.reveal_now(key)
+            // The page's entry, or the login that Get found.
+            let t = if s.open.there() { if s.page_entry() is .Some(i) { s.value_shown(s.open.contents.entries[i], key) } else { "" } } else { s.found_value(key) }
+            defer std.text.zeroize(mut t)
+            if s.seen is .Some(cell) { if app.typed.holds(cell, t) { if !s.open.there() && key == "password" { app.items.copied_found(mut s) }; s.reveal = key } else { s.unfit = key } }
         }
         .CardShow { key } => if s.card_edit() && (key == "number" || key == "cvv") {
             let at = card_at(key) ?? return
@@ -1624,8 +1625,6 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .CardCopy { key } => s.draft_card_copy(key,mut c)
         .Copy { id, key } => {
-            // One that was not shown is shown first, with a check of its own.
-            if s.reveal != key { if s.entry(id) is .Some(i) { if is_private_key(s.open.contents.entries[i], key) { s.ask_reveal(i, key); return } } }
             let t = if id.is_empty() { s.found_value(key) } else if s.entry(id) is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" }
             defer std.text.zeroize(mut t)
             if t.is_empty() { return }
@@ -1655,7 +1654,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .AskVault => { s.fields[WORD] = ui.TextField {}; s.sheet = .AskVault }
         .AskAnew => if s.own.stop != .No { s.fields[WORD] = ui.TextField {}; s.sheet = .AskAnew }
         .StartAnew => if s.sheet == .AskAnew && s.can_save() { s.sheet = .None; s.start_anew() }
-        .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.check_own(s.t("Delete vault"), .DeleteVault) },
+        .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.todo.push(.DeleteVault) },
         .Lock => if s.open.there() { s.todo.push(.Lock) },
 
         .Now { at } => s.now = at,
@@ -1860,15 +1859,6 @@ fn App.in_flow(s: App) -> bool { s.other_flow() || app.system.wrist_on(s) }
 fn App.other_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || s.sharing.share.holds() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
-/// An SSH key's private half: whoever sees it has a check of their own for it.
-pub fn is_private_key(e: vault.entry.Entry, key: str) -> bool { if e.item is .Some(it) { it.kind == item.SSH && key == "private_key" } else { false } }
-fn App.ask_reveal(mut s: App, i: u64, key: str) { s.check_own(s.t("Reveal"), .Reveal { id: s.open.contents.entries[i].id.clone(), key: key.clone() }) }
-/// The page's entry, or the login that Get found.
-pub fn App.reveal_now(mut s: App, key: str) {
-    let t = if s.open.there() { if s.page_entry() is .Some(i) { s.value_shown(s.open.contents.entries[i], key) } else { "" } } else { s.found_value(key) }
-    defer std.text.zeroize(mut t)
-    if s.seen is .Some(cell) { if app.typed.holds(cell, t) { if !s.open.there() && key == "password" { app.items.copied_found(mut s) }; s.reveal = key.clone() } else { s.unfit = key.clone() } }
-}
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
 
 // Search and Settings replace the stack directly, bypassing Back.
