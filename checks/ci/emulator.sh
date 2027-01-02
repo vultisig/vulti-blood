@@ -21,7 +21,9 @@ get)
         34) one $g/sys-img/google_apis/x86_64-34_r14.zip 783a40134baf4f3012d4464fbe1571b1612a0dbd2e7a44d14bd8328923443833 "$d/sdk/system-images/android-34/google_apis" ;;
         36) one $g/sys-img/google_apis/x86_64-36_r07.zip b1bb0769d0bed7698e61f203d7dc9bf6e7c37cd01a39d0d8788a11186bc78160 "$d/sdk/system-images/android-36/google_apis" ;;
         31d) plain 31 x86_64-31_r05.zip f77492768c6449a20d101a2fc0f32865a0aca6067dae6de4e94073fbceda9bca ;;
+        33d) plain 33 x86_64-33_r02.zip 297a7384ceb7a3d050d78c98c11e166dd3985ccb72bfa6d13b56b71a4aa5bc22 ;;
         34d) plain 34 x86_64-34_r04.zip b57f6386af25b0fe5488e77196b43c03778c6760e6f4311611d090391b9cb2b3 ;;
+        35d) plain 35 x86_64-35_r02.zip 6dd7de33e63ef105cf2fabea6badda1dbe7665c96d8908e5f6e1407e63ff4556 ;;
         36d) plain 36 x86_64-36_r02.zip e1b9d9fb665001ef27b16e57d8762a2d54aec6bff617e17506edb8676667b9da ;;
         *) echo "emulator: no image named for $api" >&2; exit 2 ;;
     esac; done ;;
