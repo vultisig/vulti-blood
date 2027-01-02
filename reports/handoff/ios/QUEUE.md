@@ -825,6 +825,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 145. **27.12, what comes:** `vulti-wip/names-and-letters` `50bf0d475` (a computer is called `user@computer`, as in 26.9; a letter's tile scrolls to what it opened) and the watch link's mend, for which it waits. Hash follows here.
 
+146. **Beside everything else, when 27.12 is done: one script, made-up keys alone.** `vulti-wip/watch-sim-core` `ec3e7478b`: `checks/watch/sim-core.sh <UDID of a booted watch simulator> <new folder>`: the core made for a watch by Xcode's clang, its known answers and its memory searches. Never run on a Mac yet: red at the first lines means the script; the output to the relay then. It holds no build and no install.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
