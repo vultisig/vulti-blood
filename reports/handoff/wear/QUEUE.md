@@ -315,4 +315,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 95. **No press on the watch: secure's rules stand in `ux.md`, the last part: build by those eight, the field `"free":1` included** (the entry before said to wait for it). The phone's half is the networking session's.
 
+96. **Three answers on the eight rules.** (1) The 50 in a row are run with a made-up vault in a test build, a touch on the watch after every ten, which sets the number back; the limit itself is never lifted for a test. (2) After 2 minutes the phone goes on listening and keeps the link; what ends is the asking, as the check of the person is then old: otherwise a phone left lying opens by itself when its owner comes by. [Try again] is one look or touch, and the watch answers at once over the link that stands. Secure's one fixed limit. (3) The still arm: the try counts how often the press comes for that reason alone, sitting, standing, walking, twenty each, a local count in the test build; more than one in ten sitting: the numbers go to secure, which sets the threshold anew, before the release.
+
 ## Done
