@@ -133,7 +133,7 @@ try {
     Tap '^Numbers$'; Tap '^Special character$'; $less = There '^Takes .* to guess'; if ($less -eq $now) { Bad "without numbers and special characters it still says '$less'" }; Ok 'numbers and special characters can be turned off, and the time to guess is another'
     Tap '^Label'; Tap '^Work'; if (-not (There 'Work')) { Bad 'the label is not chosen' }; Press 'Save'; if (-not (There 'reed')) { Bad 'the second login is not in the list' }; Ok 'a login with a made password and a label is in the list'
     $row2 = { @(All | Where-Object { $_.name -match 'reed\.example' }).Count }
-    Tap '^Sort$'; Tap '^Label$'; if (-not (There '^Work, 1$')) { Bad 'sorted by label there is no heading for Work' }; Tap '^Sort$'; Tap '^Name$'; if (There '^Work, 1$' 1) { Bad 'sorted by name the headings stay' }; Ok 'the list by label and by name'
+    Tap '^Sort$'; Tap '^Label, \d+$'; if (-not (There '^Work, 1$')) { Bad 'sorted by label there is no heading for Work' }; Tap '^Sort$'; Tap '^Name, \d+$'; if (There '^Work, 1$' 1) { Bad 'sorted by name the headings stay' }; Ok 'the list by label and by name'
     # The choice of a kind is there once the vault holds more than logins.
     Tap '^Add$'; Tap '^Wi-Fi$'; Field 'Network name' 'rig net'; Press 'Save'; if (-not (Find 'Join' 'Button' 10)) { Bad 'the page of the network has no Join' }; Press 'Back'; $net = { @(All | Where-Object { $_.name -match 'rig net' }).Count }; if (-not (There 'rig net')) { Bad 'the network is not in the list' }; Ok 'a Wi-Fi network is in the list'
     Tap '^Show$'; Tap '^Wi-Fi \(1\)$'; Start-Sleep -Milliseconds 700; if (-not (& $net) -or (& $row2) -or (& $row)) { Bad 'with Wi-Fi alone the list is not the network alone' }
