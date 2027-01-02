@@ -28,7 +28,7 @@ libs = sorted(set(re.findall(r"Shared library: \[([^\]]+)\]", said))); new = max
 print(f"release: vulti-agent loads {' '.join(libs)}; needs glibc {'.'.join(map(str, new))} or newer")
 if any(not re.match(r"lib(c|m|dl|pthread)\.so|ld-linux", l) for l in libs) or new > (2, 34): sys.exit("release: it asks for more than a server has")
 P
-run=; [ "$arch" = "$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/')" ] || run="qemu-aarch64 -L /usr/aarch64-linux-gnu"
+run=; [ "$arch" = "$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/')" ] || run="$(command -v qemu-aarch64 || command -v qemu-aarch64-static || vb_die "no qemu-aarch64, to start the arm64 program with (Ubuntu: qemu-user-static)") -L /usr/aarch64-linux-gnu"
 [ "$($run "$p" --version)" = "vulti-agent $VB_VERSION" ] || vb_die "it says '$($run "$p" --version)', not vulti-agent $VB_VERSION"
 # The arm64 program is asked the same by way of qemu, which hands the environment and the open file on.
 if [ -z "$run" ]; then python3 "$here/switches.py" --ends 0 "$p" --version; else printf '#!/bin/sh\nexec %s "%s" "$@"\n' "$run" "$p" > "$w/by-qemu"; chmod +x "$w/by-qemu"; python3 "$here/switches.py" --ends 0 "$w/by-qemu" --version; fi || vb_die "it hears a switch of the runtime"
