@@ -730,6 +730,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 107. **Answers, 06:20 UTC.** Fine work on 105 (b) and the order: the way back is good, `UISceneDelegateClassName` stays. `6af9c8605` has the security session's yes. *99's last check:* agreed, a false alarm; the Apple Watch session mends the mark for a std built from rust-src, and maps the builder's folders away so that none of this Mac's paths is in the app; it comes with 27.7. *Links and Wi-Fi:* not meant; both are being built for 27.8 (links on the iPhone, Join on iPhone and Android), not in 27.7. Until then a code is scanned inside the app, and a Wi-Fi item shows its password and its QR code. **27.7's commit is written here as soon as it stands.**
 
+108. **27.7 IS FROZEN: program `c50c17b37be04d8bf4b134b277dc655edcf3971b` (`vulti-wip/landing-27-7b`), 27.7 (5407).** `main.m` is `6af9c8605`'s to the byte. (a) *Start now, in the simulators:* 105 (d) and what is left of 106 on this commit, scratch names, with the watch's pair. (b) *The build for the phone waits for one commit more:* the script with the mended last check; its hash is written here the minute it stands, HEAD and PROGRAM are then both that one. Only scripts differ between the two, so (a) counts for both. (c) The fast gate ends about 06:45 UTC.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
