@@ -1218,7 +1218,7 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
             if x.id != h.id { continue }
             x.acked = h.pipe.acked(s.net)
             if x.kin != x.kin_told { if h.pipe.kin(s.net, x.kin) { x.kin_told = x.kin; x.sought = 0; x.seek_at = now } }
-            x.came = h.pipe.came()
+            x.came = h.pipe.came(s.net)
             let had = x.got.len()
             // What the caller does not take is left with the sender.
             h.pipe.step(mut x.got, MOST_GOT)
