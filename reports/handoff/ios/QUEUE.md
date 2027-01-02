@@ -903,6 +903,10 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 184. **Words for the Apple Watch:** pt-BR, nl, de, it, ko and pl as in the local Android agent's patch `61b23e630`, so that both watches say the same; the relay carries them.
 
+185. **RELEASE 27.15 c7461c6aa35e66006bce6aceed2e045db2d4abe6**
+
+   Number 5415 (Wear 1000005415), on `vulti-wip/landing-27-15`. One hash for every platform; over what is there, nothing uninstalled, the version before kept. The security session's yes to all of it; watch tests green; the whole suite goes on beside it without a red so far, a `**HOLD 27.15**` line stops it. In it: one press on the notice opens the vault (Wear OS); the press is timed from the press, so a notice comes after a quiet lock page too (iPhone and Android); the faster link (Wear OS); the Apple Watch's first page asks for what is missing; a full disk; focus and words. The Apple Watch's one press comes with 27.16. What to see on the pair: the phone left on the lock page for a minute, then Unlock: a notice. The log line "watch unlock, ms" gives the times.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

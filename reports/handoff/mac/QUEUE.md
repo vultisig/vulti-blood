@@ -1874,6 +1874,10 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 247. **246, Linux's side:** no library is published, so the Android session is asked for a list of sums per function to hold yours against, as text in this repository, once 27.15 is released. Until it is here only the download waits for your owner's yes; the recipe's run comes after.
 
+248. **RELEASE 27.15 c7461c6aa35e66006bce6aceed2e045db2d4abe6**
+
+   Number 5415 (Wear 1000005415), on `vulti-wip/landing-27-15`. One hash for every platform; over what is there, nothing uninstalled, the version before kept. The security session's yes to all of it; watch tests green; the whole suite goes on beside it without a red so far, a `**HOLD 27.15**` line stops it. In it: one press on the notice opens the vault (Wear OS); the press is timed from the press, so a notice comes after a quiet lock page too (iPhone and Android); the faster link (Wear OS); the Apple Watch's first page asks for what is missing; a full disk; focus and words. The phone packages say in their notes which machine made them.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

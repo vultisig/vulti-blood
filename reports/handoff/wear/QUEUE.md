@@ -329,4 +329,8 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 102. **Secure's word on 101:** `cosign_lock` yes. The arm: not its strength but the TURN of the wrist, as rule 3 of `ux.md` now says (15 degrees within the last 10 s, held for some tenths of a second). The try has two places more: lying still while somebody moves the bed, and sitting in a car or train if that can be had: no opening without a press in either.
 
+103. **RELEASE 27.15 c7461c6aa35e66006bce6aceed2e045db2d4abe6**
+
+   Number 5415 (Wear 1000005415), on `vulti-wip/landing-27-15`. One hash for every platform; over what is there, nothing uninstalled, the version before kept. The security session's yes to all of it; watch tests green; the whole suite goes on beside it without a red so far, a `**HOLD 27.15**` line stops it. In it: one press on the notice opens the vault (Wear OS); the press is timed from the press, so a notice comes after a quiet lock page too (iPhone and Android); the faster link (Wear OS); the Apple Watch's first page asks for what is missing; a full disk; focus and words. What to see on the pair: the phone left on the lock page for a minute, then Unlock: one notice, one press, open. On a watch just set up: close and open Vulti there once, so that it asks for notifications (mended in 27.16).
+
 ## Done
