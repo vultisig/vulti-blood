@@ -8,7 +8,7 @@ have the commands; this page has what the Play Console asks, what we do not meet
 reached from here). Where a line rests on that, it says "look in the Console".
 
 **In short, what stands in the way:** a pair of bundles of one hash with the listing's id, which only the owner's word allows; no run of the watch app on a real watch; no
-watch screenshots; a scroll bar that is missing, and four quality rules nobody has looked at; listing texts that speak of a Rust core and not of a watch.
+watch screenshots; a scroll bar that is missing, and five quality rules not looked at, or not wholly; listing texts that speak of a Rust core and not of a watch.
 
 ## 1. The two bundles
 
