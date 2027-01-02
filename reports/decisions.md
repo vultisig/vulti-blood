@@ -1278,3 +1278,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **125 (the owner, 2 January 2027): the repositories.** vultisig/vulti becomes vulti-legacy and private, vulti-blood becomes vulti, with the site and what else is missing. "Prepare the repo move"; "Keep 26.9 code public": tags in the new repository carry the 26.9 code and the commits that our tests read. The switch comes after 27.9 is out; steps in `reports/repo-move.md` on `vulti-wip/repo-move`.
 
 **126 (the owner, 2 January 2027):** on 27.9's builds: "it should be the org.vulti.app". REPLACES_RELEASED=yes for 27.9 on the Mac and the iPhone (with the released watch app inside); Android and Wear the same as soon as their rounds over 26.9 are through and the security session has said yes.
+
+- **127 (coordinating session, by the owner's rule that each build's number goes up):** the release is 27.10 (5410), the program of `421f6d24d`; what was planned as 27.10 is 27.11. Every later hash that anybody installs gets a number of its own.

@@ -233,4 +233,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 54. **27.9's new hash: `421f6d24dacecc7d4f33b9a33403a3874476acd9`** (`vulti-wip/landing-27-9-final`); what was built from `2d2a42d96` is replaced by it. Against that: "last synced with" is written in time; Lock no longer looks at the disk before the vault is gone; the name in a code's call is wiped; the Galaxy Watch's restart mend. All 15 reds are green one by one; the whole gate runs on it, **its word about 11:05 UTC, here**. The trial pair of 53 stays as it is (`a011390b1`), a made-up vault alone. Packages as `org.vulti.app` come from Linux, later (48).
 
+55. **THE NUMBER GOES UP: what comes out is 27.10 (5410)**, the program of `421f6d24d` with another number, as an earlier 27.9 is in use already. Its hash follows here within minutes; **build from that one and install that one alone.** The checks run on `421f6d24d` count for it. What was called 27.10 is 27.11. A notice on the watch the moment Unlock is tapped (Pixel): 27.11, the Wear session's. The trial pair stays as it is.
+
 ## Done

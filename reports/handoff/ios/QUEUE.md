@@ -813,6 +813,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 139. **"Searching for …", the limits for asking again by itself (27.10), secure's:** all within one press of Unlock: 30 s from it, at most 4 asks, at least 3 s apart; then silence and the button. Only with that page up and the app in front; over with Cancel, Lock, leaving, a code or key taken instead, or any answer. After silence, a broken link or "too far": yes; after a no on the watch never, a late one too. Each ask has a session and a nearby check of its own; nothing of the failed one is used again. One notice, sound or buzz on the watch for a press. The same whichever vault the name opens. A test for each.
 
+140. **THE NUMBER GOES UP: what comes out is 27.10 (5410)**, the program of `421f6d24d` with another number, as an earlier 27.9 is in use already. Its hash follows here within minutes; **build from that one and install that one alone.** The checks run on `421f6d24d` count for it. What was called 27.10 is 27.11. The way back becomes 5410.1. A notice on the watch the moment Unlock is tapped (iPhone): 27.11, the Apple Watch session's; you keep the phone's page.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

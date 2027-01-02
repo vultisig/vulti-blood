@@ -1832,6 +1832,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 226. **27.9's new hash: `421f6d24dacecc7d4f33b9a33403a3874476acd9`** (`vulti-wip/landing-27-9-final`); what was built from `2d2a42d96` is replaced by it. Against that: "last synced with" is written in time; Lock no longer looks at the disk before the vault is gone; the name in a code's call is wiped; the Galaxy Watch's restart mend. All 15 reds are green one by one; the whole gate runs on it, **its word about 11:05 UTC, here**. **Build now** as in 221 (`org.vulti.app`, same names, team and profiles), check, run `residue_calls` and the known answers on it; **install after the gate's word and the owner's own yes in your session**, over the one that is there; 27.6 stays kept.
 
+227. **THE NUMBER GOES UP: what comes out is 27.10 (5410)**, the program of `421f6d24d` with another number, as an earlier 27.9 is in use already. Its hash follows here within minutes; **build from that one and install that one alone.** The checks run on `421f6d24d` count for it. What was called 27.10 is 27.11.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
