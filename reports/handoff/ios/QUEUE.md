@@ -835,6 +835,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 150. **27.13's first thing: the watch link and the notice. By the code, at `c7ef57adf`:** NO notice is built for an Apple Watch: nothing in the watch app or in `WatchSeam.m` raises one; the phone calls `sendMessageData` alone, and by Apple's documentation that does not wake the watch's app from the phone. So a closed watch app stays silent, as built, not by a fault of the pair. The Apple Watch session writes the road (a notice raised by the phone that iOS mirrors to the wrist, or another that Apple allows). **Yours:** the seconds on a pair, from the press to the yes, app in front on the watch: session ready, question there, ranging, answer.
 
+151. **The Apple Watch's notice, the road for 27.13:** the phone sends `transferCurrentComplicationUserInfo` at the press, the watch app it wakes raises a local notification. At once only with our complication on the watch's face (about 50 a day); without it, when iOS pleases. The Apple Watch session writes both halves and the complication, a new extension inside the watch app, behind a switch. **It needs an id and a development profile of its own on the Mac: only at the owner's yes in your session.** Allowing notifications on the watch once is the owner's too. 27.12's push is still waited for.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
