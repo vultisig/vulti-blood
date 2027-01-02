@@ -12,6 +12,7 @@ process.on("exit", () => { try { fs.rmSync(work, { recursive: true, force: true,
 const PAGES = {
   "/login": `<h1>Sign in</h1><form id=f action=/done method=get onsubmit="event.preventDefault(); window.sent = (window.sent || 0) + 1"><input id=u name=username autocomplete=username><input id=p type=password name=password autocomplete=current-password><button>Sign in</button></form>`,
   "/code": `<form id=f onsubmit="event.preventDefault(); window.sent = (window.sent || 0) + 1"><input id=c name=otp autocomplete=one-time-code maxlength=6><button>Go</button></form>`,
+  "/twostep": `<form id=f onsubmit="event.preventDefault()"><input id=u name=username autocomplete=username><input id=p type=password name=password autocomplete=current-password><input id=c name=otp autocomplete=one-time-code maxlength=6></form>`,
   "/signup": `<form id=f onsubmit="event.preventDefault()"><input id=u name=email autocomplete=username><input id=p type=password autocomplete=new-password><input id=q type=password autocomplete=new-password><button>Create account</button></form>`,
   "/pay": `<form id=f onsubmit="event.preventDefault()"><input id=n autocomplete=cc-number><input id=x autocomplete=cc-exp><input id=v autocomplete=cc-csc><input id=h autocomplete=cc-name><button>Pay</button></form>`,
   "/plain": `<p>Nothing here</p>`,

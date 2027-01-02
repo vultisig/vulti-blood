@@ -25,7 +25,7 @@ def reply(m, c):
     if t in ("save", "edit"): return {"ok": True, "locked": False}
     if t == "add-code": return {"ok": False, "error": "no code"} if not m.get("text") else {"ok": True, "locked": False, "username": f"{who}-user", "totp": TOTP(who)}
     if t == "code-ask": return {"ok": True, "id": "ask-1"}
-    if t == "code-ask-status": return {"ok": True, "state": c.get("state", "asking")}
+    if t == "code-ask-status": return {"ok": True, "state": c.get("state", "asking"), **(TOTP(who) if c.get("state") == "given" else {})}
     if t == "agent-sites": return {"ok": True, "sites": m.get("hosts", [])}
     if t == "agent-fill": return {"ok": True, "fill": None}
     return {"ok": False, "error": "unrecognised request"}
