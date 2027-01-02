@@ -764,6 +764,9 @@ the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\
 the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read
 backup: a file that could not be read is laid on the folder~app/screens/backup.blood~s/s\.sharing\.auto_unread = read\.unread > 0/s.sharing.auto_unread = false/~the page: a backup, a restore of it, a file that is none, an
 the vault's file unread: the page shuts another vault off~app/own_keys.blood~s/ \&\& s\.vaults\.other == 0 \&\& !s\.route\.other//~the vault's file cannot be read
+linked folder: a link that leads nowhere is a folder that was never made~app/core/device.blood~/^    if !windows \&\& !nothing_at(base) { return false }$/d~a folder reached by a link
+linked folder: what cannot be looked at is not there~app/core/device.blood~s/is \.Err(std\.sys\.IoError { kind: \.NotFound, \.\. }) }$/is .Err(_) }/~a folder reached by a link
+linked folder: a link to a folder is none~app/core/device.blood~s/ || is_folder("$path\/\.") }$/ }/~a folder reached by a link
 vanished folder: its files count as not there~app/core/device.blood~s/kind is std\.sys\.IoKind\.NotFound \&\& stands(root) {/kind is std.sys.IoKind.NotFound {/~what the app's folder lies on
 vanished folder: its lists are empty~app/core/device.blood~s/ || !stands(root) { return \.None }/ { return .None }/~what the app's folder lies on
 vanished folder: a file is said to have been gone~app/core/device.blood~s/code == std\.os\.ENOENT \&\& stands(root) {/code == std.os.ENOENT {/~what the app's folder lies on
@@ -771,7 +774,7 @@ vanished folder: a new one is made for a file~app/core/device.blood~s/^        i
 vanished folder: a new one is made for a slot~app/core/device.blood~s/\.Some(stands(root) \&\& moved_in(/.Some(moved_in(/~what the app's folder lies on
 vanished folder: a new one is made for a lock~app/core/device.blood~s/^        if !stands(root) { f(); return }$//~what the app's folder lies on
 vanished folder: a new one is made for the slots' lock~app/core/device.blood~s/if root\.is_empty() || !stands(root) { return }/if root.is_empty() { return }/~what the app's folder lies on
-vanished folder: a new device counts as one~app/core/device.blood~s/^    is_folder(over)$/    false/~what the app's folder lies on
+vanished folder: a new device counts as one~app/core/device.blood~s/^    leads_to_folder(over)$/    false/~what the app's folder lies on
 vanished folder: one whose parent cannot be told has gone away~app/core/device.blood~s/let .Some(over) = folder_over(\(.*\)) else { return true }/let .Some(over) = folder_over(\1) else { return false }/~a folder whose parent cannot be told
 vanished folder: Windows' own mark parts nothing~app/core/device.blood~s/ || (windows \&\& b == '.*') }$/ }/~a folder whose parent cannot be told
 vanished folder: the top of a drive loses its mark~app/core/device.blood~s/ || (windows \&\& path.byte(end - 1) == ':')//~a folder whose parent cannot be told
