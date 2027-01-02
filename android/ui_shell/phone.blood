@@ -188,6 +188,8 @@ pub fn wrist_advertise(token: [u8]) needs { Java } { let _ = asked(WATCH, [3], t
 pub fn wrist_wait(ms: u64) needs { Java } { let _ = asked(WATCH, [4], big(ms)) }
 /// "Nearby devices", for a watch that another phone added; once for as long as the vault has one.
 pub fn wrist_once() needs { Java } { let _ = asked(WATCH, [7], []) }
+/// This link is another phone's to have: closed, and not looked for again for a minute unless somebody asks here.
+pub fn wrist_let_go() needs { Java } { let _ = asked(WATCH, [8], []) }
 /// Somebody asks on this phone: a closed watch app is called, for 20 s at most; or no more.
 pub fn wrist_call(on: bool) needs { Java } { let _ = asked(WATCH, [6, if on { 1 } else { 0 }], []) }
 /// What came of it, one at a time: its number (core/watch_host.blood) and its bytes.

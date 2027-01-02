@@ -47,6 +47,7 @@ fn wrist_out(mut d: Droid, h: u64) needs { app.phone.Java, app.device.Disk, app.
     // On the air only while somebody waits here, with the app in front.
     let calls = want.0 && d.front.s.system.watch.called()
     if calls != d.front.calls { d.front.calls = calls; app.phone.wrist_call(calls) }
+    if std.mem.replace(mut d.front.s.system.watch.drops, false) { app.phone.wrist_let_go() }
     for x in d.front.s.system.watch.wants() {
         match x {
             .Say { bytes } => app.phone.wrist_say(bytes)
