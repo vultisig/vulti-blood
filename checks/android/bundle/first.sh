@@ -12,4 +12,4 @@ cut_; owner_comes; python3 "$mine/first.py" $P; rc=$?; owner_goes; say "the PIN 
 pid=$(sh_ pidof $P); say "it runs as: $(sh_ "readlink /proc/$pid/exe; grep -oE '/[^ ]*(libapp|base|split)[^ ]*' /proc/$pid/maps | sort -u" | tr '\n' ' ')"
 crash=$(a logcat -d -b crash | grep -c "$P"); say "lines of a crash of it: $crash"; [ "$crash" = 0 ] || a logcat -d -b crash | grep -A12 "$P" | head -40
 [ $rc = 0 ] || { why; exit 1; }; [ "$crash" = 0 ] || exit 1
-sh_ "dumpsys package $P" | grep -q 'primaryCpuAbi=x86_64' || { say "its ABI is not x86_64"; exit 1; }; say "the x86-64 half: as expected"
+grep -q 'primaryCpuAbi=x86_64' <<< "$(sh_ "dumpsys package $P")" || { say "its ABI is not x86_64"; exit 1; }; say "the x86-64 half: as expected"
