@@ -1,5 +1,5 @@
 #!/bin/bash
-# resets.sh FOLDER later|first|copy     the phone is reset without a word to its disk (sysrq b), and what lies there afterwards is written down BEFORE anything touches it.
+# resets.sh FOLDER later|first|copy|saved     the phone is reset without a word to its disk (sysrq b), and what lies there afterwards is written down BEFORE anything touches it.
 #   later   ours took 26.9's place before and settled: resets under an ordinary start, and under a save
 #   first   26.9's folder copied back, synced, left alone; then resets under the first start of ours
 #   copy    26.9's folder copied back and a reset at once, sooner and later; ours is switched off and never runs until all is written down
@@ -51,6 +51,7 @@ later)
         ours_opens 0 'first test vault'; say "  the login saved then: $(grep -c "save$i.example" "$S/open-0" | sed 's/^0$/not there/; s/^[1-9].*/there/')$([ $seen = no ] || echo ' (12 s: it has to be)'), those saved before: $(for j in $kept; do grep -q "save$j.example" "$S/open-0" && printf '%s ' $j || printf '%s-GONE ' $j; done)"
         ! grep -q "save$i.example" "$S/open-0" || kept="$kept $i"; [ $d != 12 ] || grep -q "save$i.example" "$S/open-0" || { red=$((red + 1)); say "  A SAVE OF 12 S AGO IS NOT THERE"; }; done
     ours_opens 1 'second test vault' ;;
+saved) . "$here/saved.sh" ;;
 first)
     put ours; local_only; sh_ "am force-stop $P; rm -rf $B; mkdir $B; cp -a $R/. $B/; sync"; store files-0; theirs files-0; prefs prefs-0; keyrows keys-0
     back() { sh_ "am force-stop $P; find $R -mindepth 1 -maxdepth 1 -exec rm -rf {} +; cp -a $B/. $R/; restorecon -R $R; sync"; sleep 4; store files-k; cmp -s "$S/files-0" "$S/files-k" || { echo "the copy is not whole"; exit 1; }; }

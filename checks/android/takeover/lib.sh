@@ -15,7 +15,8 @@ alive() { # the same boot of the same device, and root: after a reset of its own
     else [ -n "${AGAIN:-}" ] || { say "THE EMULATOR IS GONE: nothing after this counts, and $bad WRONG before it"; exit 3; }
         say "the emulator fell ($fell): started again"; pkill -9 -f qemu-system || :; sleep 3; rm -f "${AVD_LOCKS:-/nowhere}"/*.lock; $AGAIN > "$S/again" 2>&1 || { tail -5 "$S/again"; say "THE EMULATOR DOES NOT COME BACK: $bad WRONG before it"; exit 3; }; fi
     for _ in $(seq 60); do [ "$(sh_ getprop sys.boot_completed)" = 1 ] && break; sleep 3; done; sleep 8; a root > /dev/null; sleep 3; a wait-for-device; open_; sleep 5
-    for _ in $(seq 20); do sh_ "ls $R/no_backup/vulti/homes" | grep -q 0 && break; sleep 2; done; boot=$(booted)
+    for _ in $(seq 20); do sh_ "ls $R/no_backup/vulti/homes" | grep -q 0 && break; sh_ 'input keyevent WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text 1234; input keyevent 66; sleep 3'; done; boot=$(booted)
+    [ "$(sh_ getprop sys.user.0.ce_available)" = true ] || { say "THE PHONE STAYS LOCKED: nothing after this counts, and $bad WRONG before it"; exit 3; }   # locked, no file of the app's can be seen
     [ "$(sh_ id -u)" = 0 ] && [ "$(sh_ settings get global airplane_mode_on)" = 1 ] || { echo "no root, or the network is not cut"; exit 1; }
     store files-r; say "after it $(wc -l < "$S/files-r") files lie in the app's folder$([ ! -s "$S/theirs" ] || echo ", of 26.9's $(grep -cxFf "$S/theirs" <(cut -c67- "$S/files-r")) of $(wc -l < "$S/theirs")")"; }
 # Before anything counts: the looks can see. A list with one sum changed, one file gone and one key gone has to give just those.

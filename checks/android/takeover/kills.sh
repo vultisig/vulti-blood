@@ -3,7 +3,7 @@
 # 26.9's may change or go (main.roster is either the old one or the one a whole start makes), no key take another's place. Then ours opens the vaults, and 26.9 after it.
 set -uo pipefail; . "$(dirname "$0")/lib.sh"; ready; B=/data/local/tmp/before
 a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; preferences; put ours; local_only; store files-0; theirs files-0; prefs prefs-0; keys keys-0; open_
-sh_ "am force-stop $P; rm -rf $B; mkdir $B; cp -a $R/. $B/"; back() { sh_ "am force-stop $P; find $R -mindepth 1 -maxdepth 1 -exec rm -rf {} +; cp -a $B/. $R/; restorecon -R $R"; }
+sh_ "am force-stop $P; rm -rf $B; mkdir $B; cp -a $R/. $B/; sync"; back() { sh_ "am force-stop $P; find $R -mindepth 1 -maxdepth 1 -exec rm -rf {} +; cp -a $B/. $R/; restorecon -R $R; sync"; }
 look() { store files-k; prefs prefs-k; keys keys-k; }; rosters() { grep '/main.roster$' "$S/$1" | cut -c1-12 | tr '\n' ' '; }
 back; store files-k; cmp "$S/files-0" "$S/files-k" || { echo "the folder does not come back as it was"; exit 1; }
 sh_ "am start -W -n $P/com.vulti.app.MainActivity" | grep -E 'TotalTime|Status'; sleep 12; sh_ "am force-stop $P"; look; cp "$S/files-k" "$S/files-whole"
