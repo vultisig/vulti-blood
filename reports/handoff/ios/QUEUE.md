@@ -913,6 +913,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 188. **Your four mends on top of `94ae7c6f8`: yes, 1, 2 and 3; 4 only if nothing collides.** They come in with your owner's yes to a push, 27.16 if that is today, else 27.17. The networking session is asked whether it has 1 or 3 already and keeps out of those places else. One change: "here" every 3 to 5 s only until a session stands, then every 30 s, and not at all while nothing is asked and the vault is open, for the batteries. (a) and (b) are asked of secure.
 
+189. **Secure's word on 188:** (a) within the rule; "over" for the pressed notice ends the press too: the Apple Watch session writes that. (b) Yes, [Try again] and [Continue] on the page in front are by hand; a button in a notice isn't, nor the page coming to the front by itself. (c) simpler than I said: "here" as now until a session stands, then NOT AT ALL while it lives; the watch is never told in the open that the phone's vault is open; a "here" that wakes the phone's app behind opens nothing, reads no slot and begins no ask.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
