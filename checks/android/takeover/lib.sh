@@ -99,5 +99,6 @@ P
             walk 2>&1 | masked > "$S/login-$1" || wrong "ours does not add a login"; sed 's/^/    /' "$S/login-$1" | head -90; fi
     owner_goes
     [ $rc = 0 ] || { alive; [ $fell = $was_fell ] || { ours_opens "$@"; return; }; wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
-    for _ in 1 2 3; do [ "$(grep '|' "$S/open-$1" | grep -cE 'site[0-9]+\.example')" -lt 6 ] || break; printf 'wait 2\nlist\n' | walk 2>&1 | masked >> "$S/open-$1"; done   # a screen that was not quiet reads as an empty one
-    local n; n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); [ -n "${keep:-}" ] || sh_ "am force-stop $P"; say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }
+    # A page shows some of them, and a screen that was not quiet reads as an empty one: on down the list, then up again, until all 12 have been read.
+    for t in 1 2 3 4 5 6 7 8 9; do [ "$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l)" -lt 12 ] || break; [ $t -le 3 ] && way='1200 360 500' || way='500 360 1200'; printf '%s\n' "shell input swipe 360 $way 400" 'wait 2' list | walk 2>&1 | masked >> "$S/open-$1"; done
+    local n t; n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); [ -n "${keep:-}" ] || sh_ "am force-stop $P"; say "ours opens the $2: $n of its 12 logins seen"; [ "$n" = 12 ] || wrong "not all logins of the $2 seen"; }
