@@ -16,8 +16,16 @@ if [ ! -e "$w/host" ]; then
     # The package is put together, and the header made, by a build for this machine; the target's own archive would need Apple's linker.
     "$ffi/build.sh" "$@" -o "$w/b" > "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
     cp "$here/clock/clock.blood" "$w/b/src/vulti_mac/mac/"; sed -i "s/caps: \[/caps: [.Clock, /" "$w/b/src/vulti_mac/package.blood"; grep -q "\.Clock" "$w/b/src/vulti_mac/package.blood"
-    (cd "$w/b/src/vulti_mac" && blood build vulti_mac --release ${VB_PACKAGED:+--strip-blame} --target watchos-arm64_32 --emit staticlib,ir -o "$w/ir") >> "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
-    find "$w/ir" -name '*.ll' | W="$w" xargs -P "${JOBS:-4}" -I{} sh -c 'clang-18 -target arm64_32-apple-watchos10.4 -mcpu=apple-s4 -O2 -w -c "$1" -o "$W/o/$(basename "$1" .ll).o"' _ {}
+    if [ -z "${VB_PACKAGED:-}" ]; then
+        (cd "$w/b/src/vulti_mac" && blood build vulti_mac --release --target watchos-arm64_32 --emit staticlib,ir -o "$w/ir") >> "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
+        find "$w/ir" -name '*.ll' | W="$w" xargs -P "${JOBS:-4}" -I{} sh -c 'clang-18 -target arm64_32-apple-watchos10.4 -mcpu=apple-s4 -O2 -w -c "$1" -o "$W/o/$(basename "$1" .ll).o"' _ {}
+    else
+        # As packages have it, without the crash text. The compiler gives out no IR with that, and only Apple's libtool could put its objects together: so the C compiler
+        # that it calls is one that keeps a copy of each object. They are the code that it ships, by its own flags, with clang-18 in the place of Xcode's.
+        mkdir -p "$w/cc"; c=$(mktemp -d "${TMPDIR:-/tmp}/w32-cache.XXXXXXXX"); printf '#!/bin/sh\nclang-18 "$@" || exit\nlast=; for a; do [ "$last" != -o ] || { case $a in *.o|*.o.tmp.*) cp "$a" "%s/o/$(basename "$a" | cut -d. -f1).o" ;; esac; }; last=$a; done\n' "$w" > "$w/cc/cc"; chmod +x "$w/cc/cc"
+        (cd "$w/b/src/vulti_mac" && BLOOD_CACHE_DIR="$c" BLOOD_CC="$w/cc/cc" BLOOD_RELEASE_CC=clang blood build vulti_mac --release --strip-blame --target watchos-arm64_32 --emit staticlib -o "$w/none.a") > "$w/objects.log" 2>&1 || :
+        grep -q "could not start .*libtool" "$w/objects.log" || { tail -5 "$w/objects.log"; exit 1; }; rm -rf "${c:?}"
+    fi
     clang-18 -target $T -mcpu=apple-s4 -O2 -ffreestanding -I"$w/b" -c "$here/entry.c" -o "$w/o/entry.o"
     llvm-nm-18 -u "$w"/o/*.o | awk 'NF == 1 && $1 !~ /:$/ { print $1 }' | sort -u > "$w/u"; llvm-nm-18 --defined-only "$w"/o/*.o | awk 'NF == 3 { print $3 }' | sort -u > "$w/d"
     printf -- "--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64_32-watchos ]\ninstall-name: '/usr/lib/libSystem.B.dylib'\nexports:\n  - targets: [ arm64_32-watchos ]\n    symbols: [ %s, dyld_stub_binder ]\n...\n" "$(comm -23 "$w/u" "$w/d" | paste -sd, -)" > "$w/libSystem.tbd"
