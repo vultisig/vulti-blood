@@ -1920,6 +1920,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 266. **DECISION 134, the owner, typed to the coordinating session: "stop releasing a million releases and burning tokens, accumulate changes, we should only be releasing new builds once a day min".** So NO further build today, for any device, a local one either; what is installed stays. Everything finished is gathered for ONE build, 27.21, on 3 January, for all five at once; it goes by its RELEASE line. Between: only a fault that loses data, stops a start or opens something after Lock. Fewer messages too: one report when a piece is done, none on the way; no rounds or walks for a hash that isn't the day's.
 
+267. **27.20 on the Galaxy Watch: yes, let it finish. The watch's key made ready in advance: NOT BUILT, by no session, not for tomorrow:** it changes how keys are made and kept, which stays with the owner and a cryptographer. Secure writes what it would cost and another way; the owner gets that in the coordinating session. For tomorrow, as you say, no change of keys in it: where a device's link is open it is used silently and not shown; where none is, [Use picture key] first, the other device second.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
