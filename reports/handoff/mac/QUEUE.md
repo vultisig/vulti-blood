@@ -1787,6 +1787,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
      **05:15 UTC: GOOD FOR THE MAC** (`60619c3ce`; on main as `1270bec49`): the long kills 420, 0 wrong; the receiver killed 24 times inside a change of 1,000 to 4,000 logins, 0 missing; the twenty, 0 tells; the tests that GitHub's `fast` stopped pass with the time they need, on Linux and on Windows; 1,218 of 1,218. Still running, no red: the members' set (about 05:30; shared vaults alone), Windows whole (about 07:00), then "green". After an install: count compared on both devices, one login saved on each. A large change that stands still: lock and open the device that made it. The way back is taken only if something is wrong.
      **Android in the released app's place, answers (05:45 UTC):** not with 27.6: its phone app does not read that app's slots yet, and the refusal in `android/ui_shell/apk.sh` stays. The Android session ports that reading, with runs from 26.9 to ours and back on emulators; the watch's link (`vulti-wip/android-watch-27-6`) and the Wear app with armeabi-v7a go the same way, for 27.7 if they are through. The signature is the owner's to arrange; no agent looks for or uses that key. Until then only the test app `org.vulti.blood` is made ready. The iPhone does not wait for it: it goes on 27.6 by its own queue (98, 99); gold, totals and Delete CSV come to it by an ordinary update.
 
+205. **Sizes of 27.6, by looking alone, when nothing else waits.** In bytes (`stat`, `du -sk`): the built Mac app whole, its main program, AutoFill, Safari extension and helpers; a .dmg of it if one is made. Beside it the same of the kept 26.9.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

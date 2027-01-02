@@ -709,6 +709,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     (f) *The simulators' pair:* `reports/watch/upgrade.md`, "For the Mac", with the scratch names, as soon as it can. Our app waits three seconds for a watch in a simulator too, and 26.9 fourteen: for the pair take `vulti-wip/watch-sim-wait` when it is announced, or a "the watch does not help" may be of that alone.
     Installing is not in this entry: it waits for 97's "green", (c) and (d) done, the runs in simulators of 98 and (f), and the owner's yes for that phone.
 
+100. **Sizes of 27.6, by looking alone, when 99 is built.** In bytes: the iPhone app whole, its main program, AutoFill, share, the watch app inside; beside it the same of the kept 26.9 (9 and 11). Zipped once each as an .ipa is, for the download.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
