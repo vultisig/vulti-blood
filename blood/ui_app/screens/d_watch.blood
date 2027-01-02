@@ -857,7 +857,7 @@ fn watch_first(s: app.App) -> (str, str, bool) {
     if !can_add_watch(s) { return ("No watch is paired with this phone", if android { "Pair one in your watch's app first" } else { "Pair one in the Watch app first" }, false) }
     if s.system.watch.trouble & 32 != 0 { return ("Turn on Bluetooth", "", false) }
     if !android && !s.system.watch.installed { let (step, line) = watch_step(s); return (step, line, true) }
-    ("Open Vulti on your watch", if android { "Install it there first if you haven't. It goes on by itself" } else { "" }, true)
+    ("Open Vulti on your watch", if android { "Install it there first if you haven't" } else { "" }, true)
 }
 
 fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {

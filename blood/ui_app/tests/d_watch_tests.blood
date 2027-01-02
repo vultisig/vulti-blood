@@ -303,7 +303,7 @@ test "Add watch is a phone's line until one helps; its page says what is missing
         assert has(none, "AXStaticText No watch is paired with this phone") && has(none, "AXStaticText Pair one in your watch's app first") && !has(none, "AXButton Continue")
         state(mut t, PAIRED | APP_)
         let there = seen(mut t.a)
-        assert has(there, "AXStaticText Open Vulti on your watch") && has(there, "AXStaticText Install it there first if you haven't. It goes on by itself") && has(there, "AXButton Continue")
+        assert has(there, "AXStaticText Open Vulti on your watch") && has(there, "AXStaticText Install it there first if you haven't") && has(there, "AXButton Continue")
         state(mut t, PAIRED | APP_ | 32)
         let off = seen(mut t.a)
         assert has(off, "AXStaticText Turn on Bluetooth") && !has(off, "AXButton Continue")

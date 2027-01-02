@@ -221,5 +221,6 @@
   "Add watch": "Ajouter une montre",
   "Pair one in the Watch app first": "Associez-en une d’abord dans l’app Watch",
   "Pair one in your watch's app first": "Associez-en une d’abord dans l’app de votre montre",
-  "On your watch, allow notifications to be asked there": "Autorisez les notifications sur votre montre pour y recevoir les demandes"
+  "On your watch, allow notifications to be asked there": "Autorisez les notifications sur votre montre pour y recevoir les demandes",
+  "Install it there first if you haven't": "Installez-le d’abord sur la montre si ce n’est pas fait"
 }
