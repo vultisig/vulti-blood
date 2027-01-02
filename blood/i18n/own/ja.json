@@ -214,5 +214,10 @@
   "It helps you unlock while it's near": "近くにある間、ロック解除に使えます",
   "Declined on your watch": "ウォッチで拒否されました",
   "On the watch, press Stop.": "ウォッチで「やめる」を押してください。",
-  "Or scan your code": "またはコードをスキャンしてください"
+  "Or scan your code": "またはコードをスキャンしてください",
+  "Add watch": "ウォッチを追加",
+  "Pair one in the Watch app first": "先にWatchアプリでペアリングしてください",
+  "Pair one in your watch's app first": "先にウォッチのアプリでペアリングしてください",
+  "Add Vulti to your watch face to be asked there": "文字盤にVultiを追加すると、ウォッチで確認を受け取れます",
+  "On your watch, allow notifications to be asked there": "ウォッチで通知を許可すると、ウォッチで確認を受け取れます"
 }

@@ -220,5 +220,10 @@
   "It helps you unlock while it's near": "Pomaga odblokować sejf, gdy jest blisko",
   "Declined on your watch": "Odrzucono na zegarku",
   "On the watch, press Stop.": "Na zegarku naciśnij „Przestań”.",
-  "Or scan your code": "Albo zeskanuj swój kod"
+  "Or scan your code": "Albo zeskanuj swój kod",
+  "Add watch": "Dodaj zegarek",
+  "Pair one in the Watch app first": "Najpierw sparuj zegarek w aplikacji Watch",
+  "Pair one in your watch's app first": "Najpierw sparuj zegarek w aplikacji zegarka",
+  "Add Vulti to your watch face to be asked there": "Dodaj Vulti do tarczy zegarka, aby tam otrzymywać pytania",
+  "On your watch, allow notifications to be asked there": "Zezwól na powiadomienia na zegarku, aby tam otrzymywać pytania"
 }

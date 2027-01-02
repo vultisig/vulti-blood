@@ -217,5 +217,10 @@
   "It helps you unlock while it's near": "Te ayuda a desbloquear mientras está cerca",
   "Declined on your watch": "Rechazado en tu reloj",
   "On the watch, press Stop.": "En el reloj, pulsa «Dejar».",
-  "Or scan your code": "O escanea tu código"
+  "Or scan your code": "O escanea tu código",
+  "Add watch": "Añadir reloj",
+  "Pair one in the Watch app first": "Empareja uno primero en la app Watch",
+  "Pair one in your watch's app first": "Empareja uno primero en la app de tu reloj",
+  "Add Vulti to your watch face to be asked there": "Añade Vulti a la esfera de tu reloj para que te pregunte ahí",
+  "On your watch, allow notifications to be asked there": "Permite las notificaciones en tu reloj para que te pregunte ahí"
 }
