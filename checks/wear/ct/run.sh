@@ -1,16 +1,17 @@
 #!/bin/sh
-# run.sh CORE WORK [--edit 'sed script' file]     the constant-time look (plugin.c) at the watch's calls that hold a secret, arm64-v8a.
+# run.sh CORE WORK [--edit 'sed script' file]     the constant-time look (plugin.c) at the watch's calls that hold a secret, arm64-v8a; ABI=armeabi-v7a for the 32-bit one.
 #   CORE: a folder of mac/blood-ffi/build.sh --target android-arm64; with --edit a copy with a leak is built instead, in WORK/leak.
-#   QEMU: qemu-aarch64 of 8.2 with plugins, and its -L; PLUGIN: plugin.c built; CASES: mac/differential's program.
+#   QEMU: qemu-aarch64 (or qemu-arm) of 8.2 with plugins, and its -L; PLUGIN: plugin.c built; CASES: mac/differential's program.
 # Says how many calls were held against each other, and what of the core differed that accepted.txt does not explain: ends with 1 then.
 # What it does not see: addresses on the heap; time itself; instructions that take longer for some numbers (none is known of arm64's multiply,
-# and no division is reported here); code that these cases do not reach.
+# and no division is reported here; 32-bit ARM's long multiply is not looked at); code that these cases do not reach.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); core=$1; mkdir -p "$2"; w=$(cd "$2" && pwd)
 B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
-if [ "${3:-}" = --edit ]; then core=$w/leak; "$root/mac/blood-ffi/build.sh" --target android-arm64 --edit "$4" "$5" -o "$core" > "$w/leak.log" 2>&1 || { tail -5 "$w/leak.log"; exit 2; }; fi
+case ${ABI:-arm64-v8a} in arm64-v8a) target=android-arm64 cc=aarch64-linux-android33-clang ;; armeabi-v7a) target=android-armv7 cc=armv7a-linux-androideabi33-clang ;; *) echo "run: what is $ABI?" >&2; exit 2 ;; esac
+if [ "${3:-}" = --edit ]; then core=$w/leak; "$root/mac/blood-ffi/build.sh" --target $target --edit "$4" "$5" -o "$core" > "$w/leak.log" 2>&1 || { tail -5 "$w/leak.log"; exit 2; }; fi
 python3 "$here/ct.py" driver "$root/mac/blood-ffi/test.c" "$w/driver.c"
-"$B/aarch64-linux-android33-clang" -O2 -I"$core" -I"$root/mac/blood-ffi" "$w/driver.c" "$core/libvulti_blood.a" -o "$w/driver" -lm -ldl
+"$B/$cc" -O2 -I"$core" -I"$root/mac/blood-ffi" "$w/driver.c" "$core/libvulti_blood.a" -o "$w/driver" -lm -ldl
 bad=0
 one() {    # PART FUNCTION ...
     p=$1; shift; "$CASES" 1 1 "$p" > "$w/$p.all"; python3 -I "$here/pick.py" "$w/$p.all" 40 "$w/$p.in" "$@" > /dev/null; rm "$w/$p.all"
