@@ -19,7 +19,7 @@ for a, b in (
             }
 """),
     ("    private var home: some View {\n        Middle(", "    private var lacks: Bool { !model.helps.isEmpty && (model.silent || nudge.face) }\n    private var home: some View {\n        Middle("),
-    ('Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary)', 'Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary, lacks ? 26 : 44)'),
+    ('Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary)', 'if !(model.silent && nudge.face) { Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary, lacks ? 26 : 44) }'),
     ('            if model.silent { Text(tr("Notifications are off")).font(.system(size: 10)).foregroundStyle(.secondary) }\n            Text(Self.version)', """            if lacks {
                 if model.silent { Pill(text: tr("Allow notifications"), strong: true) { nudge.allow(model) } }
                 if nudge.face { Pill(text: tr("Add as complication"), strong: !model.silent) { nudge.page = .face } }
