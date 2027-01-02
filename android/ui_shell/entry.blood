@@ -164,6 +164,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         }
         let way = Vec.new_linear<road.Road>()
         let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
+        if front.released { provide { app.phone.Network } { app.net_identity.inherit(app.phone.network(), mut held, "$folder/tailcat.json") } }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
         provide { std.Unsafe, std.sys.Threads.Live, app.phone.Trust } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
