@@ -98,7 +98,7 @@ typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
 typedef CGFloat UIWindowLevel; extern const UIWindowLevel UIWindowLevelAlert;
 @interface UIWindow : UIView
 @property(readonly) BOOL isKeyWindow;
-@property(readonly) UIWindowScene *windowScene;
+@property(nonatomic, weak) UIWindowScene *windowScene;
 @property(strong) UIScreen *screen; - (instancetype)initWithWindowScene:(UIWindowScene *)s; @property(strong) UIViewController *rootViewController; - (void)makeKeyAndVisible; @property UIWindowLevel windowLevel; @end
 @class UIScrollView;
 @protocol UIScrollViewDelegate <NSObject> @optional
@@ -189,10 +189,10 @@ typedef NSString *UIFontTextStyle; extern UIFontTextStyle const UIFontTextStyleB
 @end
 typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
 extern NSNotificationName const UIApplicationProtectedDataWillBecomeUnavailable;
-@interface UIApplication : UIResponder @property(readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable; @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+@interface UIApplication : UIResponder @property(readonly) NSSet<UIScene *> *connectedScenes; @property(readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable; @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
 @end
-typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateForegroundActive = 0 };
+typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateUnattached = -1, UISceneActivationStateForegroundActive, UISceneActivationStateForegroundInactive, UISceneActivationStateBackground };
 typedef NSString *UISceneSessionRole;
 extern UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 extern NSNotificationName const UISceneWillConnectNotification;
