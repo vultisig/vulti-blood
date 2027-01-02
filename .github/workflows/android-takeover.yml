@@ -73,10 +73,14 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        ours: [07138e6fe4a73e04ed788c8e485c68675fb88cde]
-        api: [31d, 34d]
-        what: [rounds, kills]
-        include: [{ ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 36d, what: saved }]
+        include:   # the first two are what first installs wait for
+          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 36d, what: first }
+          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 36d, what: later }
+          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 36d, what: saved }
+          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 31d, what: rounds }
+          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 34d, what: rounds }
+          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 31d, what: kills }
+          - { ours: 07138e6fe4a73e04ed788c8e485c68675fb88cde, api: 34d, what: kills }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
@@ -90,7 +94,7 @@ jobs:
           [ ${{ matrix.what }} != beside ] || { sudo apt-get update -qq; sudo apt-get install -y -qq tesseract-ocr > /dev/null; }
           sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a ${{ matrix.api }} && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a ${{ matrix.api }}
       - name: ${{ matrix.what }}
-        run: echo "ours is ${{ matrix.ours }}"; AGAIN="checks/ci/emulator.sh again /tmp/a ${{ matrix.api }}" AVD_LOCKS=/tmp/a/avd/a${{ matrix.api }}.avd ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what == 'saved' && 'resets' || matrix.what }}.sh /tmp/w ${{ matrix.what }}
+        run: echo "ours is ${{ matrix.ours }}"; AGAIN="checks/ci/emulator.sh again /tmp/a ${{ matrix.api }}" AVD_LOCKS=/tmp/a/avd/a${{ matrix.api }}.avd ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ contains('first later saved', matrix.what) && 'resets' || matrix.what }}.sh /tmp/w ${{ matrix.what }}
       - if: failure()
         run: tail -25 /tmp/a/*.log; free -m | head -2; sudo dmesg | tail -5
       - if: always()
