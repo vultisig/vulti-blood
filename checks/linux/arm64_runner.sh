@@ -5,7 +5,7 @@
 set -euo pipefail
 COMMIT=c7461c6aa35e66006bce6aceed2e045db2d4abe6 DEB=54ab9f2860c8cd42fc2f7ddee71f09ceaa89cc3bfb8e0e41d232c74077abcb10 APP=58ed93af95eccc5903e177cbdfb13da285a4fdadc4d7b0aa4951456b1b6f522f
 SEED=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-arm64.tar.gz SEED_SUM=ad4bcbe4fe12e65ca046b0d20f3ee0da6071c7149c9a466cf1626da9133971a8
-LLVM_KEY=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421 PATHOPS_ARM64=b0cf532a970e1401c67716bce978c6061601549e2e8e8a30751692a4f3df93a9
+LLVM_KEY=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421 PATHOPS_ARM64=b0cf532a970e1401c67716bce978c6061601549e2e8e8a30751692a4f3df93a9 FONTTOOLS_ARM64=15acc09befd16a0fb8a8f62bc147e1a82817542d72184acca9ce6e0aeda9fa6d
 here=$(cd "$(dirname "$0")" && pwd) V=/opt/vt-arm64; src=$V/app
 [ "$(uname -m)" = aarch64 ] && [ "${GITHUB_ACTIONS:-}" = true ] || { echo "for an arm64 machine of GitHub's alone: it moves the system's gcc" >&2; exit 2; }
 pin() { sed -n "s/^$1=//p" "$src/release/pins" | head -1; }
@@ -30,9 +30,9 @@ tools)
     ls std/k2-std; pin BLOOD_STD_KEY; rm -rf seed cache-fresh cache-std; git -C src worktree remove --force $V/fresh; ln -s $V/compiler/blood bin/blood; bin/blood --version; df -h / | tail -1 ;;
 build)
     env_; cd "$src"; vb_root=$src; export VB_KIND=release VB_PACKAGED=yes VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=-
-    # The font's two parts by their versions of release/pins, this machine's file of the second by the sum above.
+    # The font's two parts by their versions of release/pins, this machine's files by the sums above.
     p=$HOME/.cache/vulti-blood-release/python-$(pin FONTTOOLS)-$(pin SKIA_PATHOPS); mkdir -p "$(dirname "$p")"; python3 -m venv "$p"
-    printf 'fonttools==%s --hash=sha256:%s --hash=sha256:%s\nskia-pathops==%s --hash=sha256:%s\n' "$(pin FONTTOOLS)" "$(pin FONTTOOLS_SHA256)" "$(pin FONTTOOLS_312_SHA256)" "$(pin SKIA_PATHOPS)" $PATHOPS_ARM64 > $V/req
+    printf 'fonttools==%s --hash=sha256:%s\nskia-pathops==%s --hash=sha256:%s\n' "$(pin FONTTOOLS)" $FONTTOOLS_ARM64 "$(pin SKIA_PATHOPS)" $PATHOPS_ARM64 > $V/req
     "$p/bin/pip" install -q --disable-pip-version-check --no-deps --only-binary :all: --require-hashes -r $V/req
     . release/lib.sh; . release/tools.sh; w=$V/out/work; mkdir -p "$w/wgpu" "$w/res/words" "$w/words"; export UI_REV; UI_REV=$(pin BLOOD_UI)
     unzip -q "$(vb_fetch WGPU_ARM64)" 'include/*' lib/libwgpu_native.so -d "$w/wgpu"; sh linux/pkg/arm64.sh $V/a64 "$w/wgpu"
