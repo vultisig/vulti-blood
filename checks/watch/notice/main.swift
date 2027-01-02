@@ -14,11 +14,11 @@ for (k, v) in [("t", "over"), ("t", 1), ("for", "everything"), ("for", ""), ("id
 }
 m["at"] = now - 30; ok("one of thirty seconds", read(m) != nil); m["at"] = now + 5; ok("a clock a little ahead", read(m) != nil)
 ok("its words", read(m)?.line("Ada's iPhone") == "Ada's iPhone is asking for a code" && PhoneAsk(id: "a", thing: .unlock).line("Ada's iPhone") == "Ada's iPhone is asking to unlock")
-var p = PhoneAsk.Pace(); ok("three in five minutes", p.takes(now) && p.takes(now + 1) && p.takes(now + 299) && !p.takes(now + 299.5))
-ok("and then none, however long", !p.takes(now + 1000) && !p.takes(now + 1e6))
-p = PhoneAsk.Pace(); ok("no more than that is no matter", (0..<20).allSatisfy { p.takes(now + Double($0) * 151) } )
+var p = PhoneAsk.Pace(); ok("three that nobody answered", p.takes(now) && p.takes(now + 1) && p.takes(now + 299) && !p.takes(now + 299.5))
+ok("then none for five minutes", !p.takes(now + 598.9)); ok("and then again, three", p.takes(now + 599) && p.takes(now + 600) && p.takes(now + 601) && !p.takes(now + 602))
+p = PhoneAsk.Pace(); ok("one in five minutes is no matter", (0..<20).allSatisfy { p.takes(now + Double($0) * 300) } )
 p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9, now + 9e9]); ok("a clock set back does not open it", !p.takes(now))
-p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9]); ok("nor shut it for long", p.takes(now) && p.takes(now + 301) && p.takes(now + 302))
+p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9]); ok("nor shut it for long", p.takes(now) && p.takes(now + 301))
 // ---- held to one thing
 let pu = PhoneAsk.Press(thing: .unlock, id: "a"), pc = PhoneAsk.Press(thing: .code, id: "a"), u = Held.tapped(pu, now), cd = Held.tapped(pc, now), names = ["cosign_unlock", "cosign_code", "cosign_pieces", "cosign_enroll", "", "anything"]
 func may(_ h: Held, _ t: Double) -> [String] { names.filter { h.allows($0, "a", at: t) } }
@@ -33,7 +33,7 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
 @MainActor func all() async {
     let c = UNUserNotificationCenter.current(), s = WCSession.default, link = SystemLink(), called = Called()
     func says(_ m: [String: Any]) async { link.session(s, didReceiveUserInfo: m); await settle() }
-    func forget() { for k in ["helping", "notices", "noticesOver", "notice"] { UserDefaults.standard.removeObject(forKey: k) } }
+    func forget() { for k in ["helping", "notices", "noticeGiven", "notice"] { UserDefaults.standard.removeObject(forKey: k) } }
     func fresh() { UserDefaults.standard.removeObject(forKey: "notices"); UserDefaults.standard.removeObject(forKey: "noticesOver") }
     func while_() async { try? await Task.sleep(nanoseconds: 2_300_000_000); await settle() }
     forget()
@@ -52,6 +52,7 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     c.late.forEach { $0() }; c.late = []; c.holds = false; await settle(); ok("then the task goes back, once", t.back == 1)
     for (k, title) in [("unlock", "Unlock"), ("code", "Send code")] { let b = c.categories.first { $0.identifier == k }?.actions ?? []; ok("one button, which opens the app: \(k)", b.count == 1 && b[0].title == title && b[0].options == [.foreground, .authenticationRequired] && c.categories.count == 2) }
     ok("the notice has its button", c.shown[0].content.categoryIdentifier == "unlock")
+    c.removeAllDeliveredNotifications(); await says(ask()); ok("said again it is not given again", c.shown.isEmpty); UserDefaults.standard.removeObject(forKey: "noticeGiven"); await says(ask())
     await says(["t": "over", "id": "other"]); ok("another's end takes nothing away", c.shown.count == 1)
     await says(ask("a2", "code")); ok("a new one takes the place of the old", c.shown.count == 1 && c.shown[0].content.categoryIdentifier == "code" && c.shown[0].content.title == "Ada's iPhone is asking for a code")
     await says(["t": "over", "id": "a1"]); ok("the old one's end leaves the new one", c.shown.count == 1)
@@ -89,6 +90,10 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     Called.helping(["Ada's iPhone"]); await while_(); await says(ask("p6")); ok("opened by hand: again", c.shown.count == 1)
     c.removeAllDeliveredNotifications(); fresh()
 
+    // Ten asks, each answered: ten notices. Three that nobody answers, and silence.
+    for i in 0..<10 { await says(ask("t\(i)")); ok("ten answered, notice \(i + 1)", c.shown.first?.identifier == "t\(i)"); c.removeAllDeliveredNotifications(); Called.answered() }
+    for i in 0..<4 { await says(ask("n\(i)")); ok("nobody answers, \(i + 1)", c.shown.isEmpty == (i == 3)); c.removeAllDeliveredNotifications() }
+    Called.answered()
     WKApplication.shared().applicationState = .active; await says(ask("a4")); ok("none while the app is in front", c.shown.isEmpty)
     WKApplication.shared().applicationState = .background; await says(ask("a5")); ok("again when it is not", c.shown.count == 1)
     Called.helping(["Ada's iPhone"]); ok("gone once the app is in front", c.shown.isEmpty)

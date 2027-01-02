@@ -22,6 +22,6 @@ final class CosignWatch: @unchecked Sendable {
     func close() {}
     func stop(vaultKey: Data) {}
 }
-enum Called { enum Opening { case hand, notice(PhoneAsk.Press), unsaid }; nonisolated(unsafe) static var next = Opening.hand; static func opening() -> Opening { next }; nonisolated(unsafe) static var told: [[String]] = []; static func helping(_ p: [String]) { told.append(p) } }
+enum Called { enum Opening { case hand, notice(PhoneAsk.Press), unsaid }; nonisolated(unsafe) static var next = Opening.hand; static func opening() -> Opening { next }; nonisolated(unsafe) static var told: [[String]] = []; static func helping(_ p: [String]) { told.append(p) }; nonisolated(unsafe) static var answers = 0; static func answered() { answers += 1 } }
 enum DeviceNames { static let fallback = "Other device"; static func display(_ n: String) -> String { n }; static func clean(_ n: String?) -> String? { n } }
 func tr(_ en: String, _ v: Any...) -> String { en }

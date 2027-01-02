@@ -71,7 +71,10 @@ a wiped one is a yes~Called.swift~else { done(); return }~else { Task { @MainAct
 the phone's end of its call ends the press~Called.swift~            // A press stays:~            if tappedFor?.id == over { tappedFor = nil } // A press stays:
 the press loses its number~Called.swift~id: r.identifier) }~id: "") }
 more than once~PhoneAsk.swift~self == .all ? .all : .nothing~self
-over for five minutes only~PhoneAsk.swift~if quiet || ~if 
+one ask has two notices~Called.swift~ UserDefaults.standard.string(forKey: Self.given) != ask.id,~
+over for good~PhoneAsk.swift~if let last = shown.last, now - last >= Self.within { shown = [] }~
+no silence after three~PhoneAsk.swift~if shown.count >= Self.most { return false }~
+an answer sets nothing back~Called.swift~static func answered() { one?.pace = PhoneAsk.Pace() }~static func answered() {}
 a clock set back~PhoneAsk.swift~.map { min($0, now) }~
 the button does not open the app~Called.swift~options: [.foreground, .authenticationRequired]~options: [.authenticationRequired]
 a locked watch takes the press~Called.swift~[.foreground, .authenticationRequired]~[.foreground]

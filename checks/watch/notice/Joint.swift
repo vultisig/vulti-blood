@@ -91,6 +91,19 @@ final class ToWatch: MessageLink, @unchecked Sendable {
     check(locked(try await ask(r, "unlock", "b")) && reads() == 0, "joint: a code's tap lets no unlock through")
     check(try await ask(r, "code", "b").t == "cosign_piece", "joint: the code"); check(locked(try await ask(r, "code", "b")), "joint: once")
     await left()
+    // Ten in a row, the app closed each time and woken by the ask while the phone goes on offering: ten notices, ten presses, ten times open.
+    for i in 1...10 {
+        await asks("unlock", "ten\(i)"); let one = center.shown.last
+        check(one?.identifier == "ten\(i)", "joint: notice \(i) of ten")
+        if i % 2 == 0 { check(try await session() == nil, "joint: woken \(i), it answers no offer") }
+        guard let one else { return }
+        if i % 3 == 0 { await opened() }
+        called.userNotificationCenter(center, didReceive: UNNotificationResponse(one)) {}; await settle(); await opened()
+        guard let t = try await session() else { check(false, "joint: ten, a session \(i)"); return }
+        // Every other time a second session follows before the question: the press is for the question, whichever session carries it.
+        let u = i % 2 == 0 ? try await session() ?? t : t
+        check(try await ask(u, "unlock", "ten\(i)").t == "cosign_partial", "joint: open \(i) of ten"); await settle(); await left()
+    }
 }
 setvbuf(stdout, nil, _IOLBF, 0)
 Log.enabled = false

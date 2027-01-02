@@ -22,16 +22,18 @@ struct PhoneAsk: Sendable, Equatable {
     static func over(_ m: [String: Any]) -> String? { m["t"] as? String == "over" ? id(m) : nil }
     private static func id(_ m: [String: Any]) -> String? { (m["id"] as? String).flatMap { (1...64).contains($0.utf8.count) ? $0 : nil } }
 
-    /// Who has the phone could ask until somebody taps to be left alone: three notices in five minutes, then none until the app is opened by hand.
+    /// Who has the phone could ask until somebody taps to be left alone: after three that nobody answered there is none for five minutes. An answer sets it back, and the app opened by hand.
     struct Pace: Equatable {
         static let most = 3, within = 300.0
-        /// When the last ones were shown, and whether it is over with them.
-        var shown: [Double] = [], quiet = false
+        /// When those were shown that nobody has answered.
+        var shown: [Double] = []
         /// One more, at `now`? Counted if so.
         mutating func takes(_ now: Double) -> Bool {
             // A clock that was set back counts as now.
-            shown = shown.map { min($0, now) }.filter { now - $0 < Self.within }
-            if quiet || shown.count >= Self.most { quiet = true; return false }
+            shown = shown.map { min($0, now) }
+            // Five minutes since the last one: from the beginning.
+            if let last = shown.last, now - last >= Self.within { shown = [] }
+            if shown.count >= Self.most { return false }
             shown.append(now)
             return true
         }
