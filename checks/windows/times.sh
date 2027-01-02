@@ -5,7 +5,7 @@
 set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd) p=$(cd "$1" && pwd) t=$(mktemp -d) v=; v=$t/v; mkdir "$v"
 if [ -n "${WINE:-}" ]; then X=("$WINE"); m() { echo "Z:$1"; }; else X=(); m() { cygpath -m "$1"; }; fi
 is() { if [ "$3" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: \"${3:0:900}\", not \"$2\""; fi | tee -a "$t/lines"; }
-walk() { printf "$2" > "$t/$1.txt"; timeout 90 ${X[@]+"${X[@]}"} "$p/vulti.exe" walk "$(m "$v")" "$(m "$t/$1.txt")" 2>&1 | tr -d '\r' > "$t/$1"; grep -q '^FAIL' "$t/$1" && grep -m2 '^FAIL' "$t/$1" | cut -c1-200; grep -c '^ok   wait unlocked' "$t/$1"; }
+walk() { printf "$2" > "$t/$1.txt"; timeout 90 ${X[@]+"${X[@]}"} "$p/vulti.exe" walk "$(m "$v")" "$(m "$t/$1.txt")" 2>&1 | tr -d '\r' > "$t/$1"; grep -q '^FAIL' "$t/$1" && grep -m2 '^FAIL' "$t/$1" | cut -c1-200; grep -q '^ok   wait unlocked' "$t/$1" || { echo "     $1 said:"; tail -12 "$t/$1"; } >&2; grep -c '^ok   wait unlocked' "$t/$1"; }
 # Where Windows keeps the time of the last access, the screen after a lock reads roster.json (the addresses of a locked device), whichever name was open: that read alone
 # may stand beside the one time, and only after a lock. The end of a walk is one too, since a vault that is open when the app ends is locked first (`App.end_open`).
 locked() { sed -E 's/^2 times: [0-9]+ ms: roster\.json LastAccess$/one time/'; }
