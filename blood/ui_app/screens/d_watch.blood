@@ -106,8 +106,8 @@ pub struct Wrist {
     typing: bool = false, checked: bool = false
     /// A watch was being added on the page before this one, which says why it was not.
     add_again: bool = false
-    /// The offer after an unlock was put off.
-    offered: bool = false
+    /// What was put off of the offers after an unlock, as its slot has it; in which opening of the vault that was read, and when; `off_new`: the disk has it not yet.
+    away: app.put_off.Kept = app.put_off.Kept {}, off_of: u64 = 0, off_since: u64 = 0, off_new: bool = false
     /// An ask of this unlock had no answer already: the page stays as it is at the next one.
     asked_before: bool = false
     /// It was looked for until the end.
@@ -116,6 +116,8 @@ pub struct Wrist {
     declined: bool = false
     /// The piece the watch was called for; once for each that comes up.
     called_for: str = ""
+    /// The piece that the number of this press was made for: a question for another one, or a call, has a new one.
+    numbered: str = ""
     after: After = .Nothing
     code: WatchCode = WatchCode {}
     /// The open vault, its version and the session that the pieces were made for.
@@ -193,7 +195,7 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
         .Again => if s.screen == .Hosting { if watch_over(s) { s.todo.push(.System { work: .AskWatchAgain }) } } else if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if to_picture(s) { picture_instead(mut s) }
         .Spare => make_spare(mut s)
-        .NotNow => s.system.wrist.offered = true
+        .NotNow => put_off(mut s)
     }
 }
 
@@ -222,15 +224,58 @@ pub fn watch_need(s: app.App) -> Need {
 /// may be reached. Nothing of the watch is called or asked for it.
 pub fn looks_for_watch(s: app.App) -> bool { s.screen == (app.Screen.System { screen: .WatchStart }) && watch_need(s) != .Nothing }
 /// What an open vault's list offers: its phone's watch, or the same once more where a key change left one out or the watch has lost its share. Turn on is `WatchMsg.Add`, and has no
-/// other check within two minutes of the unlock's. `WatchMsg.NotNow`: not again as long as the app runs. Where the second share is not at hand nothing is offered: it would need more
+/// other check within two minutes of the unlock's. `WatchMsg.NotNow`: see `put_off`. Where the second share is not at hand nothing is offered: it would need more
 /// than one press. The same in every vault.
 @derive(Copy, Eq) pub enum Offer { Nothing, First, Again }
 pub fn watch_offer(s: app.App) -> Offer {
-    if s.system.wrist.offered || !takes_watch(s) || s.screen != .Unlocked || s.sheet != .None || s.system.cosign.of != s.open.unlocked || watch_need(s) != .Nothing || !can_add_watch(s) { return .Nothing }
+    if s.system.wrist.off_of != s.open.unlocked || !takes_watch(s) || s.screen != .Unlocked || s.sheet != .None || s.system.cosign.of != s.open.unlocked || watch_need(s) != .Nothing || !can_add_watch(s) { return .Nothing }
     if s.key_share == 0 && !s.is_own_device() { return .Nothing }
     let was = false
     for r in s.system.cosign.rows { if !r.left_out { return .Nothing }; was = true }
-    if was { .Again } else { .First }
+    let k = s.system.wrist.away
+    if was { if k.again > 1 || (k.again == 1 && !later_day(s, k.at, s.system.wrist.off_since)) { .Nothing } else { .Again } } else if k.first { .Nothing } else { .First }
+}
+/// Whether `b` is on a later day than `a` where the person is. The system says so a turn after it was first asked; until then it is not.
+fn later_day(s: app.App, a: u64, b: u64) -> bool {
+    if b <= a { return false }
+    if s.words.book == 0 { return b / 86400 > a / 86400 }
+    let (x, y) = (app.dates.said(s.words.book, a, .Day, 0), app.dates.said(s.words.book, b, .Day, 0))
+    x.is_some() && y.is_some() && x != y
+}
+/// Not now: the first offer stays away from this vault on this device; the one after a loss comes once more, with the first unlock of a later day, and then stays away too.
+/// Add device's "Watch" is there all the while.
+fn put_off(mut s: app.App) {
+    let o = watch_offer(s)
+    if o == .Nothing { return }
+    let k = s.system.wrist.away
+    if o == .First { k.first = true } else { k.again += 1; k.at = s.now }
+    keep_put_off(mut s, k)
+}
+/// The next turn writes it, when no save is under way; a disk that refuses it is asked again at Lock.
+fn keep_put_off(mut s: app.App, k: app.put_off.Kept) {
+    s.system.wrist.away = k
+    s.system.wrist.off_new = true
+    app.put_off.keep(mut s.open.stored, k)
+    s.open.owes = true
+    s.version += 1
+}
+/// Read once in each opening: a day that ends while the list is in use brings no offer.
+pub fn read_put_off(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
+    if s.system.wrist.off_of != s.open.unlocked {
+        s.system.wrist.off_of = s.open.unlocked
+        s.system.wrist.off_since = s.now
+        s.system.wrist.off_new = false
+        s.system.wrist.away = app.put_off.kept(s.open.stored)
+    }
+    if std.mem.replace(mut s.system.wrist.off_new, false) { try { s.open.stored.save()? } catch { _ => () } }
+}
+/// A watch was added: what becomes of it one day is another loss.
+fn added_again(mut s: app.App) {
+    let k = s.system.wrist.away
+    if !s.open.there() || s.system.wrist.off_of != s.open.unlocked || k.again == 0 { return }
+    k.again = 0
+    k.at = 0
+    keep_put_off(mut s, k)
 }
 /// Adding it came to nothing, a no on the watch too: "Ask again" stands on that page, and is `WatchMsg.Add`. Never by itself.
 pub fn can_ask_again(s: app.App) -> bool { s.system.wrist.add_again && s.open.there() && s.screen is .Failed { .. } && can_add_watch(s) }
@@ -290,6 +335,7 @@ fn wrist_stopped(mut s: app.App) {
     s.system.wrist.unfound = false
     let both = std.mem.replace(mut s.system.wrist.both, false) && later_code(s)
     s.system.wrist.called_for = ""
+    s.system.wrist.numbered = ""
     if !goes_on { while move app.wrist.taken(mut s.system.wrist.adding) is .Some(a) { s.system.wrist.left.push(move a) } }
     let later = std.mem.replace(mut s.system.wrist.later, false) && later_code(s)
     if std.mem.replace(mut s.system.wrist.asking, false) || s.system.wrist.opened != 0 || later || both { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }
@@ -504,6 +550,7 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
     let quiet = a.quiet
     a.end()
     keep_cosigner(mut s, e)
+    added_again(mut s)
     if quiet { s.system.cosign.renewed.push(e.id); return }
     s.stop()
     if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
@@ -933,8 +980,9 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     let want = piece_wanted(s)
     // Nothing is shown any more that a code is wanted for: the watch is not called for it either.
     if want.is_empty() && !s.system.wrist.called_for.is_empty() { s.system.wrist.called_for = ""; s.system.watch.call = 0 }
+    if want.is_empty() { s.system.wrist.numbered = "" }
     if s.system.wrist.code.of == want { return }
-    if !want.is_empty() && s.system.wrist.called_for != want { code_anew(mut s) }
+    if !want.is_empty() && s.system.wrist.numbered != want { code_anew(mut s); s.system.wrist.numbered = want.clone() }
     // The watch app is away: it is called, once for each code, and asked when it is there.
     if !want.is_empty() && !s.system.watch.phone.is_empty() && s.system.watch.phone[0].connected().is_none() {
         // As with each code before: it has a notice of its own, and no unlock's count.
