@@ -58,7 +58,8 @@ git -C "$w/app" apply "$here/wake.patch" || no "wake.patch does not go onto the 
 git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/watch/src/main/java/com/vulti/watch/Face.kt android/watch/src/main/res/drawable/ic_face.xml android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 says=${WEAR_SAYS:-test}
 # Whether the watch's log says when it was asked. A release's does not, but for WEAR_LOG_USE=1: for the owner's own watch, and never published.
-WEAR_LOG=no; if [ "$says" = test ] || [ "${WEAR_LOG_USE:-}" = 1 ]; then WEAR_LOG=yes; fi; export WEAR_LOG
+# An emulator's build is debuggable: nothing unused is taken out of it, and it is for nobody's wrist.
+WEAR_LOG=no; if [ "$says" = test ] || [ "${WEAR_LOG_USE:-}" = 1 ] || [ "${WEAR_FOR_EMULATOR:-}" = yes ]; then WEAR_LOG=yes; fi; export WEAR_LOG
 if [ "$says" != nothing ]; then
     python3 - "$(python3 "$here/said.py" --words "$says")" "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"
 import sys
