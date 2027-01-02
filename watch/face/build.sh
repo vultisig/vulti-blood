@@ -15,7 +15,7 @@ targets:
   VultiFace:
     type: app-extension
     platform: watchOS
-    sources: [{ path: "${HERE}/Face.swift" }, { path: "${HERE}/PrivacyInfo.xcprivacy", buildPhase: resources }]
+    sources: [{ path: "${HERE}/Face.swift" }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: "${FACE_ID}", MARKETING_VERSION: "${VERSION}", CURRENT_PROJECT_VERSION: "${BUILD}", SWIFT_VERSION: "5.0", SWIFT_OPTIMIZATION_LEVEL: "-Osize", SKIP_INSTALL: YES } }
     info: { path: Info.plist, properties: { CFBundleDisplayName: Vulti, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension } } }
     scheme: {}
@@ -26,5 +26,6 @@ if [ "${2:-}" = sim ]; then dest="generic/platform=watchOS Simulator" archs=arm6
     || { grep -E "error:|FAILED" "$out/build.txt" | head >&2; exit 1; }
 cp -R "$out/dd/Build/Products/Release-$kind/VultiFace.appex" "$out/"
 strip -S "$out/VultiFace.appex/VultiFace"
+python3 -B "$root/apple-store/privacy.py" write "$out/VultiFace.appex"
 if strings -a "$out/VultiFace.appex/VultiFace" | grep -q "^/Users/"; then echo "face: a person's folder is to be read in it" >&2; exit 1; fi
 echo "face: $FACE_ID $VERSION ($BUILD), $(lipo -archs "$out/VultiFace.appex/VultiFace"), $(du -sk "$out/VultiFace.appex" | cut -f1) KB, unsigned"
