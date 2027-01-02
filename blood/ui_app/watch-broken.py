@@ -267,7 +267,7 @@ COPIES = [
     ("the other phone's is this one's to set up", W, "connected().is_none() || wrist_has(s, id)) }", "connected().is_none() || wrist_has(s, id) || BROKEN) }", None),
     ("the page does not say who stays", C, "    let names: Vec<str> = []\n", "    if BROKEN { return \"\" }\n    let names: Vec<str> = []\n", None),
     ("the one that goes is said to stay", C, "if !r.left_out && r.id != removing { names.push(r.name.clone()) } }", "if !r.left_out && (r.id != removing || BROKEN) { names.push(r.name.clone()) } }", None),
-    ("Remove goes without its page", G, "        .TakeOff { id } => if on_remove(s, id) {", "        .TakeOff { id } => if BROKEN || on_remove(s, id) {", None),
+    ("Remove goes without its page", "groups/system.blood", "        .TakeOff { id } => if on_remove(s, id) {", "        .TakeOff { id } => if BROKEN || on_remove(s, id) {", None),
     ("a removed watch is asked and given pieces", "core/watch_host.blood", "        for e in app.cosigners.live(app.cosigners.read(k)) { known.push(", "        for e in (if !w.phone.is_empty() && BROKEN { app.cosigners.read(k) } else { app.cosigners.live(app.cosigners.read(k)) }) { known.push(", None),
     ("a removed one is listened to with the vault locked", C, "s.system.cosign.pressed = []; listen_to(mut s, []);", "s.system.cosign.pressed = []; let who = if BROKEN { s.system.cosign.listened.clone() } else { Vec<app.wrist.Known>.new() }; listen_to(mut s, who);", None),
     ("any word of a removed one is its Stop", E, 'if m.t() != "cosign_left" || p.home', 'if (m.t() != "cosign_left" && !BROKEN) || p.home', None),
