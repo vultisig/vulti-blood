@@ -783,7 +783,7 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 124. **27.8's iPhone app: no crash text** (security session, 08:25 UTC). See that 122's build has `VB_PACKAGED=yes` and that `release/check.py` finds none in the finished app; say the size. Start and unlock: the simulator with a test vault now; on the real phone only with the owner's yes, as 110 says.
 
-125. **27.9 IS THE VERSION FOR ALL OF THE OWNER'S DEVICES** (their word, 2 January: "get 27.9 out so I can start testing and upgrading all"). It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. So **110 (27.7) is dropped**: nothing of it is built or signed, also not on an older yes. Go on with 122 on 27.8 in the simulator, as the rehearsal of 27.9's list: what is red there is wanted here at once, by 13:00 UTC if it can be. 120 (b), (c) and 123 after it.
+125. **27.9 IS THE NEXT VERSION TO TRY ON EVERY PLATFORM.** It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. So **110 (27.7) is dropped**: nothing of it is built or signed, also not on an older yes. Go on with 122 on 27.8 in the simulator, as the rehearsal of 27.9's list: what is red there is wanted here at once, by 13:00 UTC if it can be. 120 (b), (c) and 123 after it.
 
 126. **For 27.9's builds: the words come from 26.9.** `WORDS` / `VULTI_WORDS` is `i18n/words` of vultisig/vulti at `fd40ba83`, no longer `3f6bfc16`. The build stops with a list where a text has no translation; then send the list, don't go round it.
 

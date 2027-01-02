@@ -1806,7 +1806,9 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 213. **27.8's packages: no crash text** (security session, 08:25 UTC: yes for Mac and iPhone). `scripts/test-now/tools.sh` leaves it out by itself (`VB_PACKAGED=yes`). Run `release/check.py` on the finished app; it fails where the text is still in it. 211's sitting is the start and the unlock that the package needs before the real one is built.
 
-214. **27.9 IS THE VERSION FOR ALL OF THE OWNER'S DEVICES** (their word, 2 January: "get 27.9 out so I can start testing and upgrading all"). It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. 27.8 goes onto no real device. 211 and 212, the sitting, stay worth doing with 27.8 if the owner is there; what it shows holds for 27.9 but for the count, which is repeated. Nothing else new until the hash: keep the Mac free.
+214. **27.9 IS THE NEXT VERSION TO TRY ON EVERY PLATFORM.** It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. 27.8 is a step on the way to it. Nothing else new until the hash: keep the Mac free.
+
+215. **State of 27.8, 08:45 UTC, for anyone who asks whether to install it.** *The cut pair* (sender locked, receiver open): 20 rounds really cut, 8 with the receiver killed, 0 missing: proved for 27.8. *Green:* no. One Windows step is red, by reading the test's own script (a Sort line now has a total); its log comes about 09:15. The rest is green or runs, by 11:00. *Nothing found forbids it on a Mac, and two things are not known there:* a package without the crash text has not been started on a Mac, and Brave's fill with it is untried. So the advice is to wait for 27.9 (green planned 18:30 UTC). Whoever installs 27.8 before: only after green, a fresh backup opened once first, 27.6 kept beside for the way back, and the order then is start, unlock, count, Brave's fill; at the first wrong thing back to 27.6. A start on a GitHub Mac is being asked for.
 
 ## Done
 
