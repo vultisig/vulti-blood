@@ -1415,6 +1415,6 @@ test "by a relay the window goes by the pace: three seconds of it on a narrow li
     assert narrow >= 16_384 / 128 && narrow <= 36_000 / 128 && wide > 7000
     // A word now and then is no stream.
     assert offered(28, 100, 6)? >= 60_000 / 128
-    // A megabyte a second: half a megabyte is open by then, and for the next step it is more.
-    assert offered(55, 100_000, 3)? > 7000 && offered(28, 100_000, 3)? >= 524_288 / 128
+    // Half a megabyte a second. No more a step than the first 64 KB: this peer does not look at what it is offered.
+    assert offered(55, 50_000, 3)? > 7000 && offered(28, 50_000, 3)? > 7000
 }
