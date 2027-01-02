@@ -4,7 +4,19 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-**27.8 and 27.9 were not handed out from here.** 27.10, 27.11, 27.12, 27.14 and 27.15 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
+**27.8 and 27.9 were not handed out from here.** 27.10, 27.11, 27.12, 27.14, 27.15 and 27.17 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
+
+## 27.17, `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, for the owner's own Mac, Pixel, Galaxy Watch, Linux x64 and servers alone
+
+Made-up vaults only. Not for an iPhone or an Apple Watch, and for nobody else. On the Pixel: a fresh backup first, install over, never uninstall. In the release session's chat, with a page of steps:
+
+| | SHA-256 | Not tried |
+|---|---|---|
+| Android (arm64), unsigned | `6b292c5809067c2017deb25e3f22588c26f01f57cb6e5e8a3c6ea756c7965f05` | this package has never been started on an arm64 device |
+| vulti-agent, linux-x64, linux-arm64 | `05aae2ec28ea34401cadac6401fc8d6633951487cc769277801f050bc241d425`, `f188cf68a284e87a0d6faa9b8ecf4a442feb24b3035b7e0eb3e27e234169e35b` | a real arm64 machine |
+| Linux x64 `.deb`, `.rpm` | built, `8aee88c5bddd753abd483e020aa596605e6ae9f13f05f7de3dd118800edcd23f`, `c2b3e560428864188677549d31d5f779fab6343f2f145dd382ec4103c96b6b72`; handed out once the times of its files are checked | |
+
+27.16 had no package from here.
 
 ## 27.15, `c7461c6aa35e66006bce6aceed2e045db2d4abe6`, for the owner's own devices
 
