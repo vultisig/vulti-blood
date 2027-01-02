@@ -811,6 +811,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 138. **Changes 137 in one point:** which watch app goes inside is the owner's own word in your session; without one, the released one. Ours is built from the same hash, arm64 and arm64_32; say with the build which of its checks have not run on a watch. Everything else of 137 stays: the gate's word, then the owner's yes. **For 27.10 your patches are welcome as branches:** "Searching for …" on the unlock page (`d_watch.blood`'s unlock part is yours alone till then), the page that adds a watch in one go, the scanner's word when the camera fails. Where a watch doesn't answer on real devices: note which line each side shows, no more.
 
+139. **"Searching for …", the limits for asking again by itself (27.10), secure's:** all within one press of Unlock: 30 s from it, at most 4 asks, at least 3 s apart; then silence and the button. Only with that page up and the app in front; over with Cancel, Lock, leaving, a code or key taken instead, or any answer. After silence, a broken link or "too far": yes; after a no on the watch never, a late one too. Each ask has a session and a nearby check of its own; nothing of the failed one is used again. One notice, sound or buzz on the watch for a press. The same whichever vault the name opens. A test for each.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
