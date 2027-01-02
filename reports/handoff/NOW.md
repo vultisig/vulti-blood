@@ -17,8 +17,9 @@ Written 2 January 2027, 17:00 UTC, while 27.21 was being finished. Brought up to
 |---|---|
 | The new unlock page, adding a watch, the watch's row in the Inbox (decision 139) | `watch-27-19`, `screens-ios`, `screens-android` |
 | Galaxy Watch: the notice goes when the phone is locked; fewer repeats | `wear-cancel` |
-| Apple Watch: two mends of the notice, a faster unlock | `watch-first-call` and after |
-| Removing a watch makes no new keys | `watches-stay` and after |
+| Apple Watch: two mends of the notice, a faster unlock | `watch-fast` |
+| Removing a watch makes no new keys | `watch-remove` |
+| Scan and edit PDFs on the phones (decision 141) | `scan-pdf-27` |
 
 Then: read for security, one compile, one whole suite, the release scripts' checks, install.
 

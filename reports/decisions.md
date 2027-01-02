@@ -1302,3 +1302,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **139 (the owner, 2 January 2027): "Merge the new screens".** The answer to: merge the Mac agents' new unlock page, add-watch screens and the watch's row in the Inbox into 27.21? For this work the Mac agents push their finished parts to new branches under vulti-wip/; the security session reads each and the landing session joins them.
 
 **140 (the owner, 2 January 2027): the hand-over.** "once you have shipped 27.21, tidy up, clean up repo, branches, get prepared to hand over to codex as we will be out of useage soon". After 27.21: branches whose work is in main go; the others are listed for the owner before any goes. This replaces 52's "no branch ever deleted" for that clean-up. `AGENTS.md` and `reports/handoff/NOW.md` are the hand-over.
+
+**141 (the owner, 2 January 2027): "codex did PR5 for 27.21".** Scanning, arranging and editing searchable PDFs on the phones (`vulti-wip/scan-pdf-27` 018289a57) goes into 27.21, after it is read for security and with the one whole suite.
