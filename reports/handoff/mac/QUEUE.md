@@ -1791,6 +1791,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 206. **27.7 (5407) is for the iPhone alone; the Mac skips it.** The Mac stays on 27.6 and goes to 27.8 (5408). Everything named for 27.7 before 06:00 UTC on 2 January (Android's slots, both watches' notice, gold, the Sort menu's totals, Delete CSV, Add watch, vulti-agent, sizes) is 27.8. No number is used twice.
 
+207. **Hiding in a picture, timed on the Pixel again; no hurry, for 27.9.** Under the id of the test app you timed with (31.34 s), test data alone; the person's own Vulti on the phone is not touched, and if the phone is not at hand it waits. Build `vulti-wip/told-place` `04fa1d0e6` beside the one you timed. Hide the same picture with the same test key three times each, in turns, the phone cool and on power: seconds, and the most memory. The picture's bytes must stay `57234bed8170dbd7`; if they don't, stop and say so here, for the core session. Then once more with `vulti-wip/told-place-no-paper` `2570d3a6c`.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
