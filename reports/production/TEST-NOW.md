@@ -4,14 +4,39 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
+## 27.4, main d739f3969 (built from 94b68af13423635584f9269f21a3e6fc0827e8ca, the same program)
+
+**27.4 is the build for everybody, for made-up vaults.** Put it over what you have; never remove an app to update it: its vaults go with it. Devices of one vault: all of them to 27.4.
+It says "27.4" in the app. Updated here from 26.46 (4448), 26.46 (4463) and 27.3, each with a test vault that opened afterwards.
+
+| Platform | File, SHA-256 | Install | Stands, and what nobody tried |
+|---|---|---|---|
+| Linux x64 | `vulti-blood_27.4_amd64.deb` `2065de4515048b87738e808465d261f98cdd1114eb46c2223e34cee477231f03`; `vulti-blood-27.4.x86_64.rpm` `978868838b4bf0ba0c04ac6c60a4ebd2a885fff6a50cd3ffe4da5a232df6f5fc`; in the Linux session's chat ; `vulti-blood_27.4_x86_64.AppImage` `77cc2515f9285682249c832fb6f21babda3291e0f7767d579f052517d444e3e0` | `sudo apt install ./FILE.deb`; `sudo dnf install ./FILE.rpm` | every walk green; 100 of 100 unlocks with the other device; two that dial at once keep one link, 20 of 20; real updates from 4448, 4463 and 27.3 by apt and rpm, 48 of 48. Not tried: a real computer, its graphics card and camera, a window on Fedora |
+| Linux arm64 | `vulti-blood_27.4_arm64.deb` `cac6f484c8838ea5384eaea07e1f71168dd91ab095205ed57efbe567012d1dd4`; `.aarch64.rpm` `c0c1268d8f9ebf10d48ee291cb9d8abefb96f7f492713b5424296c30fe399bde`; `.AppImage` `5ada418ca30173436e78ff7676f81608539c155003753638cf95fe01d549a459`; the same place | the same | starts; no more than that was run |
+| Windows x64, arm64 | [run 53202809058](https://github.com/vultisig/vulti-blood/actions/runs/53202809058), signed in to GitHub, to 15 January 2027: x64 setup.exe `2633521f27ea8e5ec7298b8b73a32cb481c6e47e120f166930489cd45ce9a133`, .msi `572a5a4042c00f1ee125f614f7e35dc0cfc3c9d3ff96c4e2bb2b9824e5243dac`; arm64 setup.exe `af999ac1f1ebcaeba022cc1559b635cb9853a088b2fb59deaabe0d142e5eaffb`, .msi `585edf37c533e0cd49819191ea17697517f7317f0edbf8c75ac67578347df411` | the .exe or the .msi, whichever you have already | all runs green on both; the real 4448's vault, picture key and login open in it, by EXE and MSI. Not tried: a release build's vault (Windows Hello), a person's own PC, Ctrl+N, Ctrl+comma, Ctrl+F and Ctrl+L on ARM. Several accounts on one PC: still being tested |
+| Android (arm64) | none of 27.4: **Android goes from 4448 to 27.5** (below: 4448's package) | | its updates were not done in time, and 27.5 mends its one known fault besides |
+| Wear OS | in the Wear session's chat: `vulti-blood-wear-27.4.apk` `f574e171b4d93f83c55aaa3c9923c8f07b47bdd058429ebcce541ca14ad040d8`; a 32-bit watch, by a compiler that is not the pinned one: `vulti-blood-wear-27.4-32bit-TEST.apk` `3d54321b1a291fff2c25344685ad9b9e661d6964e22a1621ac25eb26d1fb4002` | `adb install -r FILE.apk` | starts, updates over 4455, 4463 and 27.3 keep the vault, 9 of 9 each, on an emulator. Not tried: a real watch |
+| Browser extension | the app lays it in Downloads by itself; the zips in the release session's chat: chrome = edge `c719e778bd804c7561cb08c23b7d3c5197e402f1619c2b0ad4320aab48e29cc6`, firefox `c2e77d577a82e57bc240e69017fb1c91128b08f44ccb19e0924322efd8b81396`, try `af8174402a9ec0c0ff41f967878cd19dff6c4bbbb1934edbd625a2962867dd26` | over the old one, then Reload on the extensions page | updates over 4448 and 4463 and 174 of 174 sites in Chromium, Edge and Firefox, good; codes from another device 37 of 37 in Chromium and Edge, 35 of 35 in Firefox; the several-logins case 13 of 13 in each. a code right after the update, in a page left open: good in all three. Not tried: a person's own browser |
+| Web app | <https://vultisig.github.io/vulti-blood/app.html>, "Build b6c68550, app 94b68af13" at the foot | nothing; reload if it looks old | its suites whole; not tried: Safari, a phone, a screen reader |
+| Mac, iPhone | by their own agents (their queues) | | |
+
+**New since 4448, the most wanted first, with test vaults:** two devices opened at the same moment: one link, and both in step. A code for a site with several logins, one picked late or after a
+lock: it is asked for and comes. Save and at once away, twenty times, on a phone above all: nothing is lost. Two keys or backups saved on one day: two files. A phone that is left locks after 15 minutes, not at once.
+
+**Sharing with other people is not released: share no vault that matters.**
+
+**Known in 27.4:** the question for a code takes no Close in its first three seconds, so that nobody declines by accident. 1,000 logins arriving at once hold the receiving device for some
+2 s. Android: a screen lock that is set after the app's first start: making a vault says "device key" until the app is ended and started again (mended in 27.5). iPhone: that a key's or a
+backup's file is never written over has not been run on an iPhone. The Windows TEST packages have two parts on that no cryptographer has read (below).
+
 ## 26.46 (4463), main 6714d332f4c3498a94b899d9a16e721f0994e317
 
-**4463 is for testing. Nothing after it is out for everybody yet: 26.64 to 26.67 and 27.1 were not given out, 27.2 and 27.3 are for the owner's devices alone. 27.4 is the one for everybody: the web page has it, the packages follow when its last checks are through.**
+**Before 27.4. 4463, and 26.64 to 27.3, were never handed out to everybody.**
 
 **How a build is called:** from 26.64 on by one number, YY.BUILD, which rises with every build (decision 103): 26.64, 26.65 and so on, and from 27.1 again in 2027, in the app, in the files' names and here.
 Every build before it said 26.46, and is told apart by the number behind it: 4448, 4463. 26.64 is the one after 4463.
 
-Begun 1 January 2027, 12:30 UTC, every platform, in place of 4459, 4461 and 4462. Toolkit cffac068, the compiler as before. Packages for everybody come with the candidate. The web page alone is out already. **Take 4448 everywhere else, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
+Begun 1 January 2027, 12:30 UTC, every platform, in place of 4459, 4461 and 4462. Toolkit cffac068, the compiler as before. Packages for everybody come with the candidate. The web page alone is out already. Use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
 build that their queues name, the pair alike, with the extension that the Mac app lays in Downloads itself.
 
 **Mended in it; builds up to 4462 have these two faults:** an unlock with the other device that hung when a code was read from a picture as the Scan page opened by
