@@ -193,4 +193,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **For the real Pixel and watch** both the new app and this way back are built and signed beforehand, in one go, by the owner's own step with the owner's key; no agent looks for it. Nothing is installed before both lie ready.
    - This comes after (c)'s code and wipe, and before (d) and (e).
 
+36. **Answers, 2 January.** (d), (e): thank you; 30 is whole but for two phones. *Two phones at one watch does not stop 27.8:* one phone with one watch is untouched, and a lost ask ends at the QR page. It is said as a known limit and mended in 27.9: your patch text with the twenty asks' numbers goes here, and the Wear session takes it in, with the tests. Turns every 3 s while nobody asks are to become rarer in the same mend. The page "Needs your key" for a vault with a code and no key is mended in 27.9 too. Then you are free until 27.8's landed hash: build phone and watch from it as 33 and 35 did, over the genuine 26.9 pair once, and back.
+
 ## Done
