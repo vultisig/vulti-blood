@@ -675,7 +675,7 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     A real iPhone without a passcode, test vault, when the owner has one for it; a simulator has no Secure Enclave and cannot show it: (e) the app started anew with no passcode, a vault begun: what is said; then a passcode
     set in Settings, back into the SAME run of the app, a vault made: it goes, opens, and opens again after a new start. The same once with 27.4: does it fail there? Only that says whether iOS refuses the key without a passcode.
 
-95. **27.5 (5405), a try** (23:50 UTC; green is written here). `vulti-wip/landing-27-5c`, `bcaaa37df5c05e67ed36c72ee114f68647414d36`. First finish 92 on 27.4, above all the two backups restored on an empty simulator. Then 94 (a) to (d) on this hash in the simulator, and 92 (a) once more. On the phone only after "green" and on the owner's yes; if 27.4 is not on it by then, 27.5 goes in its place.
+95. **27.5 (5405), THE ONE FOR ALL DEVICES: frozen, no newer build comes before it has been used** (on main since 00:41 UTC as `397779d497ccd7f4112b2eeb894d43ae42f97878`, the same program; green is written here, about 02:30). `vulti-wip/landing-27-5c`, `bcaaa37df5c05e67ed36c72ee114f68647414d36`. First finish 92 on 27.4, above all the two backups restored on an empty simulator. Then 94 (a) to (d) on this hash in the simulator, and 92 (a) once more. On the phone only after "green" and on the owner's yes; if 27.4 is not on it by then, 27.5 goes in its place.
 
 ## Done
 
