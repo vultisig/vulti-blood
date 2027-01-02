@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..20ed873 100644
+index 654f49b..2297dae 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -54,7 +54,7 @@ index 654f49b..20ed873 100644
      })
      init {
          phoneLink.onDeclined = { declined = true }
-@@ -84,8 +90,141 @@ private fun streams() {
+@@ -84,8 +90,140 @@ private fun streams() {
      check(eventually { throws<Exception> { w3.send(mapOf("t" to "again")) } }, "watch link: out of reach, the stream ends")
  }
  
@@ -115,17 +115,16 @@ index 654f49b..20ed873 100644
 +    p.opened()
 +    fun ask1(of: String?) = Ask("1", true, ByteArray(65), 30_000, of)
 +    val pressed1 = ask1("p")
-+    p.shown(t); p.takenBack(ask1(null), t); check(kept["no2"] == t, "wake pace: an older phone's ask counts, taken back or not"); p.opened()
-+    p.shown(t); p.shown(t); p.shown(t + 1_000); p.takenBack(pressed1, t + 11_000)
-+    check(!p.silent(t + 11_000), "wake pace: taken back by the phone within ten seconds, a notice does not count")
-+    p.shown(t + 12_000); check(p.silent(t + 12_000), "wake pace: and the next does")
-+    p.opened(); p.shown(t); p.shown(t); p.shown(t); p.takenBack(pressed1, t + 10_001)
-+    check(p.silent(t + 10_001), "wake pace: taken back later, it counts")
-+    p.opened(); p.shown(t); p.takenBack(pressed1, t); p.shown(t); p.takenBack(pressed1, t); check(kept["no2"] == 0L, "wake pace: two in a row are free")
-+    p.shown(t); p.takenBack(pressed1, t); p.shown(t); p.takenBack(pressed1, t); check(!p.silent(t) && kept["no2"] == t, "wake pace: from the third on they count")
-+    p.shown(t); check(p.silent(t), "wake pace: so that nobody buzzes without end")
-+    p.given(); p.shown(t); p.takenBack(pressed1, t); check(kept["no2"] == 0L, "wake pace: after a yes two are free again")
-+    p.takenBack(pressed1, t); check(kept["no2"] == 0L && kept["silent"] == 0L, "wake pace: one is taken back once")
++    p.shown(t); p.takenBack(ask1(null), null); check(kept["no2"] == t, "wake pace: an older phone's ask counts, taken back or not")
++    p.opened(); p.shown(t); p.takenBack(pressed1, null); p.takenBack(pressed1, "q"); check(kept["no2"] == t, "wake pace: one that ran out counts, and one of another press")
++    p.opened()
++    repeat(2) { p.shown(t); p.takenBack(pressed1, "p"); check(kept["no2"] == 0L, "wake pace: what the phone takes back does not count") }
++    p.shown(t); p.takenBack(pressed1, "p"); check(kept["no2"] == t && !p.silent(t), "wake pace: each third in a row does")
++    repeat(2) { p.shown(t); p.takenBack(pressed1, "p") }; check(kept["no1"] == 0L, "wake pace: and then two do not again")
++    p.shown(t); p.takenBack(pressed1, "p"); repeat(2) { p.shown(t); p.takenBack(pressed1, "p") }; check(!p.silent(t), "wake pace: eight of them, and no silence yet")
++    p.shown(t); p.takenBack(pressed1, "p"); check(p.silent(t), "wake pace: the ninth brings it: nobody buzzes without end")
++    p.given(); p.shown(t); p.shown(t); p.shown(t); p.takenBack(pressed1, "p"); check(!p.silent(t), "wake pace: a third one taken back ends the silence that it began")
++    p.takenBack(pressed1, "p"); check(kept["no2"] == t, "wake pace: one is taken back once")
 +    p.opened()
 +    for (n in 0..3) p.shown(t + n * 6 * min)
 +    check(!p.silent(t + 18 * min), "wake pace: spread over more than ten minutes each three, it shows")
@@ -196,7 +195,7 @@ index 654f49b..20ed873 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +282,367 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +281,367 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -704,10 +703,10 @@ index 89a6871..8abb091 100644
              override fun onScanFailed(code: Int) { Log.w(TAG, "near: no scan ($code)"); heard.countDown() }
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..1460143
+index 0000000..b28d7cf
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,357 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -993,12 +992,11 @@ index 0000000..1460143
 +
 +    /** What stood before the last one that was counted, in memory alone. */
 +    private var before: Map<String, Long>? = null
-+    private var at = 0L
-+    /** How many in a row were taken back at once, in memory alone. */
++    /** How many in a row were taken back, in memory alone. */
 +    private var free = 0
 +    /** A notice is shown. Each counts, whatever becomes of it: the third within ten minutes is the last for five minutes, and after that the next third for an hour, each time until [given] or [opened]. */
 +    fun shown(now: Long) = synchronized(LOCK) {
-+        before = NOTICES.associateWith(keep::get); at = now
++        before = NOTICES.associateWith(keep::get)
 +        val a = keep.get("no1"); val b = keep.get("no2")
 +        if (a != 0L && now - a in 0..TEN) {
 +            val ms = if (keep.get("again") == 0L) FIVE else HOUR
@@ -1008,8 +1006,8 @@ index 0000000..1460143
 +    }
 +    /** The last one went as the watch was taken off or locked: it does not count. */
 +    fun uncount() = synchronized(LOCK) { before?.forEach { (n, v) -> if (keep.get(n) != v) keep.put(n, v) }; before = null }
-+    /** The phone took the last one, [a], back by the mark of its press; an older phone has none, and its ask counts. Within ten seconds it does not count, twice in a row: so a third one does, or it could buzz without end. */
-+    fun takenBack(a: Ask, now: Long) = synchronized(LOCK) { if (a.of != null && before != null && now - at in 0..BACK && free < 2) { free++; uncount() } }
++    /** The last one's session ended. Took the phone its press back, [back], the mark that [a] has, before its wearer answered: it does not count, but for each third in a row, or it could buzz without end. An older phone has no mark, and its ask counts. So does one that ran out. */
++    fun takenBack(a: Ask, back: String?) = synchronized(LOCK) { if (a.of != null && a.of == back && before != null) { free = (free + 1) % 3; if (free == 0) before = null else uncount() } }
 +    /** No notice now: the own phone is met all the same, and told. A clock that was set back makes no silence longer than it is. */
 +    fun silent(now: Long): Boolean = synchronized(LOCK) { keep.get("silent").let { it > now && it - now <= keep.get("silentFor") } }
 +    /** An unlock or a code was really given. */
@@ -1027,7 +1025,6 @@ index 0000000..1460143
 +        val WAITS = longArrayOf(10_000, 30_000, 60_000, 120_000, 300_000)
 +        const val MOST = 1_800_000L
 +        private val NOTICES = arrayOf("no1", "no2", "silent", "silentFor", "again")
-+        const val BACK = 10_000L
 +        const val FIVE = 300_000L
 +        const val TEN = 600_000L
 +        const val HOUR = 3_600_000L
@@ -1807,7 +1804,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..0a536ce 100644
+index fccefbf..8b402f9 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -2043,7 +2040,7 @@ index fccefbf..0a536ce 100644
 +        if (holding !== h) return
 +        if (back != null) standing.forget(back)
 +        val a = standing.now
-+        if (a != null && a.of == back) Wake.pace(app).takenBack(a, System.currentTimeMillis())
++        if (a != null) Wake.pace(app).takenBack(a, back)
 +        if (a != null && (a.of == null || a.of == back)) end(h, if (back != null) "taken back" else "the phone went")
 +        else { Wake.note("wake: a session ended"); h.until = SystemClock.elapsedRealtime() + LINK_MS; late(h) }
 +    }
