@@ -246,11 +246,11 @@
   "{0} was this phone's watch before. Is this the same one, reset?": "{0}以前是这部手机的手表。这是重置后的同一块手表吗？",
   "Yes": "是",
   "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "它将无法再帮你解锁。你的密钥保持不变。在手表上按“停止”，即可抹掉它保存的那一份。",
-  "Lost or stolen? Make new keys": "丢失或被盗？生成新密钥",
   "Another removed watch still holds a part. Two parts can open your vault.": "另一块已移除的手表仍保存着一份密钥。两份即可打开你的保险库。",
   "Make new keys": "生成新密钥",
   "Remove without new keys": "移除但不生成新密钥",
   "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0}可能仍保存着它的那一份。仅凭这一份无法打开你的保险库。请在手表上按“停止”；如果已丢失，请生成新密钥。",
   "I pressed Stop": "我已按“停止”",
-  "{0}: removed and erased": "{0}：已移除并抹掉"
+  "{0}: removed and erased": "{0}：已移除并抹掉",
+  "Lost or stolen?": "丢失或被盗？"
 }

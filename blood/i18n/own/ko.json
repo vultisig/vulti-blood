@@ -246,11 +246,11 @@
   "{0} was this phone's watch before. Is this the same one, reset?": "{0}은(는) 이전에 이 휴대전화의 워치였습니다. 초기화한 같은 워치인가요?",
   "Yes": "예",
   "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "더 이상 잠금 해제를 도울 수 없습니다. 키는 그대로 유지됩니다. 워치에서 ‘중단’을 눌러 키의 일부를 지우세요.",
-  "Lost or stolen? Make new keys": "분실 또는 도난? 새 키 만들기",
   "Another removed watch still holds a part. Two parts can open your vault.": "제거한 다른 워치가 아직 키의 일부를 가지고 있습니다. 두 개가 모이면 보관함을 열 수 있습니다.",
   "Make new keys": "새 키 만들기",
   "Remove without new keys": "새 키 없이 제거",
   "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0}에 아직 키의 일부가 남아 있을 수 있습니다. 그것만으로는 보관함을 열 수 없습니다. 워치에서 ‘중단’을 누르거나, 분실했다면 새 키를 만드세요.",
   "I pressed Stop": "‘중단’을 눌렀음",
-  "{0}: removed and erased": "{0}: 제거하고 지웠음"
+  "{0}: removed and erased": "{0}: 제거하고 지웠음",
+  "Lost or stolen?": "분실 또는 도난?"
 }

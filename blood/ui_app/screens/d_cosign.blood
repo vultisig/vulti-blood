@@ -184,7 +184,10 @@ fn draw_remove_watch(s: app.App, mut v: ui.View<app.Msg>, id: u8, c: app.look.In
                 app.say_button(s, mut v, "off", "Remove without new keys", .Quiet, true, c, off.clone())
             } else {
                 app.say_button(s, mut v, "off", "Remove", .Primary, true, c, off.clone())
-                app.say_button(s, mut v, "keys", "Lost or stolen? Make new keys", .Quiet, can, c, keys.clone())
+                v.col("lost", ui.Box { gap: 0.0, align: .Center, pad: ui.Insets { left: 0.0, top: 12.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                    app.look.middle(mut v, "why", s.t("Lost or stolen?"), app.look.BODY, ui.FACE_REGULAR, c.soft)
+                    app.say_button(s, mut v, "keys", "Make new keys", .Quiet, can, c, keys.clone())
+                }
             }
             app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)
         }
@@ -248,7 +251,7 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     for r in s.system.cosign.parted {
         v.col("parted${r.id}", ui.Box { gap: 4.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
             app.look.wrap(mut v, "why", s.words.with("{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.", [r.name.clone()]), app.look.CALLOUT, c.review)
-            v.row("do", ui.Box { gap: 16.0 }) { mut v =>
+            v.col("do", ui.Box { gap: 4.0 }) { mut v =>
                 app.say_button(s, mut v, "stopped", "I pressed Stop", .Link, true, c, .System { msg: .PressedStop { id: r.id } })
                 app.say_button(s, mut v, "keys", "Make a new key", .Link, can_change(s) || wants_code(s), c, .System { msg: if s.open.stored.one_device() { .NewKeys } else { .KeyForm } })
             }

@@ -246,11 +246,11 @@
   "{0} was this phone's watch before. Is this the same one, reset?": "{0}はこれまでこのスマートフォンで使っていたウォッチです。リセットした同じウォッチですか？",
   "Yes": "はい",
   "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "ロック解除には使えなくなります。キーはそのままです。ウォッチで「やめる」を押すと、保存されているキーの一部が消去されます。",
-  "Lost or stolen? Make new keys": "紛失・盗難の場合は新しいキーを作成",
   "Another removed watch still holds a part. Two parts can open your vault.": "削除した別のウォッチに、キーの一部がまだ残っています。2つそろうと保管庫を開けます。",
   "Make new keys": "新しいキーを作成",
   "Remove without new keys": "新しいキーを作らずに削除",
   "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0}には、キーの一部がまだ残っている可能性があります。それだけでは保管庫を開けません。ウォッチで「やめる」を押すか、紛失した場合は新しいキーを作成してください。",
   "I pressed Stop": "「やめる」を押しました",
-  "{0}: removed and erased": "{0}：削除と消去が完了しました"
+  "{0}: removed and erased": "{0}：削除と消去が完了しました",
+  "Lost or stolen?": "紛失・盗難の場合"
 }

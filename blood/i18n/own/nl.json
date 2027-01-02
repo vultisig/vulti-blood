@@ -249,11 +249,11 @@
   "{0} was this phone's watch before. Is this the same one, reset?": "{0} was eerder het horloge van deze telefoon. Is dit hetzelfde, maar gereset?",
   "Yes": "Ja",
   "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "Het kan je niet meer helpen ontgrendelen. Je sleutels blijven hetzelfde. Druk op het horloge op ‘Stop’ om zijn deel te wissen.",
-  "Lost or stolen? Make new keys": "Kwijt of gestolen? Maak nieuwe sleutels",
   "Another removed watch still holds a part. Two parts can open your vault.": "Een ander verwijderd horloge heeft nog een deel. Twee delen kunnen je kluis openen.",
   "Make new keys": "Nieuwe sleutels maken",
   "Remove without new keys": "Verwijderen zonder nieuwe sleutels",
   "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0} heeft zijn deel misschien nog. Alleen kan het je kluis niet openen. Druk erop op ‘Stop’, of maak nieuwe sleutels als je het kwijt bent.",
   "I pressed Stop": "Ik heb op ‘Stop’ gedrukt",
-  "{0}: removed and erased": "{0}: verwijderd en gewist"
+  "{0}: removed and erased": "{0}: verwijderd en gewist",
+  "Lost or stolen?": "Kwijt of gestolen?"
 }

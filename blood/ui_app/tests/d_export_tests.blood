@@ -133,7 +133,7 @@ test "three devices: a co-signer goes with the new keys; one that never says it 
         // Its share works still: it goes with a new key, by all three.
         a.w.send(.Settings)
         assert a.w.press("Devices and activity") == ""
-        assert a.seen().contains("Watch 7") && a.w.press("Remove") == "" && a.w.press("Lost or stolen? Make new keys") == "" && a.seen().contains("You make a new one now, with all three devices.")
+        assert a.seen().contains("Watch 7") && a.w.press("Remove") == "" && a.w.press("Make new keys") == "" && a.seen().contains("You make a new one now, with all three devices.")
         a.w.send(.System { msg: .RemoveCosigner { id: 7 } })
         let x = a.seen()
         assert has(x, "AXHeading Remove Watch 7") && has(x, "AXStaticText Makes a new emergency key. Needs all three devices") && !gone(a)
@@ -278,7 +278,7 @@ test "new keys on one device: nothing changes until it is checked; then the old 
         // By Remove on the co-signer.
         o.w.send(.Settings)
         assert o.w.press("Devices and activity") == ""
-        assert o.w.press("Remove") == "" && o.w.press("Lost or stolen? Make new keys") == "" && o.seen().contains("Your code and spare key stop working too. You make new ones now.")
+        assert o.w.press("Remove") == "" && o.w.press("Make new keys") == "" && o.seen().contains("Your code and spare key stop working too. You make new ones now.")
         o.w.send(.System { msg: .RemoveCosigner { id: 7 } })
         for _ in 0..3 { o.turn(wire) }
         assert o.kind() == "emergencypicture" && !gone(o) && (app.adding_tests.slot(o) ?? before).epoch == before.epoch

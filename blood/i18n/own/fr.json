@@ -249,11 +249,11 @@
   "{0} was this phone's watch before. Is this the same one, reset?": "{0} était la montre de ce téléphone. Est-ce la même, réinitialisée ?",
   "Yes": "Oui",
   "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "Elle ne pourra plus vous aider à déverrouiller. Vos clés restent les mêmes. Sur la montre, touchez « Arrêter » pour effacer sa part.",
-  "Lost or stolen? Make new keys": "Perdue ou volée ? Créer de nouvelles clés",
   "Another removed watch still holds a part. Two parts can open your vault.": "Une autre montre retirée conserve encore une part. Deux parts peuvent ouvrir votre coffre.",
   "Make new keys": "Créer de nouvelles clés",
   "Remove without new keys": "Retirer sans nouvelles clés",
   "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0} conserve peut-être encore sa part. Seule, elle ne peut pas ouvrir votre coffre. Touchez « Arrêter » dessus, ou créez de nouvelles clés si vous l’avez perdue.",
   "I pressed Stop": "J’ai touché « Arrêter »",
-  "{0}: removed and erased": "{0} : retirée et effacée"
+  "{0}: removed and erased": "{0} : retirée et effacée",
+  "Lost or stolen?": "Perdue ou volée ?"
 }

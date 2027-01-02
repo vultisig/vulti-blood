@@ -3987,7 +3987,7 @@ test "a watch that was reset answers nothing: the person is asked in place of an
         do(mut t, .System { msg: .AskRemove { id: 6 } })
         let asks = seen(mut t.a)
         assert has(asks, "AXHeading Remove Ada's Watch?") && asks.contains("It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.")
-        for l in ["Remove", "Lost or stolen? Make new keys", "Cancel"] { assert has(asks, "AXButton $l") }
+        for l in ["AXButton Remove", "AXStaticText Lost or stolen?", "AXButton Make new keys", "AXButton Cancel"] { assert has(asks, l) }
         do(mut t, .Up)
         go(mut t, mut anew, 2)?
         assert epochs(t) == "6:$was 7:$was "
