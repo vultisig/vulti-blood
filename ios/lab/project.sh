@@ -62,12 +62,12 @@ ln -s "$root" "$out/source"
 mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here"/*.yml "$out/xcode/"
 python3 "$here/names.py" "$out/xcode"
-# The icon, as ios/ui_shell/build.sh picks it: under the released name its own gold one (release/look.py). In the copy alone: ios/lab/project.yml has the red one.
-red=source/mac/ui-shell/AppIcon.icon gold=source/release/gold/ios/ui_shell/Assets.xcassets
-look=$(python3 "$root/release/look.py" --say); icon=$red; [ "$look" != gold ] || icon=$gold
-sed "s#^\( *- path: \.\./\)$red\$#\1$icon#" "$out/xcode/project.yml" > "$out/project.yml"; mv "$out/project.yml" "$out/xcode/project.yml"
-[ "$(grep -cE 'AppIcon\.icon|\.xcassets' "$out/xcode/project.yml")" = 1 ] && grep -qx " *- path: \.\./$icon" "$out/xcode/project.yml" && [ -d "$out/$icon" ] ||
-    { echo "The $look icon is not the one picture of the phone's project" >&2; exit 1; }
+# The icon, as ios/ui_shell/build.sh picks it: where the tree's own is the red AppIcon.icon, the released name gets its gold one. In this copy alone.
+if grep -q '/AppIcon\.icon$' "$out/xcode/project.yml" && [ "$(vb_name LOOK)" = gold ]; then
+    sed 's#source/mac/ui-shell/AppIcon\.icon$#source/release/gold/ios/ui_shell/Assets.xcassets#' "$out/xcode/project.yml" > "$out/project.yml"; mv "$out/project.yml" "$out/xcode/project.yml"
+fi
+icon=$(python3 "$root/checks/iphone_icon.py" project "$out/xcode") || exit 1
+case "${REPLACES_RELEASED:-}${VB_DRY_RUN:-} $icon" in *yes*" red "*) echo "Under the released name the phone's project has another icon than the gold one: $icon" >&2; exit 1 ;; esac
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
 if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist" "$(vb_name NAME)"; fi
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"

@@ -38,10 +38,10 @@ make without >/dev/null
   watch t released; export VULTI_WATCH="$d/t" VB_WATCH_CORE=released; make theirs >/dev/null
   export VULTI_WATCH="$d/r"; refused "the rehearsal's watch app under the released app's names" "not org.vulti.app.watch" make no )
 refused "the released app's id without the owner's switch" "does not go with REPLACES_RELEASED" python3 "$root/watch/project.py" "$vulti" --rust --id org.vulti.app --name Vulti
-python3 - "$d" <<'P'
+python3 - "$d" "$root" <<'P'
 import plistlib, re, sys
 from pathlib import Path
-d = Path(sys.argv[1]); bad = 0
+d, root = Path(sys.argv[1]), Path(sys.argv[2]); lab = root / "ios/lab"; sys.dont_write_bytecode = True; sys.path.insert(0, str(root / "checks")); bad = 0
 def ok(what, yes):
     global bad
     if not yes: print("check: NO:", what); bad += 1
@@ -56,13 +56,6 @@ class Project:
 def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pbxproj")
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
 ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
-# The app's icon: the released app's gold catalogue under its name, Vulti Blood's red one under every other. In what XcodeGen read, and in what it made.
-RED, GOLD = "../source/mac/ui-shell/AppIcon.icon", "../source/release/gold/ios/ui_shell/Assets.xcassets"
-for which in ("without", "with", "other", "bare", "upgrade", "carried", "theirs"):
-    want, q = GOLD if which == "theirs" else RED, at(which); y = (d / which / "xcode/project.yml").read_text()
-    ok(f"{which}: its icon", re.findall(r"(?m)^ *- path: (\S*(?:\.icon|\.xcassets))$", y) == [want] and (d / which / "xcode" / want).is_dir())
-    f = [x.rsplit("/", 1)[-1] for x in q.files(q.named("PBXNativeTarget", "VultiBlood")) if x.endswith((".icon", ".xcassets"))]
-    ok(f"{which}: its icon in the Xcode project", f == [want.rsplit("/", 1)[1]] and ("AppIcon.icon" in q.t) == (want == RED))
 ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
 for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456"), ("upgrade", "org.vulti.blood.upgrade", "243DQ8379V"), ("carried", "org.vulti.blood.upgrade", "243DQ8379V"), ("theirs", "org.vulti.app", "5BP27CHH4Y")):
     released = which in ("carried", "theirs")
@@ -83,5 +76,13 @@ for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "o
     ok(f"{which}: its keys", (d / tree / "apple/Watch/WatchModel.swift").read_text().count(f'PasscodeKeychain(service: "{id_}.watch")') == 1)
     ok(f"{which}: whose work is in the released watch app, and only then", (d / which / "xcode/notices/licences-watch.txt").is_file() == released and any("licences-watch.txt" in y for y in p.files(app)) == released)
     i = plistlib.load(open(d / which / "xcode/VultiWatch.plist", "rb")); ok(f"{which}: its companion", i["WKCompanionAppBundleIdentifier"] == id_)
+# The app's icon, by its colour and not by its name (checks/iphone_icon.py): gold under the released name; every other name keeps the tree's own. One, in what
+# XcodeGen read and in what it made.
+import iphone_icon
+own = iphone_icon.named(lab / "project.yml")
+for which in ("without", "with", "other", "bare", "upgrade", "carried", "theirs"):
+    x = d / which / "xcode"; n = iphone_icon.named(x / "project.yml"); q = at(which)
+    ok(f"{which}: its icon is {n}", iphone_icon.colour(iphone_icon.picture(x / n)) == "gold" if which == "theirs" else n == own)
+    ok(f"{which}: its icon in the Xcode project", [f.rsplit("/", 1)[-1] for f in q.files(q.named("PBXNativeTarget", "VultiBlood")) if f.endswith((".icon", ".xcassets"))] == [n.rsplit("/", 1)[1]])
 print("check: faults", bad); sys.exit(bad > 0)
 P
