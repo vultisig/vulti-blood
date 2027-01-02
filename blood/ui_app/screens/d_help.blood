@@ -23,7 +23,7 @@ fn autofill_settings(w: app.words.Words) -> str { w.t("System Settings › Gener
 fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> {
     match t {
         .HowItWorks => [
-            (w.t("Your vault lives on 3 devices, or on 2 and an emergency key. Each holds one key piece."), .ThreeDevices)
+            (w.t("Your vault lives on 3 devices, or on 2 and an emergency key."), .ThreeDevices)
             (w.t("Any 2 pieces together unlock it. One alone can't, so a lost device is safe."), .TwoOfThree)
             (w.with("To unlock, scan your other device's code, then {0}.", [w.check()]), .QuickUnlock)
         ]
@@ -70,8 +70,8 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
         ]
         .Sharing => [
             (w.t("Choose what to share with Share, or by kind in Settings, under Sharing."), .SharedRows)
-            (w.t("To add someone, click Show share code. They scan it with their device. Or share with another account here in Settings."), .ShareScan)
-            (w.t("They can look up, update and add to what you share. They can't unlock or see anything else."), .ShareLimits)
+            (w.t("To add someone, click Show share code. They scan it with their device."), .ShareScan)
+            (w.t("They can look up, update and add to what you share."), .ShareLimits)
         ]
     }
 }

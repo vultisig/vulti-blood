@@ -673,7 +673,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
             row_rule(mut v, "l5", c)
             toggle(s, mut v, "special", s.t("Special character"), s.style.special, .Style { style: genpass.PasswordStyle { special: !s.style.special, ..s.style } })
             row_rule(mut v, "l6", c)
-            v.row("strength", ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => app.look.wrap(mut v, "t", "${app.b.ready(s.words, genpass.strength_line(s.style))} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.dim) }
+            v.row("strength", ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => app.look.wrap(mut v, "t", "${app.b.ready(s.words, genpass.strength_line(s.style))}", app.look.SMALL, c.dim) }
             row_rule(mut v, "l7", c)
         }
         secret(s, mut v, NOTES, s.t("Notes"), "", if s.phone_form() { 90.0 } else { 64.0 }, true, false, c)
@@ -682,7 +682,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
     }
     if locked { return }
     if editing {
-        titled(mut v, "alternate", "", s.t("Other sites this login also signs in on, with commas between. Filling it on another site adds that site here."), c) { mut v => plain(s, mut v, ALTERNATE, s.t("Alternate sites"), c) }
+        titled(mut v, "alternate", "", s.t("Other sites this login also signs in on, with commas between."), c) { mut v => plain(s, mut v, ALTERNATE, s.t("Alternate sites"), c) }
         app.look.section(mut v, "labels", "", c) { mut v => label_rows(s, mut v, c) }
     }
     app.look.section(mut v, "code", s.t("One-time code"), c) { mut v =>

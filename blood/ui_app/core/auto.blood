@@ -447,13 +447,14 @@ pub fn keep_shares(mut s: app.App) needs { app.device.Disk } {
         n += 1
         all.push("${if all.is_empty() { "" } else { "," }}{\"id\":\"${m.id}\",\"identity\":\"${std.enc.base64_str(m.identity, .Standard)}\",\"key\":\"${std.enc.base64_str(m.key, .Standard)}\"}")
     }
-    let codes: Vec<str> = []
+    let logins_coded: Vec<(str, str)> = []
     for e in s.open.contents.entries {
         if e.totp.is_none() || e.item.is_some() || e.file.is_some() || e.deleted || e.retired_at > 0 { continue }
         let gets = g.gets("", e.id)
         for m in g.members { if g.gets(m.0, e.id) { gets = true } }
-        if gets { codes.push(std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("${e.host}\u{0}${e.username}")))) }
+        if gets { logins_coded.push((e.host.clone(), e.username.clone())) }
     }
+    let codes = code_hashes(logins_coded)
     codes.sort()
     codes.dedup()
     if codes.len() > 4096 { codes.truncate(4096) }
@@ -469,6 +470,27 @@ pub fn keep_shares(mut s: app.App) needs { app.device.Disk } {
     if s.sharing.auto.laid == laid { return }
     s.sharing.auto.laid = laid
     if app.beside.is_main(s.open.stored) { app.beside.change() { mut k => { let a = keep_field(mut k, "members", who); let b = keep_field(mut k, "codeLogins", logins); a || b } }; app.places.even() }
+}
+/// The site of a host as the released apps, whose members ask, take it.
+pub fn released(host: str) -> Option<str> { provide { mac.files.List } { sites.rules.released_site(host) } }
+/// Of each login with a code SHA-256 of its host and its username; and of one on a subdomain that is the only one of that username on its site, of "*." and
+/// the site too, by which an ask that names the site alone is known (`CodeAsks.codeLogins`).
+fn code_hashes(all: [(str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    // By site and username: the one host there is, or "" where there are several.
+    let only: std.Map<str, str> = std.Map.new()
+    for l in all {
+        out.push(app.hash_of(l.0, l.1))
+        let site = released(sites.clean(l.0)) ?? continue
+        let k = "$site\u{0}${l.1}"
+        let had = only.get_cloned_str(k)
+        let _ = only.insert(move k, if had is .Some(h) { if h == l.0 { h.clone() } else { "" } } else { l.0.clone() })
+    }
+    for l in all {
+        let site = released(sites.clean(l.0)) ?? continue
+        if only.get_cloned_str("$site\u{0}${l.1}") == .Some(l.0.clone()) && l.0 != site { out.push(app.hash_of("*.$site", l.1)) }
+    }
+    out
 }
 /// An empty list is no field.
 fn keep_field(mut k: app.link.In, name: str, v: str) -> bool {

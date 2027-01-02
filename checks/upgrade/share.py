@@ -284,7 +284,7 @@ def late():
     """Three of our devices. The first saves the own login where only the third hears of it; the second, which does not know it, takes theirs. Then the first two meet."""
     print("== our vault on three of our devices; one takes theirs before the own login has come to it")
     made(14, "l")
-    a = start(14, "l-a1", HOST(OURS, "lo1.png") + ["nav\tsettings", "sleep\t1", f"press\t{OURS}", "sleep\t1", "press\tAdd device", "wait\tshowqr\t20", "savekey\tl3.png", "expect\tNow scan with the new device\t90", "savekey\tl3n.png", "wait\tunlocked,failed\t120", "sleep\t3"] + LOCK)
+    a = start(14, "l-a1", HOST(OURS, "lo1.png") + ["nav\tsettings", "sleep\t1", f"press\t{OURS}", "sleep\t1", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t20", "savekey\tl3.png", "expect\tNow scan with the new device\t90", "savekey\tl3n.png", "wait\tunlocked,failed\t120", "sleep\t3"] + LOCK)
     b = start(15, "l-b1", JOIN("lo1.png") + ["wait\tscanning\t60", "waitfile\tl3.png\t60", "drop\tl3.png", "wait\tworking\t10", "wait\tunlocked,failed\t150", "sleep\t3"] + LOCK)
     c = start(16, "l-c1", ["wait\tlocked\t8", "press\tScan", "waitfile\tl3n.png\t150", "drop\tl3n.png", "wait\tunlocked,failed\t120", "sleep\t3"] + LOCK)
     for p, w in ((a, "the first adds a device"), (b, "the second"), (c, "the third")):

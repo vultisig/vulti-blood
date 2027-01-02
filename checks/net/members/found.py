@@ -156,7 +156,7 @@ class Ours(Device):
         s.do("press\tRemove", "press\tRemove", "rest\t0.3", "nav\tback"); return time.time()
     def adds(s):
         """Add device: the code for the other device, then the one for the new device."""
-        s.do("nav\tsettings", "rest\t0.5", f"press\t{V}", "rest\t0.5", "press\tAdd device", "wait\tshowqr\t20", "rest\t0.7"); return s.code("add1")
+        s.do("nav\tsettings", "rest\t0.5", f"press\t{V}", "rest\t0.5", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t20", "rest\t0.7"); return s.code("add1")
     def adds_new(s): s.do("shown\tNow scan with the new device\t60", "rest\t0.5", secs=70); return s.code("add2")
     def coded(s, host):
         (x / "code.json").write_text(json.dumps({"type": "add-code", "host": host, "username": "ada", "text": f"otpauth://totp/{host}:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer={host}"})); s.do(f"browser\t{x}/code.json", "rest\t0.3")

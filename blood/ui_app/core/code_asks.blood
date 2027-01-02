@@ -68,6 +68,13 @@ pub struct Model {
 }
 
 fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); let v = m.b.view_of().to_vec(); m.b.zeroize(); v }
+/// An ask's host as it names it, subdomain included: the site has other logins on other ones. None: it is no site.
+pub fn host_of(raw: str) -> Option<str> { if raw.len() > 2048 { return .None }; let _ = app.browse.site(raw)?; .Some(sites.clean(raw)) }
+/// Of `hosts`, the one that an ask for the code on `host` is for (`codeSite`): never another subdomain's.
+pub fn which(hosts: [str], host: str) -> Option<u64> { let all: Vec<str> = []; for h in hosts { all.push(sites.clean(h)) }; provide { mac.quick.List } { quick.code_site(all, sites.clean(host)) } }
+/// Two asks with one id, or a half and its ask, are for one login: one may name its site alone.
+fn same_host(a: str, b: str) -> bool { a == b || which([b.clone()], a).is_some() || which([a.clone()], b).is_some() }
+
 fn an_id(m: app.link.In) -> str { let id = m.maybe("id") ?? ""; if id.char_count() <= 64 { id } else { "" } }
 
 /// Once in every round. True: something here changed by itself.
@@ -104,21 +111,21 @@ pub fn Model.take(mut m: Model, all: [app.link.In], name: str, way: u64, shared:
     for k in 0..std.num.min(all.len(), PER_HOUR) {
         let a = all[k]
         let (id, user) = (an_id(a), a.maybe("username") ?? continue)
-        let host = app.browse.site(a.maybe("host") ?? "") ?? continue
+        let host = host_of(a.maybe("host") ?? "") ?? continue
         if id.is_empty() || user.char_count() > 512 || !shared.any({ s => s.0 == host && s.1 == user }) { continue }
         let known = false
         for p in mut m.pending {
             if p.id != id { continue }
             known = true
             // Passed on by another device before: now from the member itself.
-            if p.member_id.is_empty() && p.host == host && p.username == user { p.member_id = member.clone(); p.member = name.clone() }
+            if p.member_id.is_empty() && same_host(p.host, host) && p.username == user { p.member_id = member.clone(); p.member = name.clone() }
             if p.member_id == member && !m.held.contains((id.clone(), way)) { m.held.push((id.clone(), way)) }
         }
         if known { continue }
         if m.over.any({ o => o.0 == id }) {
             // Answered while the member was away: the answer again.
             for x in mut m.answers {
-                if x.id != id || (x.member != "" && x.member != member) || (x.known && (x.host != host || x.username != user)) || (x.until != 0 && now >= x.until) { continue }
+                if x.id != id || (x.member != "" && x.member != member) || (x.known && (!same_host(x.host, host) || x.username != user)) || (x.until != 0 && now >= x.until) { continue }
                 x.member = member.clone()
                 m.out.push(Out { way, message: x.message.clone() })
             }
@@ -227,7 +234,7 @@ pub fn Model.half_came(mut m: Model, p: app.pieces.Piece, ask: str, member: str,
     if m.over.any({ o => o.0 == ask }) { return false }
     for x in mut m.pending {
         if x.id != ask { continue }
-        if x.host != p.host || x.username != p.username { return false }
+        if !same_host(x.host, p.host) || x.username != p.username { return false }
         x.wipe()
         x.theirs = .Some(p.totp.twin())
         x.piece = p.id.clone()
@@ -246,7 +253,7 @@ pub fn Model.heard_own(mut m: Model, x: app.link.In, allowed: bool, now: u64, mu
     let id = an_id(x)
     if id.is_empty() { return true }
     if t == "code_ask_fwd" {
-        let (.Some(host), .Some(user)) = (app.browse.site(x.maybe("host") ?? ""), x.maybe("username")) else { return true }
+        let (.Some(host), .Some(user)) = (host_of(x.maybe("host") ?? ""), x.maybe("username")) else { return true }
         let member = app.link.clean(x.maybe("member") ?? "")
         let left = std.num.min(LIFE, app.beside.number(x, "left"))
         if !allowed || left <= 1 || user.char_count() > 512 || member.is_empty() || m.pending.len() >= 64 || m.over.any({ o => o.0 == id }) || m.pending.any({ p => p.id == id }) { return true }
