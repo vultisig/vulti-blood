@@ -470,7 +470,6 @@ late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/
 late passcode: a new key beside the vault here opens the way for another~app/own_keys.blood~s/(app.device_keys.vault_here() || (app.device.Disk.vaults/((app.device.Disk.vaults/~a new key beside a vault, here or
 late passcode: a new key beside the other place's vault opens the way for another~app/own_keys.blood~s/ || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0)/)/~a new key beside a vault, here or
 late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
-empty notes: the name over them stands in them too~app/screens/fields.blood~s/^    let said = if leading { prompt } else { hint }$/    let said = prompt/~empty notes say their name once
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
 a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first
@@ -681,6 +680,7 @@ unread folder: the slots count as none~app/core/stored.blood~s/checked_names("sl
 unread folder: the changed slot is written alone~app/core/stored.blood~s/checked_names("slots") ?? { return false }/names("slots")/~slots that cannot be listed
 unread folder: a device with no vault~app/core/stored.blood~s/let \.Some(all) = app\.device\.Disk\.checked_names("slots") else { return false }/let all = app.device.Disk.names("slots")/~slots that cannot be listed
 unread folder: Delete vault says nothing of it~app/core/stored.blood~s/^    if !listed { fail unread() }$//~Delete vault from the decoy
+empty notes: the name over them stands in them too~app/screens/fields.blood~s/^    let said = if leading { prompt } else { hint }$/    let said = prompt/~empty notes say their name once
 Delete vault: what waits and the files are not looked at again~app/core/stored.blood~s/, (app\.inbox\.FOLDER\.clone(), waiting), ("blobs", blobs)\]/]/~Delete vault from the decoy
 unread folder: a folder of the disk that cannot be listed is empty~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if !stands(root) { return .None }/~a folder of a real disk
 unread folder: a folder that is not there cannot be listed~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if true { return .None }/~a folder of a real disk
