@@ -40,19 +40,21 @@ git -C "$VULTI" cat-file -e "$TAG^{commit}" 2> /dev/null || git -C "$VULTI" fetc
 clone=$VULTI
 kit_sum() { (cd "$1" && find . -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) | shasum -a 256 | cut -c1-64; }
 # ---- the core of 26.9's watch app, from its tag: for both kinds of watch, or not at all. The same for every set of names.
-kit=${WATCH_KIT:-$W/watch-core-26.9/bindings/ios/VultiFFI.xcframework}
+kit=${WATCH_KIT:-$W/watch-core-26.9-mapped/bindings/ios/VultiFFI.xcframework}
 if [ -z "${WATCH_KIT:-}" ] && [ ! -d "$kit" ]; then
     [ ! -f "$HOME/.cargo/env" ] || . "$HOME/.cargo/env"
     command -v rustup > /dev/null || die "rustup is not on the PATH"
     [ -d "$(rustc --print sysroot)/lib/rustlib/src/rust/library/std" ] || die "rust-src is not installed (rustup component add rust-src): without it there is no app for Series 6 to 8, SE 2 and Ultra"
-    rm -rf "${W:?}/watch-core-26.9"; git clone -q --no-checkout "$clone" "$W/watch-core-26.9"; git -C "$W/watch-core-26.9" checkout -q --detach $TAG
+    rm -rf "${W:?}/watch-core-26.9-mapped"; git clone -q --no-checkout "$clone" "$W/watch-core-26.9-mapped"; git -C "$W/watch-core-26.9-mapped" checkout -q --detach $TAG
     echo "iphone-release: 26.9's core, once: some minutes, $W/watch-core.txt"
-    (cd "$W/watch-core-26.9" && sh scripts/build-ios.sh) > "$W/watch-core.txt" 2>&1 || { tail -20 "$W/watch-core.txt" >&2; rm -rf "$kit"; die "26.9's core was not built"; }
+    # No person's folder is to be read in it: where the sources lay gets a neutral name. Of two that fit the later one counts.
+    (cd "$W/watch-core-26.9-mapped" && s=$(printf '\037') && export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/build/own$s--remap-path-prefix=$PWD=/build/vulti$s--remap-path-prefix=$(pwd -P)=/build/vulti$s--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/build/cargo$s--remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/build/rustup$s--remap-path-prefix=$(rustc --print sysroot)/lib/rustlib/src/rust=/build/rust" \
+        && sh scripts/build-ios.sh) > "$W/watch-core.txt" 2>&1 || { tail -20 "$W/watch-core.txt" >&2; rm -rf "$kit"; die "26.9's core was not built"; }
     rustc --version > "$W/watch-core.rustc"; kit_sum "$kit" > "$W/watch-core.sha256"
 fi
 # The core holds the watch's share: it is the one that was made here, or the one that was named, byte for byte.
 want=${WATCH_KIT_SHA256:-$([ -n "${WATCH_KIT:-}" ] || cat "$W/watch-core.sha256" 2> /dev/null || :)}; is=$(kit_sum "$kit")
-[ -n "$want" ] && [ "$is" = "$want" ] || die "the watch's core $kit is $is, not ${want:-known: take $W/watch-core-26.9 away and it is made again}"
+[ -n "$want" ] && [ "$is" = "$want" ] || die "the watch's core $kit is $is, not ${want:-known: take $W/watch-core-26.9-mapped away and it is made again}"
 # ---- 26.9's watch app, with this build's names, version and number, and nothing else changed
 git clone -q --no-checkout "$clone" "$at/watch"; git -C "$at/watch" checkout -q --detach $TAG
 python3 -B "$root/watch/project.py" "$at/watch" --rust

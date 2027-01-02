@@ -56,7 +56,7 @@ if me == "xcodebuild":
     for n, tail in (("VultiAutoFill", ".autofill"), ("VultiShare", ".share")): bundle(app / f"PlugIns/{n}.appex", n + ".plist", ID + tail, n + ".entitlements", b"program", n)
     src = Path("../watch"); key = re.search(r'PasscodeKeychain\(service: "([^"]*)"', (src / "apple/Watch/WatchModel.swift").read_text())[1]
     if wrong == "another key service": key = "org.vulti.blood.watch"
-    body = b"\0/rustc/0\0" + key.encode() + b"\0"; both = [slice_((0x0100000C, 0), (26, 0), body), slice_((0x0200000C, 1), (10, 0), body)]
+    body = b"\0/rustc/0/library/core/src/a.rs\0" + key.encode() + b"\0"; both = [slice_((0x0100000C, 0), (26, 0), body), slice_((0x0200000C, 1), (10, 0), body)]
     if wrong == "no program for the older watches": both = both[:1]
     out, at, rest = struct.pack(">II", 0xCAFEBABE, len(both)), 8 + 20 * len(both), b""
     for s in both: out += struct.pack(">IIIII", *struct.unpack("<II", s[4:12]), at + len(rest), len(s), 0); rest += s

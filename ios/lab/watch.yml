@@ -47,4 +47,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES
         DEAD_CODE_STRIPPING: YES
+        # The linker would write where each object lay, for a debugger: a person's folders. No debug map, so nothing to make a dSYM of.
+        DEBUG_INFORMATION_FORMAT: dwarf
+        OTHER_LDFLAGS: "$(inherited) -Wl,-S"
         ARCHS: ${VB_WATCH_ARCHS}
