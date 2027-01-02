@@ -23,6 +23,13 @@ Keep the device folder at `Library/Application Support/Vulti Blood` and its Keyc
 
 Run the update regression check against a generated project with `python3 ios/lab/test-update.py "$HOME/VultiLabBuild"`. It alters only temporary copies and never connects to a phone.
 
+### Two rights that only some builds have
+
+`names.py` writes them into the copies of `App.entitlements` and `Info.plist`; `sh ios/lab/rights.sh` checks which build gets what, without Xcode. The profile of the app's id has to have each.
+
+- **The links of vulti.org/c** (Associated Domains): only under the released name. The site's file names that app alone, and with it the Camera app opens Vulti at a code.
+- **Joining a Wi-Fi network** (Hotspot Configuration): under the released name; for another id with `VB_WIFI_RIGHT=yes`, once its App ID has the capability. Without it the app has no Join.
+
 ### With the Apple Watch app
 
 Run `watch/drop-in.sh` on a vultisig/vulti checkout at v26.9 with the target `watchos-arm64`, then give that checkout as `VULTI_WATCH`. The project has a fourth target then, VultiWatch, which needs signing and a profile too. `sh ios/lab/check.sh VULTI` checks the project without building it (reports/ios/watch-phone.md).

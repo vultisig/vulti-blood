@@ -2,6 +2,7 @@
 //   press NAME    what VoiceOver would press: the first control of that name    type TEXT    by the keyboard's own way in    until NAME    two minutes at most
 //   touch X Y    a finger down and up there    scroll DY X Y    what is under X Y moves by DY    back    the left edge's swipe, its end
 //   size W H    the view's room, changed while it runs (0 0: the window's again)
+//   link URL    as the Camera app opens the app at a code of Vulti's
 //   shot NAME    run.sh takes the screen's picture    out NAME    run.sh sends the app to the background and brings it back
 //   wait MS    picture    a picture is chosen    choose FILE    one that the app saved    tree    VoiceOver's names, on stderr, without their values: one may be a secret
 //   time ROW / LINE / NAME    LINE is one of the above; how long until NAME is there, looked for at each picture of the screen, and the longest time between two
@@ -119,6 +120,13 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
         [view post:3 bytes:nil];
     } else if ([what isEqualToString:@"choose"]) {
         [view post:4 bytes:[rest dataUsingEncoding:NSUTF8StringEncoding]];
+    } else if ([what isEqualToString:@"link"]) {
+        // As iOS tells the scene of a page's address that the Camera app opened the app at. That iOS does so at all needs the released name and the site's file.
+        NSUserActivity *a = [[NSUserActivity alloc] initWithActivityType:NSUserActivityTypeBrowsingWeb];
+        a.webpageURL = [NSURL URLWithString:rest];
+        UIScene *scene = view.window.windowScene;
+        done = scene.delegate != nil;
+        if (done) [scene.delegate scene:scene continueUserActivity:a];
     } else if ([what isEqualToString:@"touch"]) {
         // A finger down and up at a place, from where BloodView hands it to Blood: UIKit's own way to the view is not walked.
         NSArray<NSString *> *xy = [rest componentsSeparatedByString:@" "];

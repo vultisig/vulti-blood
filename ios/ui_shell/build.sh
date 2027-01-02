@@ -65,7 +65,7 @@ objects=$(cd "$o" && ls ./*.o)
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
 small=$(cat "$root/ios/link-flags"); [ -z "${VB_DEBUG:-}" ] || small=-Wl,-dead_strip
 (cd "$o" && cc -fobjc-arc $small -Wl,-map,"$o/vulti-blood.map" $objects libapp.a $swiftflags $looks -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
-    -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -o "$app/vulti-blood")
+    -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -framework NetworkExtension -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
     if [ -f "$WORDS/en.json" ]; then
@@ -132,6 +132,8 @@ P
 xcrun --sdk "$sdk" actool "$here/Assets.xcassets" --compile "$app" --platform "$sdk" --minimum-deployment-target 17.4 --target-device iphone --app-icon AppIcon --output-partial-info-plist "$o/icons.plist"
 [ -z "$looks" ] || python3 "$root/ios/lab/looks.py" "$app/Info.plist" "$id" || exit 1
 /usr/libexec/PlistBuddy -c "Merge '$o/icons.plist'" "$app/Info.plist"
+# VB_WIFI_RIGHT=yes: Join is on a Wi-Fi network's page, to be looked at. A simulator joins nothing: what iOS says to it stands under the button.
+[ "${VB_WIFI_RIGHT:-}" != yes ] || /usr/libexec/PlistBuddy -c "Add :VultiJoinsWifi string yes" "$app/Info.plist"
 plutil -lint "$app/Info.plist" >/dev/null
 # What iOS does not have, or does not want named.
 xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"

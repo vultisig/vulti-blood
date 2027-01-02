@@ -237,6 +237,7 @@ fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     look_page(mut s)
     eye_turn(mut s)
     join_turn(mut s)
+    take_code_link(mut s)
     phone_turn(mut s)
     app.exchange.turn(mut s)
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
@@ -311,6 +312,8 @@ pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.dev
     s.settle()
     if s.saving() || !s.dropped.is_empty() { s.wait_out(); s.give_up_save() }
     s.close()
+    std.text.zeroize(mut s.items.code_link)
+    s.items.code_link = ""
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
     s.hand_out()

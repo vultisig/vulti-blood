@@ -62,7 +62,7 @@ pub enum Job {
     /// Failed. The token is spent either way.
     Exchange { token: Vec<u8> }
     /// Joins a Wi-Fi network; no password: an open one. Yes once it is connected; else Text, why not: words of the app's tables, and after a line feed what stands
-    /// in for their {0}, if anything does. Up to twenty seconds. `password` is wiped here. Where `Now.Joins` says so; never on a Mac.
+    /// in for their {0}, if anything does. On a phone the system asks first: Cancelled, and Text as it is to be said. Up to twenty seconds, or as long as the person takes. `password` is wiped here. Where `Now.Joins` says so; never on a Mac.
     Join { ssid: str, password: str }
     /// Touch ID or the password: Allowed or No.
     Touch { reason: str }
