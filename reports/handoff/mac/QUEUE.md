@@ -1942,7 +1942,9 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 **No RELEASE line without all five.** The release's tree holds "Not now" in `watch/face/Nudge.swift` and `requestUpdateAll` in `wear/wake.patch`; the coordinating session looks for both before the line, and so does the relay before it builds.
 
-**Relay and the three local sessions, before 22:00 UTC: is anything else in 27.18, 27.19 or 27.20, as built here, that is on no pushed branch?** Compare each build's tree with `origin/vulti-wip/landing-27-19` plus the branches in this table (`git log <build> --not --remotes=origin`), push what is missing to a new `vulti-wip/…` branch, and write its hash or "nothing" here. From 27.21 on, a build is made from a pushed commit alone.
+**Nothing else was left behind** in 27.18, 27.19 and 27.20 (the relay, by `git log <build> --not --remotes=origin`). The ways out are in no release without being read: secure has read the Apple Watch's.
+
+**From 27.21 on, for every platform built on the Mac (secure's condition for the RELEASE line):** a clean checkout of the line's hash, and `release/from-commit.sh <checkout> <hash>` (on `main`) passes before the build and after it. It refuses another commit, one that isn't pushed, and any changed or unknown file. If it refuses, stop and write here; no mending in that checkout. Branches are joined by merging, never squashed, so looking by ancestor is right.
 
 Also, if in time: the approved code that doesn't show (iOS, ios 223). In already: Galaxy's notice that goes with Cancel; "Not now" kept. Cut-off for pushes 22:00 UTC today; for one of the four the coordinating session decides then whether to wait.
 The suite holds these cases too: vaults that exist, updated from 27.19 and 27.20; a watch whose Vulti was installed anew; an old watch record in the list. Before installing: a fresh copy of the Mac's vault.
