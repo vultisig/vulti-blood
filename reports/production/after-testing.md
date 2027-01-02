@@ -88,3 +88,5 @@ A watch that was removed on a device opens nothing any more, as in the released 
 - **Android, the app switcher opened straight from the app shows the live page, a revealed password with it** (test builds, where screenshots are allowed; by way of the home screen the card is empty). Hide what is revealed when the window loses focus; screenshots stay allowed. 27.10.
 
 - **iPhone's scanner** (27.10): `CameraView`'s `.Failed` is ignored in `camera_came`: a black page without a word; say it and give Try again. And the preview layer is made on the main thread for a session that runs already: seen to stand still in a simulator with a stand-in camera; make it off the main thread or before the start.
+
+- **Before an Android package goes to other people:** installing over the earlier app has been run on emulators of Android 14 and 16 alone. Android 12, 13 and 15: run it there, or keep them out by the package's own limit (`minSdkVersion`, 31 today). To be settled by the release session with secure when a version for others is chosen.
