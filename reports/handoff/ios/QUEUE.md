@@ -1391,3 +1391,12 @@ simulator, iPhone-like build, test vault; once each.
 - **Fault: "Delete CSV" does not delete.** After the export, "CSV saved", Delete CSV: "Error / Failed", and the file with every password in plain text stays (tried once). The line under it still says to delete it. By the code, not proven: only the path is kept after the window has closed, and `trashItemAtURL` gets a plain file URL of it, without the right to that place (`blood/ui_shell/kept.blood`, `trashed`).
 - **Small:** (1) the app closed between a new key and its backup: the page comes back without "keep both pictures", and "New key checked" with its advice never comes, for `came_from` is only in memory. (2) An empty folder that was there when the automatic backup was written is missing after the restore. (3) An empty new folder alone is no change for the automatic backup.
 - **Not done:** everything on a real iPhone, 93 and 94 (e) with it.
+
+**96, `vulti-wip/csv-away` 8cda76a9c in the simulator (iPhone, iOS 27.2, test vault, made-up logins, real Files windows, no script), 2 January, 06:11 to 06:24. "Delete CSV" deletes.** (a), (c), (d), (f), (g) good, (e) good but for one sentence, (b) not run. Each once.
+- **(a)** Exported into "On My iPhone", Delete CSV: "The CSV is gone."; not in the folder, not in Recently Deleted, no copy in any app's container. The other CSVs there are untouched.
+- **(b)** Not run: no other app with a folder in Files and no iCloud account in the simulator. That is for a real iPhone.
+- **(c)** Imported from Files, Delete CSV: "Deleted", the file is gone, not in Recently Deleted. Small: the line under it still says "A import.csv holds every password in plain text."
+- **(d)** Keep: the file stays, the page says to delete it when done. Locked with the question open (the notice of iOS sent by hand): the file stays, and nothing is asked after the next unlock.
+- **(e)** Moved into another folder: found there and deleted, "The CSV is gone." Deleted by hand in Files, so in Recently Deleted: taken out of there too, "The CSV is gone." Gone altogether (removed from outside): "... is still there. Delete it in Files yourself, also under Recently Deleted." That is not true then, though it errs on the safe side.
+- **(f)** The file made immutable from outside: the sentence with its name, word for word, and the file is there.
+- **(g)** New key, both copies saved and checked, the app ended on the backup page, opened with the new key: "keep both pictures" is there; after the backup "New key checked" with its advice.
