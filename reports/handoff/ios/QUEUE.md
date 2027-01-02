@@ -718,6 +718,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 103. **99 (b), NEW HEAD: `vulti-wip/watch-place-27-6`, `74d067a48baba9918c56b17e063d295cdbd9823c`; go on with the BUILD from it, FIRST in line.** The app is still that of `60619c3ce`; the script checks it. The two id guards are mended, shut both ways, and a third behind them (`ios/ext/build.sh:92`). The security session reads this head meanwhile: building and signing may start, **its yes is here (05:53 UTC)**; an install still waits for 97's "green", 98's runs and the owner. Changed for whoever runs it: `OLD=<the kept, signed 26.9 .app>` is needed now; set neither WATCH_KIT nor WATCH_KIT_SHA256; if it says "take $W/watch-core-26.9 away", do that, it is made again; get-task-allow is printed for all four. Any further stop: its last ten lines here, nothing worked round.
 
+104. **Notice probe for the Apple Watch, after 99 and 98 (it holds neither up).** `vulti-wip/watch-notice-probe`, `cee234b1bcb9834f566193fbe282746ee8464c09`, all steps in `watch/notice-probe/README.md`; an app of its own, no vault, no key. Now: `sh watch/notice-probe/build.sh sim $HOME/notice-sim`: does it compile (mend a line or two, say which), and does A show on the simulated watch? B is not to be judged in simulators. Then stop and write "probe compiles" here: the device part registers four ids and two devices with the test team and waits for the owner's yes in your session.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
