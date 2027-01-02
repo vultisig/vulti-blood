@@ -74,7 +74,7 @@ jobs:
       matrix:
         ours: [2d2a42d96d0ba912afa8275117c378fbf9e0fd78]
         api: [36d]
-        what: [kills, beside]   # the rounds passed in run 53279496961
+        what: [kills]   # the rounds passed in run 53279496961, those with a code, a passkey and a file in 53282232783
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }

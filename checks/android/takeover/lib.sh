@@ -7,15 +7,22 @@ a() { timeout "${T:-120}" "$ADB" "$@" < /dev/null; }; sh_() { a shell "$@" 2> /d
 # The emulator's own graphics fall now and then when an app that draws is killed (its log: "Failed to find ColorBuffer"). That is no finding about an app: the same device is
 # started again (AGAIN, a command), `fell` counts it, and what was under way is done once more. Without AGAIN, or past 12 times, the run ends there and says so.
 fell=0
-alive() { for _ in 1 2 3; do [ "$(sh_ echo here)" = here ] && return 0; "$ADB" reconnect offline > /dev/null 2>&1; sleep 5; done
-    fell=$((fell + 1)); [ -n "${AGAIN:-}" ] && [ $fell -le 12 ] || { say "THE EMULATOR IS GONE: nothing after this counts, and $bad WRONG before it"; exit 3; }
-    say "the emulator fell ($fell): started again"; pkill -9 -f qemu-system || :; sleep 3; rm -f "${AVD_LOCKS:-/nowhere}"/*.lock; $AGAIN > "$S/again" 2>&1 || { tail -5 "$S/again"; say "THE EMULATOR DOES NOT COME BACK: $bad WRONG before it"; exit 3; }
-    a root > /dev/null; sleep 3; a wait-for-device; sleep 8; open_; [ "$(sh_ settings get global airplane_mode_on)" = 1 ] || { echo "the network is not cut"; exit 1; }; }
+booted() { sh_ cat /proc/sys/kernel/random/boot_id; }
+alive() { # the same boot of the same device, and root: after a reset of its own it answers, but shows nobody the app's files
+    for _ in 1 2 3; do [ "$(sh_ id -u)" = 0 ] && [ "$(booted)" = "$boot" ] && return 0; now_=$(booted); [ -z "$now_" ] || [ "$now_" = "$boot" ] || break; "$ADB" reconnect offline > /dev/null 2>&1; sleep 4; done
+    fell=$((fell + 1)); [ $fell -le 15 ] || { say "THE EMULATOR DOES NOT HOLD: nothing after this counts, and $bad WRONG before it"; exit 3; }
+    if [ -n "$(booted)" ]; then say "the emulator has started itself anew ($fell)"
+    else [ -n "${AGAIN:-}" ] || { say "THE EMULATOR IS GONE: nothing after this counts, and $bad WRONG before it"; exit 3; }
+        say "the emulator fell ($fell): started again"; pkill -9 -f qemu-system || :; sleep 3; rm -f "${AVD_LOCKS:-/nowhere}"/*.lock; $AGAIN > "$S/again" 2>&1 || { tail -5 "$S/again"; say "THE EMULATOR DOES NOT COME BACK: $bad WRONG before it"; exit 3; }; fi
+    for _ in $(seq 60); do [ "$(sh_ getprop sys.boot_completed)" = 1 ] && break; sleep 3; done; sleep 8; a root > /dev/null; sleep 3; a wait-for-device; open_; sleep 5
+    for _ in $(seq 20); do sh_ "ls $R/no_backup/vulti/homes" | grep -q 0 && break; sleep 2; done; boot=$(booted)
+    [ "$(sh_ id -u)" = 0 ] && [ "$(sh_ settings get global airplane_mode_on)" = 1 ] || { echo "no root, or the network is not cut"; exit 1; }
+    store files-r; say "after it $(wc -l < "$S/files-r") files lie in the app's folder$([ ! -s "$S/theirs" ] || echo ", of 26.9's $(grep -cxFf "$S/theirs" <(cut -c67- "$S/files-r")) of $(wc -l < "$S/theirs")")"; }
 ready() {
     a root > /dev/null; sleep 3; a wait-for-device; [ "$(sh_ id -u)" = 0 ] || { echo "no root shell"; exit 1; }
     sh_ 'cmd connectivity airplane-mode enable; svc wifi disable; svc data disable; settings put system screen_off_timeout 2147483000; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0' > /dev/null
     [ "$(sh_ settings get global airplane_mode_on)" = 1 ] || { echo "the network is not cut"; exit 1; }
-    sh_ 'locksettings set-pin 1234' ; a install -r "$W/clip.apk" | tail -1; open_
+    sh_ 'locksettings set-pin 1234' ; a install -r "$W/clip.apk" | tail -1; open_; boot=$(booted)
 }
 open_() { for _ in 1 2 3 4 5 6; do # past the lock screen
     sh_ 'dumpsys window' | grep -qE '(isKeyguardShowing|mShowingLockscreen|KeyguardShowing)=true' || return 0
