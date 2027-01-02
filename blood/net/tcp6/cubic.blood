@@ -65,6 +65,8 @@ priv fn epoch(mut c: Conn, now: u64) {
 
 /// Something was lost: `ssthresh` for it. The caller sets the window.
 priv fn loss(mut c: Conn, now: u64) {
+    // The window from before a small one asked how long the way is does not come back after this (`emptied`).
+    c.asks = 0
     c.quick = std.num.min(c.quick, c.srtt)
     // Not as the window was tried wider, and the way was no longer: a packet that got lost, and no word on how much fits.
     c.calm = if !relayed(c) && c.ssthresh != NEVER && c.srtt <= c.quick * 9 / 8 { 1 } else if c.cwnd < c.lost_at + c.lost_at / 2 { std.num.min(2 * c.calm, MOST_CALM) } else { CALM }
