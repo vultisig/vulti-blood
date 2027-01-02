@@ -34,10 +34,10 @@ unset UI_TREE EMULATOR TEST_KEYS TEST_BROWSER APP_ID ABI     # UI_REV is build.s
 sh "$vb_root/android/ui_shell/workspace.sh" "$w/ws" > "$w/workspace.log" 2>&1 || { tail -20 "$w/workspace.log" >&2; exit 1; }
 # The same link with its functions' names in it, in work/names, for nobody else (release/named-cc).
 sh "$here/named-ndk.sh" "$N" "$w/ndk"
-half() {     # TARGET NAME [--x86-64]: the library for TARGET as ws/NAME/libapp.so, and its link with names as names/NAME.named
+half() {     # TARGET NAME [--x86-64]: the library for TARGET as ws/NAME/libapp.so, and its link with names as names/NAME/libapp.so.named
     mkdir -p "$w/ws/$2"
     (cd "$w/ws" && VB_NAMES=$w/names ANDROID_NDK_HOME=$w/ndk blood build app --emit cdylib --target "$1" ${VB_PACKAGED:+--strip-blame} -o "$2/libapp.so") > "$w/blood-$2.log" 2>&1 || { tail -30 "$w/blood-$2.log" >&2; exit 1; }
-    n=$w/names/$(sha256sum < "$w/ws/$2/libapp.so" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $2/libapp.so"; python3 "$vb_root/checks/crash/where.py" "$n" "$w/ws/$2/libapp.so"; mv "$n" "$w/names/$2.libapp.so.named"; rm -f "$w"/names/????????????????.named
+    n=$w/names/$(sha256sum < "$w/ws/$2/libapp.so" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $2/libapp.so"; python3 "$vb_root/checks/crash/where.py" "$n" "$w/ws/$2/libapp.so"; mkdir "$w/names/$2"; mv "$n" "$w/names/$2/libapp.so.named"; rm -f "$w"/names/*.named
     python3 "$vb_root/android/ui_shell/tests/native-library.py" "$w/ws/$2/libapp.so" ${3:-} > "$w/native-$2.log" 2>&1 || { cat "$w/native-$2.log" >&2; exit 1; }
 }
 half android-arm64 arm64-v8a; half android-x64 x86_64 --x86-64
