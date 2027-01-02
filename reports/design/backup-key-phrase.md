@@ -30,7 +30,8 @@ in between, it is opened with the picture and goes on at page 2.
 | Windows with Hello | a file under the account's protection | Hello, but asked by *our app*: another program of that account is not held back |
 | Windows without Hello, Linux | nowhere: nothing there asks for the person | the passphrase is typed |
 
-An erased or replaced device is another device.
+An erased or replaced device is another device. The vault's name is typed at a restore as today; the file does not hold it.
+**After any restore** the vault has new keys, as today: a new picture is saved, and a passphrase set, on the same two pages, before it takes anything in.
 
 **3. The passphrase.** The app proposes five words of its own list (2,048 words, 55 bits): at an assumed 10,000 guesses a second per graphics
 card, some 57,000 card-years on average; four words, 28. One's own is allowed: 12 characters or more, not the vault's name, not a common
