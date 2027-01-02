@@ -82,7 +82,8 @@ fn Hub.join_on(mut h: Hub, code: str, mut all: Vec<Conn>) -> Outcome needs { Vul
         if t == "share_removed" {
             // Only a device it knows may end its membership.
             if m.is_some() && !known { return .Failed { why: "unknown device" } }
-            h.store.leave()
+            // As in a session of its own (hub.blood).
+            if m.is_some() { h.store.set_ended(now_s(), false)?; h.forget_opened(); h.see_again() }
             return .NoLongerShared
         }
         reply = h.await(mut all, -1)?
@@ -122,7 +123,9 @@ fn Hub.accept_package(mut h: Hub, p: Package, sealed: [u8], peer: [u8], known: b
     }
     if accept {
         let quick = h.build_shared(p, mut all)?
-        if moving { h.store.leave() }
+        // What is aside and of another vault goes before a new one comes. Of the same, the saves wait on and go to them.
+        let other = if h.store.kept_member() is .Some(x) { m.is_none() && x.mark != p.mark } else { false }
+        if moving || other { h.store.leave() }
         h.store.accept(p, sealed, quick, h.key)?
     }
     if is_tc(tc) { try { h.store.remember_tc(peer, tc.clone(), 0)? } catch { Oops { .. } => {} } }

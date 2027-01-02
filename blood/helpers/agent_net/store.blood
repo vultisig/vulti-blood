@@ -96,6 +96,9 @@ pub struct Member {
     id: str, from: str, seq: i64, key: std.bytes.Bytes, roster: Vec<(i64, std.bytes.Bytes)>, mark: str, owner: Option<i64>, version: i64,
     /// The owner devices' tailcat addresses and since when: kept, not dialed here.
     tcs: Vec<(i64, str)>, at: Vec<(i64, i64)>,
+    /// When one of the owner's devices said that it is ended, 0: none did. All of it is aside from then on, and nothing gone: the word may be wrong. And whether one said
+    /// since then that it has nothing for this agent. (The app's: core/member.blood.)
+    ended: i64, none: bool,
 }
 
 /// The same device: the same P-256 key (the first 65 bytes).
@@ -154,7 +157,7 @@ fn Member.parse(b: [u8]) -> Option<Member> {
     }
     .Some(Member {
         id: str_of(o.get("member"))?, from: str_of(o.get("from"))?, seq: loose(o.get("seq")) ?? 0, key: unb64(str_of(o.get("key"))?)?, roster,
-        mark: str_of(o.get("mark"))?, owner: loose(o.get("owner")), version: loose(o.get("version")) ?? 0, tcs: tcs_of(o.get("tcs")),
+        mark: str_of(o.get("mark"))?, owner: loose(o.get("owner")), version: loose(o.get("version")) ?? 0, ended: loose(o.get("ended")) ?? 0, none: o.get("ended_none") is .Some(x) && std.bytes.eq(x.raw(), "true"), tcs: tcs_of(o.get("tcs")),
         at: at_of(o.get("tcs_at")),
     })
 }
@@ -171,6 +174,7 @@ fn Member.bytes(m: Member) -> std.bytes.Bytes {
     j.raw("roster", (move r).end())
     if m.owner is .Some(uid) { j.int("owner", uid) }
     if m.version > 0 { j.int("version", m.version) }
+    if m.ended > 0 { j.int("ended", m.ended); if m.none { j.raw("ended_none", "true") } }
     if !m.tcs.is_empty() {
         let (t, a) = (Json.new(), Json.new())
         let dated = false
@@ -239,10 +243,23 @@ fn Store.ensure_slots(s: Store) needs { Vulti, std.os.Libc } fails { Oops } {
     try { std.os.rename(tmp, s.path("slots"))? } catch { std.os.Errno { .. } => fail cannot(s.path("slots")) }
 }
 
-fn Store.is_member(s: Store) -> bool needs { std.os.Libc } { s.read("member.json").is_some() }
+/// Not while it is aside: whoever looks up, lists, saves or joins goes by this or by `member`.
+fn Store.is_member(s: Store) -> bool needs { std.os.Libc } { s.read("member.json").is_some() && !s.is_aside() }
 
 /// `.None` too when the file is not as it should be.
-fn Store.member(s: Store) -> Option<Member> needs { std.os.Libc } { Member.parse(s.read("member.json")?) }
+fn Store.member(s: Store) -> Option<Member> needs { std.os.Libc } { let m = s.kept_member()?; if m.ended > 0 { .None } else { .Some(m) } }
+
+/// The one there is, aside too: for the sessions with the owner's devices, which are asked again.
+fn Store.kept_member(s: Store) -> Option<Member> needs { std.os.Libc } { Member.parse(s.read("member.json")?) }
+fn Store.is_aside(s: Store) -> bool needs { std.os.Libc } { if s.kept_member() is .Some(m) { m.ended > 0 } else { false } }
+fn Store.set_ended(s: Store, at: i64, none: bool) needs { Vulti, std.os.Libc } fails { Oops } { let m = s.kept_member() ?? return; m.ended = at; m.none = none; s.write("member.json", m.bytes())? }
+/// Nobody said it a second time, and its time is over: a day, if one of the owner's devices had nothing for it since, else a week. A clock that was set back starts it anew.
+fn Store.aside_over(s: Store, now: i64) -> bool needs { Vulti, std.os.Libc } {
+    let m = s.kept_member() ?? return false
+    if m.ended <= 0 { return false }
+    if now < m.ended { try { s.set_ended(if now > 0 { now } else { 1 }, m.none)? } catch { Oops { .. } => {} }; return false }
+    now - m.ended >= (if m.none { 86400 } else { 604800 })
+}
 
 fn Store.vault(s: Store) -> Option<std.bytes.Bytes> needs { std.os.Libc } { if s.is_member() { s.read("member/main.vault") } else { .None } }
 
@@ -378,7 +395,7 @@ fn Store.accept(s: Store, p: Package, sealed: [u8], quick: [u8], key: [u8]) need
     }
     let m = Member {
         id: p.member.clone(), from: p.from.clone(), seq: p.seq, key: copy(key), roster: p.roster.clone(), mark: p.mark.clone(), owner: .None,
-        version: p.version, tcs: [], at: [],
+        version: p.version, tcs: [], at: [], ended: 0, none: false,
     }
     // The addresses already learned stay, for devices whose key did not change.
     if s.member() is .Some(old) {
@@ -393,8 +410,8 @@ fn Store.accept(s: Store, p: Package, sealed: [u8], quick: [u8], key: [u8]) need
 }
 
 fn Store.leave(s: Store) needs { Vulti, std.os.Libc } {
-    if !s.is_member() { return }
-    let vault = s.vault()
+    if s.read("member.json").is_none() { return }
+    let vault = s.read("member/main.vault")
     s.remove("member.json")
     if vault is .Some(v) {
         let mark = vault_mark(v)
@@ -410,7 +427,7 @@ fn Store.leave(s: Store) needs { Vulti, std.os.Libc } {
 
 /// The owner device `who`'s own address, as it sent it: the current one.
 fn Store.remember_tc(s: Store, who: [u8], move tc: str, at: i64) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
-    let m = s.member() ?? return
+    let m = s.kept_member() ?? return
     let id = m.id_of(who)
     let known = get_id(m.at, id) ?? 0
     if id == 0 || (m.tc(id) == tc && (at <= 0 || known == at)) { return }
@@ -421,7 +438,7 @@ fn Store.remember_tc(s: Store, who: [u8], move tc: str, at: i64) needs { Vulti, 
 
 /// The others' addresses as an owner device knows them: only a later one replaces one.
 fn Store.learn_tcs(s: Store, o: agent.sjson.Val) needs { Vulti, std.os.Libc } fails { Oops } {
-    let m = s.member() ?? return
+    let m = s.kept_member() ?? return
     let (tcs, at) = (tcs_of(o.get("tcs")), at_of(o.get("tcs_at")))
     let changed = false
     for (id, tc) in tcs {
