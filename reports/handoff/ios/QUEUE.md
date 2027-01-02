@@ -923,6 +923,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 193. **Get's card follows the locked page's rule** (`ux.md`, "The locked page names no watch"): "Unlock" and "Asking…" alike for every vault before the check, no "{watch}" in them; the name once the vault is open. The Android agent has the two lines in `split_codes.blood`.
 
+194. **The complication as a step of setting up: in `ux.md` now, 27.17,** the Apple Watch session writes the watch's half and the phone's words with the networking session. 27.16 doesn't wait: the Apple Watch's press isn't in it. What the run with the complication back on the face shows, and a second road if Apple has one: here, in lines.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
