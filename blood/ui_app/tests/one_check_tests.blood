@@ -2,7 +2,7 @@
 namespace app.one_check_tests
 
 const T0: u64 = 1766700000
-const NAME: str = "blood test one"
+const NAME: str = "blood test three"
 
 /// How often the person was asked.
 fn asked(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> u64 { k.with_mutex { mut x => x.checks } }
@@ -65,10 +65,10 @@ test "a backup by hand, a private SSH key and Delete vault ask nothing, as in th
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.backup_tests.stage()?
         let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
-        fields.insert("private_key", "made up")
-        fields.insert("public_key", "ssh-ed25519 AAAAC3 made@up")
+        fields.insert("private_key", "made up".clone())
+        fields.insert("public_key", "ssh-ed25519 AAAAC3 made@up".clone())
         let e = vault.entry.Entry { id: "0a77", created_at: T0, updated_at: T0, item: .Some(vault.entry.Item { kind: item.SSH, title: "Made up", fields: move fields, folder: "" }) }
-        provide { app.device.Memory(t.f) } { t.w.s.open.save(move e, T0 + 90)? }
+        provide { app.device.Memory(t.f) } { t.w.s.open.save(e, T0 + 90)? }
         t.w.s.fill()
         t.turn(100)
         let n = asked(t.k)
@@ -95,7 +95,7 @@ test "Settings and a login's password ask nothing; the vault's name asks once in
         let t = app.backup_tests.stage()?
         t.turn(100)
         let n = asked(t.k)
-        for p in [app.Page.Settings, .Sharing { page: .Backup }, .Sharing { page: .Rename }] { t.w.s.path = [p]; t.turn(100) }
+        for p in [app.Page.Settings, .Sharing { page: .Backup }, .Sharing { page: .Rename }] { t.w.s.path = [p.clone()]; t.turn(100) }
         let id = ""
         for e in t.w.s.open.contents.entries { if !e.password.is_empty() { id = e.id.clone() } }
         t.w.s.path = [.Entry { id: id.clone() }]
