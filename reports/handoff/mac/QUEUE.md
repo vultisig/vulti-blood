@@ -1840,6 +1840,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 230. **SHIP, the owner's word just now: "stop being so cautious and get all agents to 10x ship this thing!!! We have backups!!! No more rehearsing!!! Ship!!!"** No more emulator or simulator rounds before an install. Each hash that stands here: build, package check, install OVER the app that is there, next. Kept alone: never uninstall, keep the version before. 27.10 (`99dccc3f2`) goes on everything that can take it now; 27.11 closes this minute and its hash follows.
 
+231. **27.11 (5411) is `0bd724ece51dee022fe37a3bd06eeeb6ff1bc3f1`** (`vulti-wip/landing-27-11`): 27.10, the iPhone's and the watches' link mends, Galaxy Watch's false "Declined", `apk.sh`'s refusal out. **Build, package check, install.** 27.12 follows with the iPhone's watch time.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
