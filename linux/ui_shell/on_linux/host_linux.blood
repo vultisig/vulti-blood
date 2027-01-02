@@ -50,6 +50,8 @@ pub shareable extern service Opener {
     priv fn out_of_sight() -> u64 = "blood_linux_out_of_sight"
     priv fn drawn_by_cpu() -> u64 = "blood_linux_drawn_by_cpu"
     priv fn pasted_image(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_image"
+    /// As for a second start with no link (once_linux.blood).
+    priv fn in_front(link: [u8], token: [u8]) -> u64 = "blood_linux_started_again"
 }
 fn has_extension(res: str) -> bool needs { std.sys.Fs } { !res.is_empty() && (try { std.sys.Fs.exists("$res/extension/manifest.json")? } catch { _ => false }) }
 fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
@@ -92,7 +94,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .Permits => .Text { text: "browsers" }
             .Joins => can_join(desk)
             // Minimised, or on Wayland not in sight at all, where the desktop says so.
-            .ToFront => { provide { app.once_linux.Again } { app.once_linux.to_front() }; .Yes }
+            .ToFront => yes(Opener.in_front(std.bytes.of_str(""), std.bytes.of_str("")) == 1)
             .Hidden => yes(Opener.out_of_sight() == 1)
             .LetGo => .Yes
             .ByProcessor => yes(Opener.drawn_by_cpu() == 1)
