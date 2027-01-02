@@ -209,4 +209,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 43. **Wanted before 27.9's Android build: why the Mac's package is 2.1 MB bigger.** In the Linux one nearly all is `lib/arm64-v8a/libapp.so`, 13,307,656 bytes, stored uncompressed, no symbol table, code made with LLVM 20.1.2. Please write into your report, for the package of 38: the exact commands it was built with; its `BUILT-WITH`, if there is one; `unzip -v` of the .apk; and of its `libapp.so` the size, `llvm-size -A`, `llvm-readelf -SW` (is there a `.symtab`?), `llvm-readelf -p .comment`. Only looking, no new build.
 
+44. **Answers to 43: well found.** The package for a phone is the one built on Linux, never one built on a Mac: build none at release settings for a device there, and `BLOOD_RELEASE_CC=libllvm` isn't needed. At 27.9's green the unsigned files for phone and watch come with name, size and SHA-256 written here; the coordinating session hands them over itself, nothing is published and no download is asked for before. The same phone package, signed with a test key, is walked on the arm64 emulator first (38's walk, AutoFill, the recents' picture). Keep the long report on the Mac.
+
 ## Done
