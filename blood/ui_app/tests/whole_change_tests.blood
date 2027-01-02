@@ -234,28 +234,29 @@ test "a locked device sends what is retired behind all records" {
     } catch { e => why(e) } }
 }
 
-// 3 tests and not one: together they took as long as a test may, or longer.
-fn came_locked(save: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
+// 6 tests and not one: together they took as long as a test may, or longer.
+fn came_locked(save: str, whole: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
     try {
-        for whole in [true, false] {
-            let (t, had, _link) = changed(3, save)?
-            errdefer app.auto_tests.Three.end(move t)
-            let parts = in_log_order(t.a, had, 1 << 19)?
-            provide { app.link.Wire(t.wire, "Phone B") } { t.b.w.s.hang_up("bye") }
-            app.adding_tests.lock(mut t.b, t.wire)
-            app.adding_tests.lock(mut t.c, t.wire)
-            let n = if whole { parts.len() } else { 1 }
-            for p in parts[0..n] { assert provide { app.device.Memory(t.b.f) } { app.beside.take_records(p) } > 0 }
-            assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
-            let (short, again, wait) = (missing(t.b), ambers(t.b), pending(t.b))
-            if short != 0 || whole && (again, wait) != (0u64, 0u64) || !whole && !has_save(t.b) { std.sys.Stdio.eprintln("$save, whole $whole: missing $short, of it $again, waiting $wait"); assert false }
-            t.end()
-        }
+        let (t, had, _link) = changed(3, save)?
+        errdefer app.auto_tests.Three.end(move t)
+        let parts = in_log_order(t.a, had, 1 << 19)?
+        provide { app.link.Wire(t.wire, "Phone B") } { t.b.w.s.hang_up("bye") }
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        let n = if whole { parts.len() } else { 1 }
+        for p in parts[0..n] { assert provide { app.device.Memory(t.b.f) } { app.beside.take_records(p) } > 0 }
+        assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
+        let (short, again, wait) = (missing(t.b), ambers(t.b), pending(t.b))
+        if short != 0 || whole && (again, wait) != (0u64, 0u64) || !whole && !has_save(t.b) { std.sys.Stdio.eprintln("$save, whole $whole: missing $short, of it $again, waiting $wait"); assert false }
+        t.end()
     } catch { e => why(e) }
 }
-test "a long change came whole while the vault was locked: a save that was settled and its login, deleted, are not there at the unlock; of its first part alone every login is there; update" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("update") } }
-test "a long change came whole while the vault was locked; edit" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("edit") } }
-test "a long change came whole while the vault was locked; discard" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("discard") } }
+test "a long change came whole while the vault was locked: a save that was settled and its login, deleted, are not there at the unlock; of its first part alone every login is there; update, whole" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("update", true) } }
+test "a long change came whole while the vault was locked; update, its first part" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("update", false) } }
+test "a long change came whole while the vault was locked; edit, whole" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("edit", true) } }
+test "a long change came whole while the vault was locked; edit, its first part" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("edit", false) } }
+test "a long change came whole while the vault was locked; discard, whole" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("discard", true) } }
+test "a long change came whole while the vault was locked; discard, its first part" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { came_locked("discard", false) } }
 
 test "a locked device sends its parts marked, and the open one that gets them reads when the last has come" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -347,36 +348,38 @@ fn says(mut t: app.auto_tests.Three, mut link: app.Flow, p: [u8], more: u64, las
     b_waits(mut t, seconds)
 }
 
-// 2 tests and not one: together they took longer than a test may on a slow machine.
-fn slowly(save: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
+// 6 tests and not one: together they took as long as a test may, or longer.
+fn slowly(save: str, apart: u64, all_come: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
     try {
-        for (apart, all_come) in [(8u64, false), (15, true), (25, true)] {
-            let (t, had, link) = changed(2, save)?
-            errdefer app.auto_tests.Three.end(move t)
-            let l = move link
-            let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true)?
-            assert parts.len() > 2
-            let asked = t.b.w.s.flow.sketches.asked
-            for i in 0..parts.len() - 1 {
-                says(mut t, mut l, parts[i], app.aside.OPEN, false, apart)?
-                assert t.b.w.s.is_half() && has_save(t.b) && missing(t.b) == 0 && t.b.w.s.flow.early.asked == 0
-            }
-            if all_come {
-                says(mut t, mut l, parts[parts.len() - 1], 0, true, 2)?
-                assert ambers(t.b) == 0 && pending(t.b) == 0 && new_ones(t.b) == MANY
-            } else {
-                b_waits(mut t, 29 - apart)
-                assert t.b.w.s.is_half() && has_save(t.b)
-                b_waits(mut t, 3)
-                assert has_save(t.b)
-            }
-            assert !t.b.w.s.is_half() && missing(t.b) == 0 && t.b.w.s.flow.sketches.asked == asked
-            t.end()
+        let (t, had, link) = changed(2, save)?
+        errdefer app.auto_tests.Three.end(move t)
+        let l = move link
+        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true)?
+        assert parts.len() > 2
+        let asked = t.b.w.s.flow.sketches.asked
+        for i in 0..parts.len() - 1 {
+            says(mut t, mut l, parts[i], app.aside.OPEN, false, apart)?
+            assert t.b.w.s.is_half() && has_save(t.b) && missing(t.b) == 0 && t.b.w.s.flow.early.asked == 0
         }
+        if all_come {
+            says(mut t, mut l, parts[parts.len() - 1], 0, true, 2)?
+            assert ambers(t.b) == 0 && pending(t.b) == 0 && new_ones(t.b) == MANY
+        } else {
+            b_waits(mut t, 29 - apart)
+            assert t.b.w.s.is_half() && has_save(t.b)
+            b_waits(mut t, 3)
+            assert has_save(t.b)
+        }
+        assert !t.b.w.s.is_half() && missing(t.b) == 0 && t.b.w.s.flow.sketches.asked == asked
+        t.end()
     } catch { e => why(e) }
 }
-test "marked parts that come slowly: the run ends with the last, and nobody asks; when nothing has come for half a minute it ends without it; update" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("update") } }
-test "marked parts that come slowly; discard" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("discard") } }
+test "marked parts that come slowly: the run ends with the last, and nobody asks; when nothing has come for half a minute it ends without it; update, 8 s apart and the last does not come" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("update", 8, false) } }
+test "marked parts that come slowly; update, 15 s apart" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("update", 15, true) } }
+test "marked parts that come slowly; update, 25 s apart" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("update", 25, true) } }
+test "marked parts that come slowly; discard, 8 s apart and the last does not come" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("discard", 8, false) } }
+test "marked parts that come slowly; discard, 15 s apart" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("discard", 15, true) } }
+test "marked parts that come slowly; discard, 25 s apart" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { slowly("discard", 25, true) } }
 
 test "parts that say nothing of those behind them, in the order of the log: what goes past the queue does not end the run; slow ones neither, and it is asked until nothing new comes" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
