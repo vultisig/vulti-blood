@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..00584f5 100644
+index 654f49b..5be213b 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -54,7 +54,7 @@ index 654f49b..00584f5 100644
      })
      init {
          phoneLink.onDeclined = { declined = true }
-@@ -84,8 +90,120 @@ private fun streams() {
+@@ -84,8 +90,127 @@ private fun streams() {
      check(eventually { throws<Exception> { w3.send(mapOf("t" to "again")) } }, "watch link: out of reach, the stream ends")
  }
  
@@ -102,6 +102,13 @@ index 654f49b..00584f5 100644
 +    p.given(); check(!p.silent(t) && kept.values.all { it == 0L }, "wake pace: an unlock or a code that was given sets it back to nothing")
 +    repeat(3) { p.shown(t) }; check(hushed(5 * min), "wake pace: and the first silence is the short one again")
 +    p.opened(); check(!p.silent(t), "wake pace: and so does opening it by hand")
++    repeat(3) { p.shown(t) }
++    t += 5 * min + 24 * hour - 1; p.tidy(t); repeat(3) { p.shown(t) }
++    check(hushed(hour), "wake pace: for a day after a silence the next is the long one")
++    t += hour + 24 * hour; p.tidy(t)
++    check(kept.values.all { it == 0L }, "wake pace: then nothing of it is left")
++    repeat(3) { p.shown(t) }; check(hushed(5 * min), "wake pace: and the short one comes first")
++    p.opened()
 +    p.shown(t); p.shown(t); p.shown(t); p.uncount()
 +    check(!p.silent(t), "wake pace: one that went as the watch was taken off or locked does not count")
 +    p.shown(t); check(p.silent(t), "wake pace: and the next does")
@@ -175,7 +182,7 @@ index 654f49b..00584f5 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +261,269 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +268,269 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -585,10 +592,10 @@ index 89a6871..8abb091 100644
              override fun onScanFailed(code: Int) { Log.w(TAG, "near: no scan ($code)"); heard.countDown() }
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..450a823
+index 0000000..032589b
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,274 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -768,13 +775,14 @@ index 0000000..450a823
 +        return !within(began, AGAIN)
 +    }
 +
-+    /** What no longer holds anything back is not kept: a notice's time after ten minutes, a silence when it is over (that there was one stays: the next is longer), the searches (their count makes the next silence longer) after a day. */
++    /** What no longer holds anything back is not kept: a notice's time after ten minutes, a silence when it is over (when it was stays for a day: the next is longer), the searches (their count makes the next silence longer) after a day. */
 +    fun tidy(now: Long) = synchronized(LOCK) {
 +        fun past(name: String, ms: Long) = keep.get(name).let { it != 0L && now - it !in 0 until ms }
 +        if (past("no1", TEN)) clear("no1")
 +        if (past("no2", TEN)) clear("no2")
 +        if (keep.get("quiet") in 1..now) clear("quiet")
 +        if (keep.get("silent") in 1..now) clear("silent", "silentFor")
++        keep.get("again").let { if (it != 0L && (now - it >= DAY || it - now > HOUR)) clear("again") }
 +        if (past("lost", DAY)) clear("lost", "missed", "quiet")
 +    }
 +
@@ -800,7 +808,7 @@ index 0000000..450a823
 +        val a = keep.get("no1"); val b = keep.get("no2")
 +        if (a != 0L && now - a in 0..TEN) {
 +            val ms = if (keep.get("again") == 0L) FIVE else HOUR
-+            keep.put("silent", now + ms); keep.put("silentFor", ms); keep.put("again", 1)
++            keep.put("silent", now + ms); keep.put("silentFor", ms); keep.put("again", now + ms)
 +            clear("no1", "no2")
 +        } else { keep.put("no1", b); keep.put("no2", now) }
 +    }
