@@ -1,0 +1,32 @@
+# The notice probe (README.md): an app of its own, under ids of its own. Nothing of Vulti is in it.
+name: VultiNotice
+options: { deploymentTarget: { iOS: "18.0", watchOS: "11.0" } }
+settings: { base: { SWIFT_VERSION: "5.0", CODE_SIGN_STYLE: Automatic, DEVELOPMENT_TEAM: "${PROBE_TEAM}", MARKETING_VERSION: "1", CURRENT_PROJECT_VERSION: "1" } }
+targets:
+  VultiNotice:
+    type: application
+    platform: iOS
+    sources: [Phone, Shared]
+    dependencies: [{ target: NoticeLive }, { target: NoticeWatch }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.notice, TARGETED_DEVICE_FAMILY: "1" } }
+    info: { path: made/Phone.plist, properties: { CFBundleDisplayName: Vulti Notice, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), NSSupportsLiveActivities: true, UILaunchScreen: {} } }
+  NoticeLive:
+    type: app-extension
+    platform: iOS
+    sources: [Live, Shared]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.notice.live } }
+    info: { path: made/Live.plist, properties: { CFBundleDisplayName: Vulti Notice, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), NSSupportsLiveActivities: true, NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension } } }
+  NoticeWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch]
+    dependencies: [{ target: NoticeFace }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.notice.watch, SKIP_INSTALL: YES } }
+    # An empty list: a tap on any Live Activity of the iPhone's app opens this one.
+    info: { path: made/Watch.plist, properties: { CFBundleDisplayName: Vulti Notice, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), WKApplication: true, WKCompanionAppBundleIdentifier: org.vulti.blood.notice, WKSupportsLiveActivityLaunchAttributeTypes: [] } }
+  NoticeFace:
+    type: app-extension
+    platform: watchOS
+    sources: [Face]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.notice.watch.face, SKIP_INSTALL: YES } }
+    info: { path: made/Face.plist, properties: { CFBundleDisplayName: Vulti Notice, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension } } }
