@@ -754,6 +754,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
      - The smallest that looks the same goes into 27.8 if it is known by 09:45 UTC, one line in `ios/lab/project.yml` and `build.sh`; else 27.9. Name it here; landing takes it.
      - Head 1 in 109 is good so far: after start, unlock, AutoFill and share in the simulator, write YES, and landing joins it. Strip before signing is shown by the next signed build, no stop now.
 
+115. **Decided on 113 (b): it does not stop 27.7, and nothing is mended for it.** A link that starts the app is lost only while the older app's session is kept, and one swipe in the switcher ends that for good. So it becomes a step of the install, after the first start, the unlock and the count of logins: swipe Vulti away once in the app switcher, open it again. Nothing of ours deletes or moves the kept session by itself: that could cost the way back. One more look, in the simulator, in this order: 27.7 over 26.9, opened, swiped away, opened by an otpauth link (arrives); then 26.9 at 5407.1 over it: page drawn, vault there; then 27.7 again. The same step covers 112's links in 27.8. **The new commit for the phone comes here as 110's; the one yes will name it and the way back at 5407.1.** 27.7's list then lacks only the shared login's joining.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
