@@ -153,4 +153,20 @@ Two apps on one machine, a wire of 8 KB/s and 200 ms to and fro, by a relay, sec
 Files, median of six in ms: by a relay 1 MB at 100 ms 712 and 740, at 300 ms 1800 and 1809; 16 MB 2273 and 2254, 3614 and 3629. Directly 1 MB 690 and 670, 1788 and 1781; 16 MB
 1263 and 1275, 3264 and 3301. The test kind: 1,000 in 232.6, nothing sent twice.
 
-Few runs of each: they show that nothing gets slower, not how much is won. Whether the pause at the change of keys is gone is not in these numbers.
+The change of keys itself, counted in the relay's frames, 1,400 passwords in some 325 s, two changes in each run, one run of each:
+
+| | asked for new keys, before | with it |
+|---|---|---|
+| a sender without the slow-line work | 11 times in 47 s, then 6 in 21 s | 2 times, then once |
+| both sides with it | once, once; answered in 1.1 and 0.9 s | once, once; in 1.3 and 0.9 s |
+
+So it helps where the other side is an older one. With both sides new the sender holds back by itself, and the keys were in time before too.
+
+A long way, 500 passwords at 8 KB/s, seconds: at 1 s to and fro 130.7 and 130.1, at 1.5 s 142.7 and 143.2, at 2 s 166.6 and 167.6. At 2.5 and 4 s the two apps did not meet in nine
+minutes, before or with it. In the simulator, TCP alone, it costs up to a tenth there (4 s: 102 s and 112 s), and 6 % at 1 Mbit/s and 1.2 s: the window comes back up only where a
+round trip is under three seconds.
+
+Few runs of each: they show that nothing gets slower where the apps work at all, not how much is won.
+
+Open, and older than this: no link at 2.5 s to and fro and more; and in the simulator at more than a second to and fro a connection stays at some 64 KB for each round trip, whichever
+side knows of the relay (1 Mbit/s and 1.2 s: 219 s for what the line carries in 90). Why was not looked for. At 0.6 s it is 110 s.
