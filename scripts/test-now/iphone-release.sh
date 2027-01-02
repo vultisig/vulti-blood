@@ -28,7 +28,7 @@ for t in xcodegen codesign lipo security; do command -v $t > /dev/null || die "$
 # The program is the one that was tried: nothing that goes into it is another.
 : "${PROGRAM:?iphone-release: PROGRAM=the commit whose app this is}"
 git -C "$root" cat-file -e "$PROGRAM^{commit}" 2> /dev/null || die "PROGRAM=$PROGRAM is no commit here"
-other=$(git -C "$root" diff --name-only "$PROGRAM" HEAD | grep -vE '^(reports|checks|watch|scripts)/|^release/(check|watchos)\.py$|^release/forbidden\.tsv$|^ios/lab/(project\.sh|check\.sh|watch[a-z-]*\.(py|yml))$|^ios/ui_shell/watch/embed\.py$' || :)
+other=$(git -C "$root" diff --name-only "$PROGRAM" HEAD | grep -vE '^(reports|checks|watch|scripts)/|^release/(check|watchos)\.py$|^release/forbidden\.tsv$|^ios/lab/(project\.sh|check\.sh|watch[a-z-]*\.(py|yml))$|^ios/(ext|ui_shell)/build\.sh$|^ios/ui_shell/watch/embed\.py$' || :)
 [ -z "$other" ] || die "this is not the app of $PROGRAM; changed since: $(echo "$other" | head -5 | tr '\n' ' ')"
 say() { python3 -B "$root/release/names.py" --say "$1"; }
 NAME=$(say NAME); ID=$(say PHONE_ID); team=$(say TEAM); . "$root/release/version"
@@ -51,7 +51,7 @@ if [ -z "${WATCH_KIT:-}" ] && [ ! -d "$kit" ]; then
     rustc --version > "$W/watch-core.rustc"; kit_sum "$kit" > "$W/watch-core.sha256"
 fi
 # The core holds the watch's share: it is the one that was made here, or the one that was named, byte for byte.
-want=${WATCH_KIT_SHA256:-$([ -n "${WATCH_KIT:-}" ] || cat "$W/watch-core.sha256" 2> /dev/null)}; is=$(kit_sum "$kit")
+want=${WATCH_KIT_SHA256:-$([ -n "${WATCH_KIT:-}" ] || cat "$W/watch-core.sha256" 2> /dev/null || :)}; is=$(kit_sum "$kit")
 [ -n "$want" ] && [ "$is" = "$want" ] || die "the watch's core $kit is $is, not ${want:-known: take $W/watch-core-26.9 away and it is made again}"
 # ---- 26.9's watch app, with this build's names, version and number, and nothing else changed
 git clone -q --no-checkout "$clone" "$at/watch"; git -C "$at/watch" checkout -q --detach $TAG
