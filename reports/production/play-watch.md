@@ -27,16 +27,16 @@ owner's own word; unsigned. What is packaged today has the id `org.vulti.blood` 
 
 | Check | Phone 27.14 (`15e70a492`, id `org.vulti.blood`) | Watch | The pair, 27.16 |
 |---|---|---|---|
-| SHA-256 of the bundle | `af6de5a1c099146f97d86ab30305d6ba1d4cc7e41ef2ccee1fa2aa846c787dc9` | asked of the Wear session | open |
+| SHA-256 of the bundle | `af6de5a1c099146f97d86ab30305d6ba1d4cc7e41ef2ccee1fa2aa846c787dc9` | none of one hash with the phone's yet; 27.15's is being made | open |
 | `release/check.py`: id, version, not debuggable, no test doors, notices | 0 wrong | the Wear session's | open |
-| No Google Play services (decision 132; the rule is on `vulti-wip/no-play-services`) | none, in the bundle and the APK | open | open |
-| `bundletool validate` (1.18.3) | passes | asked | open |
-| `bundletool build-apks`, with a throwaway key | passes; 8.3 MB to fetch | asked | open |
+| No Google Play services (decision 132; the rule is on `vulti-wip/no-play-services`) | none, in the bundle and the APK | none, 27.15, arm64 alone (the Wear session's count) | open |
+| `bundletool validate` (1.18.3) | passes | **not run**: no bundletool where it is built | open |
+| `bundletool build-apks`, with a throwaway key | passes; 8.3 MB to fetch | **not run** | open |
 | 16 KB pages | `PAGE_ALIGNMENT_16K` in its config | open | open |
 | Same id in both, the watch's code above the phone's | | | open |
 
-One thing the phone bundle drops: the released app also has an x86_64 half, ours has arm64 alone. Devices with an x86 processor (some Chromebooks, emulators) would be offered no
-update and keep what they have. The Console lists them when the bundle is added to a release: "devices no longer supported".
+The released app also has an x86_64 half for the phone, for devices with an x86 processor (some Chromebooks, emulators); ours up to 27.15 has arm64 alone, and those devices would be
+offered no update. The half is being added to the store's bundle; a phone fetches nothing more for it.
 
 ## 2. What the Play Console asks, in order
 
@@ -71,11 +71,11 @@ style is not allowed here. To take, with a made-up vault, from the very build th
 
 | Rule | | State |
 |---|---|---|
-| V1 | Texts grow with the watch's font size | **Not looked at.** Sizes are in `sp`, so they do; whether all fits at the largest size is open. Main lines stop at three, then "…" |
+| V1 | Texts grow with the watch's font size | **Not looked at.** Sizes are in `sp`, so they do; whether all fits at the largest size is open, and a risk: the other pages do not scroll. Main lines stop at three, then "…" |
 | V2 | Buttons of 48 × 48 dp | Read: met |
 | V3 | A swipe to the right closes | Read: the system's own; **not looked at** on a watch |
 | V5, V6 | Comes back where it was; icon and name in the launcher | Icon and name: met on the emulator. Coming back: **not looked at** |
-| V8 | A scroll bar where a page scrolls | **Not met:** the page that answers the phone's request scrolls (`wear/wake.patch`) and draws no bar |
+| V8 | A scroll bar where a page scrolls | **Not met:** the list of several vaults scrolls (`wear/wake.patch`) and draws no bar |
 | V13 | Black background | Met |
 | V14 | 12 sp at least for what matters, 10 sp for the rest | Released pages: 17 sp, and 10 sp for the version: met. Ours adds 14 and 13 sp: met. The 11 sp line of a test build is not in a build for the listing (27.15 on) |
 | V15 | At the start, the 48 dp icon on black, the same as in the launcher | **Not looked at.** No start theme is set, so it is the system's own |
