@@ -39,9 +39,12 @@ final class DeviceKeys {
     private static ECParameterSpec p256() throws Exception { AlgorithmParameters p = AlgorithmParameters.getInstance("EC"); p.init(new ECGenParameterSpec("secp256r1")); return p.getParameterSpec(ECParameterSpec.class); }
     private static PrivateKey key(int at) throws Exception { return KeyFactory.getInstance("EC").generatePrivate(new ECPrivateKeySpec(new BigInteger(1, Arrays.copyOfRange(all, at, at + 32)), p256())); }
     static byte[] sign(byte[] message) throws Exception { Signature s = Signature.getInstance("SHA256withECDSA"); s.initSign(key(32)); s.update(message); return s.sign(); }
-    /** The network's identity, in the open too. */
-    static byte[] network(Context c) throws Exception { File f = new File(c.getNoBackupFilesDir(), "test-network"); return f.isFile() ? Files.readAllBytes(f.toPath()) : new byte[0]; }
-    static void network(Context c, byte[] plain) throws Exception { Files.write(new File(c.getNoBackupFilesDir(), "test-network").toPath(), plain); }
+    /** The network's identities, in the open too. */
+    private static File network(Context c, String name) { return new File(c.getNoBackupFilesDir(), name); }
+    static byte[] network(Context c, boolean iroh) throws Exception { File f = network(c, iroh ? "test-network-iroh" : "test-network"); return f.isFile() ? Files.readAllBytes(f.toPath()) : new byte[0]; }
+    static void network(Context c, boolean iroh, byte[] plain) throws Exception { Files.write(network(c, iroh ? "test-network-iroh" : "test-network").toPath(), plain); }
+    static boolean any() { return false; }
+    static boolean orphaned(Context c) { return false; }
     static byte[] quietly(Context c) { return points == null ? new byte[0] : Arrays.copyOf(points, 65); }
     /** One key for both: the vault was made elsewhere, by one. */
     static byte[] agree(byte[] b, boolean slot) throws Exception {

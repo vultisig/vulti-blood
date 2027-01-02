@@ -135,3 +135,38 @@ The same rounds with such a one, release switches: before, 33 connections given 
 
 Tried and left out: a way counted as late by what it took of late (branch `slow-line`) halved what went twice, and without the above nothing was won in the rounds; with it, it adds nothing. And a window that stops growing once half a second
 of its own stands in the line (branch `full-line`, not pushed): 7 of 8 rounds, no quicker.
+
+## The tunnel's new keys on a narrow line
+
+The tunnel asks for new keys every two minutes, and the answer has to be there within five seconds. By a relay our receiving side offered four seconds of what comes in, and never
+less than 64 KB, which is eight seconds of an 8 KB/s line: the answer stood behind it. Now it offers three seconds, and once a stream has gone on for two seconds no less than
+16 KB. Nothing else is changed: what goes directly, and a word now and then, are as they were.
+
+Two apps on one machine, a wire of 8 KB/s and 200 ms to and fro, by a relay, seconds until the whole list is there; 1b158a855 and the same with this:
+
+| | before | with it |
+|---|---|---|
+| 1,000 passwords | 235.0, 235.3 | 232.5, 232.2 |
+| 500 passwords | 119.8 | 119.9 |
+| 1,000, from a sender without any of the slow-line work | 266.8, 250.2 | 248.6, 232.2, 239.4 |
+
+Files, median of six in ms: by a relay 1 MB at 100 ms 712 and 740, at 300 ms 1800 and 1809; 16 MB 2273 and 2254, 3614 and 3629. Directly 1 MB 690 and 670, 1788 and 1781; 16 MB
+1263 and 1275, 3264 and 3301. The test kind: 1,000 in 232.6, nothing sent twice.
+
+The change of keys itself, counted in the relay's frames, 1,400 passwords in some 325 s, two changes in each run, one run of each:
+
+| | asked for new keys, before | with it |
+|---|---|---|
+| a sender without the slow-line work | 11 times in 47 s, then 6 in 21 s | 2 times, then once |
+| both sides with it | once, once; answered in 1.1 and 0.9 s | once, once; in 1.3 and 0.9 s |
+
+So it helps where the other side is an older one. With both sides new the sender holds back by itself, and the keys were in time before too.
+
+A long way, 500 passwords at 8 KB/s, seconds: at 1 s to and fro 130.7 and 130.1, at 1.5 s 142.7 and 143.2, at 2 s 166.6 and 167.6. At 2.5 and 4 s the two apps did not meet in nine
+minutes, before or with it. In the simulator, TCP alone, it costs up to a tenth there (4 s: 102 s and 112 s), and 6 % at 1 Mbit/s and 1.2 s: the window comes back up only where a
+round trip is under three seconds.
+
+Few runs of each: they show that nothing gets slower where the apps work at all, not how much is won.
+
+Open, and older than this: no link at 2.5 s to and fro and more; and in the simulator at more than a second to and fro a connection stays at some 64 KB for each round trip, whichever
+side knows of the relay (1 Mbit/s and 1.2 s: 219 s for what the line carries in 90). Why was not looked for. At 0.6 s it is 110 s.

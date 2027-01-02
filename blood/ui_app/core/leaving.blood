@@ -40,7 +40,7 @@ pub struct Leave {
 
 /// A person's change is in the vault, or a save of theirs waits beside it.
 pub fn changed(mut s: app.App) { s.sharing.auto.leave.owes = true }
-pub fn left(mut s: app.App) { s.sharing.auto.leave.away = true; s.sharing.auto.leave.since = s.now }
+pub fn left(mut s: app.App) { s.check_over(); s.sharing.auto.leave.away = true; s.sharing.auto.leave.since = s.now }
 pub fn back(mut s: app.App) { let owes = s.sharing.auto.leave.owes; s.sharing.auto.leave = Leave { owes } }
 /// Whether the system is asked for its time still: until the run is over, the moment before it begins with it. Not for a vault that is open yet: whatever holds
 /// its lock off (`App.in_flow`) asks for itself, as ever. A disk that does not answer holds the beginning up, but not for ever: then it goes the next time.

@@ -44,6 +44,8 @@ row windows | the installer's own program | -
 row windows | the browser extension's folder | -
 row android wear linux windows | the symbols: | -
 row wear | `wear/app.sh` makes | -
+row wear | the mark on the watch's face | -
+row wear | Protocol Buffers' Java library | -
 row mac ios watch wasm linux windows | the words in 11 languages | -
 row wasm | `web-demo/page/draw.js` | -
 blood std priv ui ui_ui image_image gpu_gpu color_color motion_motion objc_objc cbor_cbor abi_abi verify_verify
