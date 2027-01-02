@@ -101,6 +101,8 @@ pub const UNFOCUSED: i32 = 13
 pub const WRIST: i32 = 40
 /// The phone itself was locked (Guard.java).
 pub const LOCKED: i32 = 41
+/// Its screen went off, whether it locks with that or not (Guard.java).
+pub const DARK: i32 = 42
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -189,6 +191,8 @@ pub fn wrist_turn(who: u64, on: bool, adds: bool, none: bool, ends: bool = false
 pub fn wrist_say(message: [u8]) needs { Java } { let _ = asked(WATCH, [2], message) }
 pub fn wrist_advertise(token: [u8]) needs { Java } { let _ = asked(WATCH, [3], token) }
 pub fn wrist_wait(ms: u64) needs { Java } { let _ = asked(WATCH, [4], big(ms)) }
+/// A page waits for the phone to have a watch: what the system says of it is told as it changes, and at once; or no longer.
+pub fn wrist_look(who: u64, on: bool) needs { Java } { let _ = asked(WATCH, [10, if on { 1 } else { 0 }], big(who)) }
 /// "Nearby devices", for a watch that another phone added; once for as long as the vault has one.
 pub fn wrist_once() needs { Java } { let _ = asked(WATCH, [7], []) }
 /// This link is another phone's to have: closed, and not looked for again for a minute unless somebody asks here.
@@ -538,6 +542,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .Site { url } => yes(ui_shell.open.is_web(url) && asked(SITE, std.bytes.of_str(url), []).is_some())
             .Mail { url } => yes(url.lower().starts_with("mailto:") && asked(MAIL, std.bytes.of_str(url), []).is_some())
             .CameraSettings | .AppSettings => yes(asked(SETTINGS, [], []).is_some())
+            .Bluetooth { pair } => yes(asked(SETTINGS, [if pair { 2 } else { 1 }], []).is_some())
             .Ago { at, now } => told(WHEN, moment(0, at, now), [])
             .Day { at } => told(WHEN, moment(1, at, 0), [])
             .DayAndTime { at } => told(WHEN, moment(2, at, 0), [])
@@ -572,7 +577,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .LetGo => yes(asked(LET_GO, [], []).is_some())
             .Permits => told(PERMITS, [], [])
             .Joins => .Yes
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ToFront | .WatchApp | .ByProcessor | .Tongue => .No
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .PutAway | .ToFront | .WatchApp | .ByProcessor | .Tongue => .No
         }
     }
 }

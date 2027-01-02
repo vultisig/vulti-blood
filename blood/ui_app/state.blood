@@ -647,6 +647,8 @@ pub struct App {
     items: app.items.State = app.items.State {}
     sharing: app.sharing.State = app.sharing.State {}
     system: app.system.State = app.system.State {}
+    /// The name that an unlock's first page was given (core/held_name.blood). SECRET.
+    held_name: HeldName = HeldName {}
 }
 
 fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
@@ -670,6 +672,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
     s.check_asked = 0
+    drop_name(mut s)
     s.incoming.reading = false
     s.let_key = true
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
@@ -1129,7 +1132,7 @@ pub fn App.ready(s: App) -> bool {
         .NoSuchVault => s.devices != 0 && s.name_ok(NAME) && s.names_same()
         .EmergencyForm => s.form_is_picture() || s.phrase_problem().is_none() && s.typed[PHRASE].same(s.typed[PHRASE_AGAIN])
         .CheckKey { code } => code && !s.typed[PHRASE].is_empty()
-        .EmergencyOpen { code } => s.name_ok(NAME) && (!code || !s.typed[PHRASE].is_empty())
+        .EmergencyOpen { code } => (s.name_ok(NAME) || s.name_held()) && (!code || !s.typed[PHRASE].is_empty())
         _ => true
     }
 }
@@ -1364,13 +1367,14 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.open.there() { return }
             s.notice = ""
             s.stop()
-            // A one-device vault opens with its key, the picture.
-            // With a watch, the watch opens it: the name first.
-            let key = s.main_one && !app.system.watch_opens(s)
-            s.screen = if key { .KeyOpen } else { .VaultName { create: false } }
+            // The same for every vault, whatever opens it: the name, the check, and only then what this one needs (`ask_watch`). A page that differed before the
+            // check would tell who picks the phone up whether a watch opens it.
+            s.screen = .VaultName { create: false }
             // The link to the watch comes up while the name and the PIN are given here; it is asked, and shows it, once they were.
-            if !key { app.system.press_watch(mut s); app.system.call_watch(mut s); app.system.note_time(mut s, 1) }
-            if !key { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
+            app.system.press_watch(mut s)
+            app.system.call_watch(mut s)
+            app.system.note_time(mut s, 1)
+            c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock)
         }
         .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
@@ -1679,6 +1683,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .MainClosed => {
             s.window = false
             eye_close(mut s)
+            drop_name(mut s)
             if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }
             if !app.system.stays(s) { c.forget_copied(); c.quit() }
         }

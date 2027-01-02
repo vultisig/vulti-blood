@@ -102,6 +102,9 @@ pub struct State {
     WatchLater { why: str }, WatchSpare
     /// Who opened it, for a moment.
     WatchOpened { title: str }
+    /// After an unlock: this phone has a watch that could help (watch-phone-ux.md, step 2). When is `watch_offer`'s; `page_round` leads there.
+    /// `name`: the watch's, "" where it is not known.
+    WatchOffer { name: str }
     /// A one-device vault's code: its watch did not answer, or `hint` says what wants it.
     CodeOpen { hint: str, code: bool }
 }
@@ -187,7 +190,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { FirstRunDone, AppSettings, WatchApp, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ResetCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, WatchLock, AskWatchAgain }
+pub enum Do { FirstRunDone, AppSettings, WatchApp, Bluetooth { pair: bool }, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ResetCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, WatchLock, AskWatchAgain }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -204,7 +207,7 @@ pub enum Job {
 }
 pub enum Answer { Accounts { came: AccountAnswer }, Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer }, Bot { n: u64, yes: bool }, Box { events: std.bytes.Bytes }, KeySealed { sealed: app.export.Sealed, why: str }, NewKeys { made: app.renew.Made } }
 
-pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode | .WatchScan => "showqr", .KeyMaking | .WatchAdd | .WatchHelp | .WatchOpened { .. } => "working", .AddChoice => "adddevicechoice", .WatchStart | .WatchLater { .. } => "addwatch", .WatchSpare => "sparekey", .Welcome | .Permissions => "firstrun", .FillSteps => "firstfill", .CodeOpen { .. } => "codeopen" } }
+pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode | .WatchScan => "showqr", .KeyMaking | .WatchAdd | .WatchHelp | .WatchOpened { .. } => "working", .AddChoice => "adddevicechoice", .WatchStart | .WatchLater { .. } | .WatchOffer { .. } => "addwatch", .WatchSpare => "sparekey", .Welcome | .Permissions => "firstrun", .FillSteps => "firstfill", .CodeOpen { .. } => "codeopen" } }
 
 fn help_window_on(mut s: app.App, on: bool) {
     s.system.about.browser_failed = false
@@ -321,6 +324,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .FirstRunDone => { let _ = app.host.Host.now(.SetFlag { key: FIRST_RUN, on: true }) }
         .AppSettings => { let _ = app.host.Host.now(.AppSettings) }
         .WatchApp => { let _ = app.host.Host.now(.WatchApp) }
+        .Bluetooth { pair } => { let _ = app.host.Host.now(.Bluetooth { pair }) }
         .BotAsk { member, first } => set_ask(mut s, member, first)?
         .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
         .BotEnd { id } => end_bot(mut s, id)?
@@ -389,7 +393,8 @@ pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.I
         .AddChoice => draw_add_choice(s, mut v, c), .WatchStart => draw_watch_start(s, mut v, c), .WatchAdd => draw_watch_add(s, mut v, c), .WatchScan => draw_watch_scan(s, mut v, c)
         .WatchLater { why } => draw_watch_later(s, mut v, why, c), .WatchSpare => draw_watch_spare(s, mut v, c)
         .WatchHelp => draw_waiting(s, mut v, "Adding a co-signer", "Now answer on the co-signer", c)
-        .WatchOpened { title } => draw_watch_opened(s, mut v, title, c), .CodeOpen { hint, code } => draw_code_open(s, mut v, hint, code, c)
+        .WatchOpened { title } => draw_watch_opened(s, mut v, title, c), .WatchOffer { name } => draw_watch_offer(s, mut v, name, c)
+        .CodeOpen { hint, code } => draw_code_open(s, mut v, hint, code, c)
     }
 }
 

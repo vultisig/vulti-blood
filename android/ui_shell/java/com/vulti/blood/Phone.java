@@ -70,7 +70,7 @@ final class Phone {
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, UNFOCUSED = 13, WRIST = 40, LOCKED = 41;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, UNFOCUSED = 13, WRIST = 40, LOCKED = 41, DARK = 42;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -184,7 +184,11 @@ final class Phone {
                     }));
                 }
                 case RING: tell(RANG); return yes(true);
-                case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
+                case SETTINGS:
+                    // Without the permission for it Android has no question to ask: then its page.
+                    if (a.length == 1 && a[0] == 1 && go(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))) return yes(true);
+                    if (a.length == 1) return yes(go(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+                    return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
                 case AWAKE: {
                     Main m = front;
                     if (m == null || a.length != 1 || (a[0] != 0 && a[0] != 1)) return null;
