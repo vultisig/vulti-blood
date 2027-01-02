@@ -72,6 +72,8 @@ try:
     once('const said = await vultiGet(b, { code: true });\n        await sleep(500);', 'if (process.env.VB_TURN) await sleep((30000 - Date.now() % 30000 - Number(process.env.VB_TURN) + 30000) % 30000);\n        const said = await vultiGet(b, { code: true });\n        await sleep(500);\n        const filledCodes = await t.seen("code");')
     # The page can be gone before the test has looked at the box. Nobody types on this walk, and the site signs in only with a right code: then it was filled.
     once("v.expect.code, w.filledCode, detail);", 'v.expect.code, w.filledCode || (v.expect.code && ["totp-ac", "totp-name", "totp-verify", "totp8", "split6", "remember"].includes(v.twofa) && w.events.includes("signed-in")), detail);')
+    # So too where the sign-in is on another site and back (s091): its boxes are seen only by a look every 30 ms, and the page can be gone between two.
+    once("v.expect.fill, w.filledUser && w.filledPw, detail);", 'v.expect.fill, w.filledUser && w.filledPw || (v.expect.fill && v.extras.includes("sso-redirect") && w.events.includes("signed-in")), detail);')
     # An agent has its answer from the person before it opens a page.
     once("current: ACCOUNT.password };\n    await t.goto(`${base}/signup`);", "current: ACCOUNT.password };\n    await app.arming;\n    await t.goto(`${base}/signup`);")
     once('if (!v.extras.includes("armed-late")) app.agent = arm;', 'if (!v.extras.includes("armed-late")) { app.agent = arm; await app.arming; }')
