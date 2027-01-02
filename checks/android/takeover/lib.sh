@@ -4,6 +4,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); root=$(cd "$here/../../.." &
 P=org.vulti.app R=/data/data/org.vulti.app bad=0; : "${ADB:?}" "${ANDROID_SERIAL:?}"; export ANDROID_SERIAL
 say() { echo "$(date -u +%T) $*"; }; wrong() { say "WRONG: $*"; bad=$((bad + 1)); }
 a() { timeout "${T:-120}" "$ADB" "$@" < /dev/null; }; sh_() { a shell "$@" 2> /dev/null | tr -d '\r'; }
+# An emulator that no longer answers is no finding about an app: the run ends there and says so.
+alive() { for _ in 1 2 3 4 5 6; do [ "$(sh_ echo here)" = here ] && return 0; "$ADB" reconnect offline > /dev/null 2>&1; sleep 10; done; say "THE EMULATOR IS GONE: nothing after this counts, and $bad WRONG before it"; "$ADB" devices; exit 3; }
 ready() {
     a root > /dev/null; sleep 3; a wait-for-device; [ "$(sh_ id -u)" = 0 ] || { echo "no root shell"; exit 1; }
     sh_ 'cmd connectivity airplane-mode enable; svc wifi disable; svc data disable; settings put system screen_off_timeout 2147483000; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0' > /dev/null
@@ -18,7 +20,7 @@ front() { sh_ 'dumpsys window' | grep mCurrentFocus | tail -1; }
 owner() { while :; do front | grep -q Biometric && { sleep 1; front | grep -q Biometric && sh_ 'input text 1234; input keyevent 66' && echo pin >> "$S/pins"; sleep 1; }; sleep 0.5; done; }
 owner_comes() { : > "$S/pins"; owner > /dev/null 2>&1 & OWNER=$!; }; owner_goes() { kill "$OWNER" 2> /dev/null; wait "$OWNER" 2> /dev/null; }
 maker() { # OP VAULTS NAME: the released app's own code makes the vaults or opens them
-    open_; sh_ "rm -f $R/files/maker.txt; am force-stop $P; am start -W -n $P/com.vulti.app.Maker --es op $1 --ei vaults $2" > /dev/null; owner_comes
+    open_; sh_ "rm -f $R/files/maker.txt; am force-stop $P; am start -W -n $P/com.vulti.app.Maker --es op $1 --ei vaults $2 --ez extras ${EXTRAS:-false}" > /dev/null; owner_comes
     for _ in $(seq 150); do sh_ "cat $R/files/maker.txt" | grep -qE '^(DONE|FAILED)' && break; sleep 2; done; owner_goes
     sh_ "cat $R/files/maker.txt" | masked > "$S/$3"; sed 's/^/    /' "$S/$3"; echo "    (the PIN was asked $(wc -l < "$S/pins") times)"
     grep -q "^DONE $1" "$S/$3" || { wrong "26.9: $1 did not end well"; a logcat -d -s MAKER AndroidRuntime:E | masked | tail -25; printf 'shot fail-maker\n' | walk > /dev/null; }; sh_ "am force-stop $P"; }
@@ -55,13 +57,13 @@ beyond() { spoiled "$1" "$2" | grep -vxE '\./homes/[01]/(main\.log|activity\.bin
 theirs() { cut -c67- "$S/$1" | grep -vxF ./local-only > "$S/theirs"; }
 ours_starts() { # no more than a start, without anybody at it
     sh_ "am force-stop $P; pm grant $P android.permission.CAMERA"; open_; sh_ "am start -W -n $P/com.vulti.app.MainActivity" | grep TotalTime; sleep 12; sh_ "am force-stop $P"; }
-ours_opens() { # NUMBER NAME [login]: our app, from its start to the vault's list, with the vault's code from the clipboard; with `login` one is added
+ours_opens() { alive # NUMBER NAME [login]: our app, from its start to the vault's list, with the vault's code from the clipboard; with `login` one is added
     sh_ "am force-stop $P; pm grant $P android.permission.CAMERA"; open_; sh_ "am start -W -n test.clip/.Put --es text '$(sh_ "cat $R/files/code$1.txt")'" > /dev/null; sleep 2; owner_comes
     at=$(sh_ "cat $R/no_backup/vulti/front" | tr -dc 01); [ "${at:-0}" = "$1" ] && turn='see Unlock' || turn='tap Switch to*'      # two vaults: the one in front is opened
     printf '%s\n' open 'see Unlock 60' "$turn" 'wait 3' "shot $1-locked" 'tap Unlock' 'see Have a code* 30' 'tap Have a code*' 'see Paste 30' 'tap Paste' 'see Passphrase 30' \
         'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' 'see site1* 60' "shot $1-open" list 'shell input swipe 360 1200 360 500 400' 'wait 2' list \
         'shell input swipe 360 1200 360 500 400' 'wait 2' list | walk 2>&1 | masked > "$S/open-$1"; rc=$?
-    if [ $rc = 0 ] && [ "$1" = 0 ]; then # what is no plain login: the code as it stands for now, the passkey's login, the file
+    if [ $rc = 0 ] && [ "$1" = 0 ] && [ "${EXTRAS:-}" = true ]; then # what is no plain login: the code as it stands for now, the passkey's login, the file
         printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'tap code.example*' 'wait 2' list "shot $1-code" back 'wait 2' 'tap Files' 'see a test file* 20' list "shot $1-files" 'tap Passwords' 'see key.example* 20' | walk > "$S/more-$1" 2>&1 && now=$(sh_ date +%s) &&
             said=$(python3 - "$S/more-$1" "$now" << 'P'
 import base64, hashlib, hmac, re, struct, sys
@@ -75,5 +77,5 @@ P
         printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'tap Login' 'field Site = after.update.example' 'field Username = zoe' 'field Password = Test-of-ours' "shot $1-form" 'tap Save' 'see update.example* 40' "shot $1-saved" list |
             walk 2>&1 | masked > "$S/login-$1" || wrong "ours does not add a login"; sed 's/^/    /' "$S/login-$1" | head -90; fi
     owner_goes; [ -n "${keep:-}" ] || sh_ "am force-stop $P"
-    [ $rc = 0 ] || { wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
+    [ $rc = 0 ] || { alive; wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
     n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }

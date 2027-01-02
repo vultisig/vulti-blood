@@ -28,5 +28,10 @@ open(p, "w").write(s.replace("</application>", '<activity android:name=".Maker" 
 P
 # The released build's check asks for the phone's own libraries, which an emulator does not need; those for it were just made above.
 (cd android && for i in 1 2 3 4 5 6 7 8 9 10; do ${GRADLE:-./gradlew} --no-daemon -q :vault:assembleDebug -x :vault:checkNativeLibs > "$d/gradle.log" 2>&1 && exit 0; grep -qE '429|Too Many|disabled due to earlier|Could not (find|resolve|GET|HEAD|download)' "$d/gradle.log" || break; sleep 45; done; tail -30 "$d/gradle.log"; exit 1)
-bt=$(ls -d "$ANDROID_HOME"/build-tools/*); "$bt/apksigner" sign --ks "$ks" --ks-pass pass:test-only --out "$out" android/vault/build/outputs/apk/debug/vault-debug.apk; rm -f "$out.idsig"
+cp android/vault/build/outputs/apk/debug/vault-debug.apk "$d/vault-debug.apk"
+bt=$(ls -d "$ANDROID_HOME"/build-tools/*); "$bt/apksigner" sign --ks "$ks" --ks-pass pass:test-only --out "$out" "$d/vault-debug.apk"; rm -f "$out.idsig"
 "$bt/aapt2" dump badging "$out" | grep -E '^package|native-code'; "$bt/apksigner" verify --print-certs "$out" | grep -m1 SHA-256; sha256sum "$out"
+# The same once more under ours' own number (HIGH), which Android takes as an ordinary update over ours: HIGH_OUT.
+[ -z "${HIGH:-}" ] || { [ "$(grep -c 'versionCode = 9$' android/vault/build.gradle.kts)" = 1 ]; sed -i "s/versionCode = 9$/versionCode = $HIGH/" android/vault/build.gradle.kts
+    (cd android && ./gradlew --no-daemon -q :vault:assembleDebug -x :vault:checkNativeLibs > "$d/gradle.log" 2>&1) || { tail -30 "$d/gradle.log"; exit 1; }
+    "$bt/apksigner" sign --ks "$ks" --ks-pass pass:test-only --out "$HIGH_OUT" android/vault/build/outputs/apk/debug/vault-debug.apk; rm -f "$HIGH_OUT.idsig"; "$bt/aapt2" dump badging "$HIGH_OUT" | grep '^package'; }

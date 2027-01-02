@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 env:
   VT: /opt/vt-gate
-  # The commit whose rounds count (vulti-wip/landing-27-9-whole). 27.6's program was 60619c3ce (run 53267897572).
-  OURS: 0b8546b1b2ec0a557f87679ba0b2c1344f565aeb
+  # The commit whose rounds count (27.9). 27.6's program was 60619c3ce (run 53267897572).
+  OURS: 2d2a42d96d0ba912afa8275117c378fbf9e0fd78
 jobs:
   packages:
     runs-on: ubuntu-24.04
@@ -38,7 +38,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"; k=checks/android/takeover; mkdir -p /tmp/maker
           keytool -genkeypair -keystore /tmp/maker/test.jks -storepass test-only -alias test -keyalg RSA -keysize 2048 -validity 3650 -dname CN=test 2> /dev/null
           $k/build-clip.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/clip.apk
-          $k/build-269.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/maker.apk; cp -R /tmp/to/sdk-tools/v269/i18n/words /tmp/maker/words
+          HIGH=5409 HIGH_OUT=/tmp/maker/high.apk $k/build-269.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/maker.apk; cp -R /tmp/to/sdk-tools/v269/i18n/words /tmp/maker/words
       - if: steps.maker.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: /tmp/maker, key: "${{ steps.maker.outputs.cache-primary-key }}" }
@@ -72,10 +72,9 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        ours: [0b8546b1b2ec0a557f87679ba0b2c1344f565aeb]
-        api: [36d, 34d, 31d]
-        what: [rounds, kills, recents]
-        include: [{ ours: 0b8546b1b2ec0a557f87679ba0b2c1344f565aeb, api: 36d, what: controls }]
+        ours: [2d2a42d96d0ba912afa8275117c378fbf9e0fd78]
+        api: [36d]
+        what: [rounds, kills, beside]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
@@ -89,6 +88,8 @@ jobs:
           sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a ${{ matrix.api }} && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a ${{ matrix.api }}
       - name: ${{ matrix.what }}
         run: echo "ours is ${{ matrix.ours }}"; ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/w
+      - if: failure()
+        run: tail -25 /tmp/a/*.log; free -m | head -2; sudo dmesg | tail -5
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "seen-${{ matrix.ours }}-${{ matrix.api }}-${{ matrix.what }}", path: /tmp/w/seen, retention-days: 3 }

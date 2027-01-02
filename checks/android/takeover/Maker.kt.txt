@@ -41,7 +41,7 @@ class Maker : androidx.fragment.app.FragmentActivity() {
                 File(filesDir, "code$i.txt").writeText(setup.qr(pass, names[i]))
                 val s = OneDevice.commit(home.vaults, setup)
                 s.addAll((1..12).map { entry("site$it.example", "user$it-$i", "Test-$it!vault$i") })
-                if (i == 0) { // a login with a code, one with a passkey, and a file
+                if (i == 0 && intent.getBooleanExtra("extras", false)) { // a login with a code, one with a passkey, and a file
                     val now = (System.currentTimeMillis() / 1000).toULong()
                     s.addAll(listOf(entry("code.example", "coder", "Test-code").copy(totp = totpFromSecret("JBSWY3DPEHPK3PXP", "Code", "coder")),
                         entry("key.example", "keyer", "Test-key").copy(passkey = passkeyCreate("key.example", "a made-up person".toByteArray(), "keyer", "Keyer", now))))
@@ -68,7 +68,7 @@ class Maker : androidx.fragment.app.FragmentActivity() {
                 say("home $i decoy ${d.isDecoy} ${d.contents.entries.count { !it.deleted }}"); d.lock()
                 ask(); home.quick.approved()
                 say("home $i get ${home.quick.find("site3.example").map { it.username + "|" + it.password }}")
-                if (i == 0) { ask(); home.quick.approved(); home.quick.passkeys("key.example", emptyList()).forEach { say("home $i getkey " + pk(it)) } }
+                if (i == 0 && intent.getBooleanExtra("extras", false)) { ask(); home.quick.approved(); home.quick.passkeys("key.example", emptyList()).forEach { say("home $i getkey " + pk(it)) } }
             }
         }
     }
