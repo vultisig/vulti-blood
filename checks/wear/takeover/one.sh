@@ -21,3 +21,6 @@ if [ -f "$F/watch-prev.apk" ]; then
     say "the watch before, and this phone"; put $WA watch-prev -d && { watch open 'wait 3' > /dev/null; asking old-watch; checked old-watch && { press old-watch; sleep 6; }; say "    shown $(asked) times"; }
     say "this watch, and the phone before"; put $WA watch-ours; put $PH phone-prev -d && { watch open 'wait 3' > /dev/null; asking old-phone; checked old-phone && press old-phone; say "    shown $(asked) times"; }
 fi
+say "after a use the watch listens more often, and ten minutes later not, its process gone"; put $WA watch-ours; put $PH phone-ours; asking rest && checked rest && press rest; sleep 8; w "am kill $P"; sleep 2; say "    its process: $(w pidof $P) (empty: gone); sleep: $(w 'dumpsys deviceidle get deep; dumpsys deviceidle get light' | tr '\n' ' ')"
+w "dumpsys alarm" | grep -A6 com.vulti.watch.REST | head -9 | sed 's/^/        /'; on $WA logcat -c; t=$(date +%s%N); for _ in $(seq 90); do has "$(on $WA logcat -d -s Vulti)" 'wake: at rest' && break; sleep 10; done
+has "$(on $WA logcat -d -s Vulti)" 'wake: at rest' && right "at rest again after $(($(ms $t) / 1000)) s, by the alarm" || { wrong "it never went back to rest"; w "dumpsys alarm" | grep -A8 com.vulti.watch.REST | head -12; w 'dumpsys deviceidle get deep; dumpsys deviceidle get light'; }
