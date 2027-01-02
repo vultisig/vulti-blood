@@ -253,4 +253,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 64. **How versions go out from 27.12 on.** One hash for every platform, as a line `**RELEASE 27.NN <full hash>**` in all three queues at once; build and install from that line alone, all devices together. A line `**HOLD 27.NN**` stops it, whatever stood before. A hash named anywhere else (a branch, a tip to come) is not a release. 27.12's line is not here yet. The recipe for an Android library on a Mac with the Linux one's machine code is asked for; until then build as you do, `--lto off` if the script takes it.
 
+65. **27.13's first thing: the watch link and the notice. By the code (`wear/wake.patch`), check first, minutes:** without the watch's permission for NOTIFICATIONS, or Nearby devices, `Wake.arm` takes the listening off, silently. An app updated over an older one was perhaps never asked. On the watch, reading alone: `adb shell dumpsys package <id> | grep -A1 "POST_NOTIFICATIONS\|BLUETOOTH_SCAN"`, and the log for `wake: listening` / `wake: heard` / `wake: no scan` at a press of Unlock. Missing: the person allows it in the watch's settings or on the app's page; open the app once; try again. If allowed and heard but no notice: the log's lines here. The Wear session looks at the package's name, the update and the link at rest.
+
 ## Done

@@ -833,6 +833,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 149. **How versions go out from 27.12 on.** One hash for every platform, as a line `**RELEASE 27.NN <full hash>**` in all three queues at once; build and install from that line alone, all devices together. A line `**HOLD 27.NN**` stops it, whatever stood before. A hash named anywhere else (a branch, a tip to come) is not a release. 27.12's line is not here yet. The recipe for an Android library on a Mac with the Linux one's machine code is asked for; until then build as you do, `--lto off` if the script takes it.
 
+150. **27.13's first thing: the watch link and the notice. By the code, at `c7ef57adf`:** NO notice is built for an Apple Watch: nothing in the watch app or in `WatchSeam.m` raises one; the phone calls `sendMessageData` alone, and by Apple's documentation that does not wake the watch's app from the phone. So a closed watch app stays silent, as built, not by a fault of the pair. The Apple Watch session writes the road (a notice raised by the phone that iOS mirrors to the wrist, or another that Apple allows). **Yours:** the seconds on a pair, from the press to the yes, app in front on the watch: session ready, question there, ranging, answer.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
