@@ -1662,7 +1662,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.todo.push(.OpenSite { id, opening, changed })
         },
         .AskVault => { s.fields[WORD] = ui.TextField {}; s.sheet = .AskVault }
-        .AskAnew { restore } => if s.own.stop != .No { s.own.restores = restore && s.own.stop == .Lock; s.fields[WORD] = ui.TextField {}; s.sheet = .AskAnew }
+        .AskAnew { restore } => if s.own.stop != .No { s.own.restores = restore && s.lock_gone(); s.fields[WORD] = ui.TextField {}; s.sheet = .AskAnew }
         .StartAnew => if s.sheet == .AskAnew && s.can_save() { s.sheet = .None; s.start_anew() }
         .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.todo.push(.DeleteVault) },
         .Lock => if s.open.there() { s.todo.push(.Lock) },

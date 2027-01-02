@@ -487,9 +487,9 @@ what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.savin
 a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2;/s.own.again_at = 1;/~a locked keychain is asked again
 a new identity is made unasked~app/own_keys.blood~s/let told = !make \&\& app.device_keys.vault_here()/let told = false/~a lost key is said
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
-the lock turned off: the page speaks of another version~app/own_keys.blood~s/let lock = s.words.os == .Android/let lock = false/~an Android whose screen lock was turned off
+the lock turned off: the page speaks of another version~app/own_keys.blood~s/let lock = stop == .Key/let lock = false/~an Android whose screen lock was turned off
 the lock turned off: said of a store that was emptied~app/own_keys.blood~s/ \&\& found == .Lost { missing: \[app.device.QUICK_LOST.clone()\] }$//~an Android whose screen lock was turned off
-the lock turned off: said on other systems~app/own_keys.blood~s/let lock = s.words.os == .Android \&\& /let lock = /~an Android whose screen lock was turned off
+the lock turned off: said on other systems~app/own_keys.blood~s/{ s.words.os == .Android \&\& s.own.stop == .Lock }/{ s.own.stop == .Lock }/~an Android whose screen lock was turned off
 the lock turned off: no picture key is asked for a backup~app/work.blood~s/if std.mem.replace(mut s.own.restores, false) \&\& /if false \&\& /~an Android whose screen lock was turned off
 the lock turned off: a restore that was given up is done all the same~app/state.blood~s/s.own.restores = restore \&\& /s.own.restores = (restore || s.own.restores) \&\& /~an Android whose screen lock was turned off
 what the lock keeps: said after a backup~app/own_keys.blood~s/ \&\& app.backup.kept(s.open.stored).mark.is_none() }$/ }/~the Devices page of an Android says
