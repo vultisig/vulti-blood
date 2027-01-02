@@ -17,7 +17,7 @@ OF_A_PERSON = re.compile(rb"/Users/[^/\x00-\x20]+(/[\x21-\x7e]{0,70})?")
 FILES = [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"core\.json", r"words/[A-Za-z-]+\.json", r"PrivacyInfo\.xcprivacy", r"words/(NOTICE|LICENSE|THIRD-PARTY-NOTICES\.md)", r"[A-Za-z-]+\.lproj/InfoPlist\.strings",
          r"AppIcon[\w@~.-]*\.png", r"_CodeSignature/CodeResources", r"embedded\.mobileprovision", r"META-INF/.*", r"SC_Info/.*"]
 # What the watch app may have on the watch's face: one WidgetKit extension in its PlugIns, named <the watch app's id>.face, or none. It opens the app and knows nothing: no
-# core, no keychain, no group that it would share with the app.
+# core, no keychain, no group that it would share with the app. 26.9's own watch app never has it.
 FACE, FACE_FILES = ".watch.face", [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"PrivacyInfo\.xcprivacy", r"[A-Za-z-]+\.lproj/(InfoPlist|Localizable)\.strings", r"_CodeSignature/CodeResources", r"embedded\.mobileprovision", r"SC_Info/.*"]
 FACE_NOT = [(rb"_SecItem[A-Z]\w*", "asks the keychain"), (rb"vb_mac_[a-z]\w*", "holds calls into Blood's core"), (RUST.pattern, "holds a Rust library"), (rb"com\.apple\.security\.application-groups|group\.org\.vulti[\w.]*", "names an app group"),
             (rb"org\.vulti\.[a-z.]*\.watch(?![A-Za-z0-9.-])", "names the keychain group of the watch app")]
@@ -46,10 +46,11 @@ def program(b):
     return CPUS.get((cpu, sub & 0xFFFFFF), f"{cpu:x}/{sub:x}"), system, least, loads
 
 
-def face(app, phone, version, floor, floors, said):
+def face(app, phone, version, floor, floors, said, released):
     """The extension for the watch's face, if the app has one."""
     inside = sorted((app / "PlugIns").iterdir()) if (app / "PlugIns").is_dir() else []
     ids = []
+    if released and inside: said(f"has {', '.join(x.name for x in inside)} in PlugIns: the released app's own watch app has no extension"); return
     for x in inside:
         try: d = plistlib.loads((x / "Info.plist").read_bytes())
         except Exception: d = {}
@@ -100,7 +101,7 @@ def faults(where, phone, notices, version, name_="Vulti Blood", released=False):
         if d.get("CFBundleSupportedPlatforms", ["WatchOS"]) != ["WatchOS"]: said(f"it is built for {d['CFBundleSupportedPlatforms']}")
         for key in ("NSBluetoothAlwaysUsageDescription", "NSNearbyInteractionUsageDescription"):
             if not d.get(key): said(f"{key} is not said, and the app ends where it asks")
-        face(app, phone, version, floor, floors, said)
+        face(app, phone, version, floor, floors, said, released)
         name = d.get("CFBundleExecutable", "")
         for f in sorted(app.rglob("*")):
             if app / "PlugIns" in f.parents: continue           # face() has looked at it
