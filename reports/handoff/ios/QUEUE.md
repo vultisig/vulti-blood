@@ -985,6 +985,14 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 ## Done
 
+**222.** `vulti-wip/screens-ios` **f46eb1f3a**, on c683882b9, two commits: the name's three calls (1dc6c77de here as 78f2a24a9) and the watch's states
+(5f14822ec here as f46eb1f3a). Only `ios/ui_shell`, eight files; nothing under `blood/`. Run on the branch itself: away.sh 7 of 7, the host of the watch 7 of 7,
+entry 11, links 3, picker 25, `d_watch_tests` 88 of 88 (two of them alone with more time: on this busy Mac they passed the 30 s limit). WatchSeam.m is
+read by check.sh. The whole app compiles and links for the simulator; it was not started from this branch, and nothing was built for a device.
+The row by 221: the shell tells what it needs, paired, installed, none paired (64, once iOS has said so), Bluetooth off (32, heard only where it was allowed before) and
+[Settings]. The words "Paired", "Connected" and so on are the shared row's, and that is NOT here: `watch_links` on c683882b9 still has the older words and does not read
+32 and 64. A phone that lies locked over the page, and Bluetooth really off, no simulator shows: not seen.
+
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
 and watchOS 27.2 simulators only (17 devices); an iPhone is paired (iPhone Air reachable), NO Apple Watch is paired;
 team 243DQ8379V has a development identity here, no profile yet for a Vulti Blood iOS or watch id. Four points for
