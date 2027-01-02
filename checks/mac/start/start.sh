@@ -15,12 +15,17 @@ type() { ./ax type "$pid" "$@" || { bad=1; tree; pic "no-field"; exit 1; }; slee
 see() { ./ax wait "$pid" "$@" || { bad=1; tree; pic not-seen; exit 1; }; }
 up; yes "it starts" '[ -n "$pid" ]'; see 20 "Welcome to Vulti"; pic welcome
 press Continue; press Continue; see 10 "Add vault"; pic home
+# The person: a runner has no Touch ID, so macOS asks for the account's password. This machine is this job's alone and is thrown away after it: its account gets a
+# password made here and said nowhere.
+PW=$(openssl rand -hex 8); sudo dscl . -passwd "/Users/$(id -un)" "$PW" && echo "the account has a password of this run"
+asked=0
+person() { if ./ax asked "${1:-8}"; then asked=$((asked+1)); sleep 0.8; ./ax write 0 "$PW" > /dev/null; sleep 0.4; ./ax key 0 return; sleep 1.5; if ./ax asked 0.5; then echo "WRONG it asks still"; bad=1; pic person; fi; else echo "nobody is asked"; ./ax owners; fi; }
 K=$HOME/keys; mkdir -p "$K/one" "$K/two" "$K/backup"; V="blood test one" U=ada@mail.example; folder="$HOME/Library/Application Support/$N"
 key() { ./ax key "$pid" "$1"; sleep "${2:-0.8}"; }
 panel() { sleep 2; key cmd+shift+g 1.2; ./ax write "$pid" "$1" > /dev/null; sleep 0.8; key return 1.2; [ -z "${2:-}" ] || pic "$2"; key return 1.5; }
 file() { for i in $(seq 40); do f=$(ls "$1" | head -1); [ -z "$f" ] || break; sleep 0.25; done; yes "a file came into $(basename "$1"): ${f:-none}" '[ -n "$f" ]'; [ -n "$f" ] || { tree; pic no-file; exit 1; }; }
 press "Add vault"; press "This computer and a picture key*"; press Continue
-type "Vault name" "$V"; type "Vault name again" "$V"; pic name; press "Create vault"
+type "Vault name" "$V"; type "Vault name again" "$V"; pic name; press "Create vault"; person
 see 60 "picture 3"; press "Dunes picture 3"; see 120 "Save to Files"; pic key
 press "Save to Files"; panel "$K/one" save-panel; file "$K/one"
 press "Save a second copy"; panel "$K/two"; file "$K/two"; press Next

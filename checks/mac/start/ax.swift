@@ -5,6 +5,18 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let a = CommandLine.arguments
 if a.count < 2 { exit(2) }
 if a[1] == "trust" { print("accessibility: \(AXIsProcessTrusted()), screen: \(CGPreflightScreenCaptureAccess())"); exit(0) }
+if a[1] == "asked" {      // asked SECONDS: does macOS ask for the person (the account's password, where there is no Touch ID)?
+    let end = Date().addingTimeInterval(Double(a[2])!)
+    while Date() < end {
+        for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] {
+            let o = w[kCGWindowOwnerName as String] as? String ?? ""
+            if ["coreautha", "coreauthd", "SecurityAgent", "LocalAuthenticationRemoteService", "universalAccessAuthWarn"].contains(o) { print("macOS asks: \(o)"); exit(0) }
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    exit(1)
+}
+if a[1] == "owners" { print(Set((CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).map { "\($0[kCGWindowOwnerName as String] ?? "")" }).sorted()); exit(0) }
 let pid = pid_t(a[2])!
 if a[1] == "windows" {
     for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? [] where (w[kCGWindowOwnerPID as String] as? Int32) == pid {
