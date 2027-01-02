@@ -1,4 +1,4 @@
-# Twenty busy runs of the onlooker, its own, on the app of 27.9 (67fd1c6ef), on twenty machines: does the disk ever tell the vault from its decoy?
+# Twenty busy runs of the onlooker, its own, on the app of 27.9 (2d2a42d96), on twenty machines: does the disk ever tell the vault from its decoy?
 # This branch only and this once; it does not land. Decision 68's limits: this repository's code, no secrets, nothing published, read-only.
 name: eye 27.9
 on:
@@ -17,7 +17,7 @@ jobs:
         run: grep -m1 'model name' /proc/cpuinfo; echo "it=1" >> "$GITHUB_OUTPUT"
       - if: steps.cpu.outputs.it == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with: { persist-credentials: false, ref: 67fd1c6ef0be7b729d19c9c754070fc7c7926da5 }
+        with: { persist-credentials: false, ref: 2d2a42d96d0ba912afa8275117c378fbf9e0fd78 }
       - if: steps.cpu.outputs.it == '1'
         run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
       - if: steps.cpu.outputs.it == '1'
