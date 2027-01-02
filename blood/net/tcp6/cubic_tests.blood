@@ -63,3 +63,27 @@ test "the window is gVisor's, event by event" {
         assert n == 300 && exits == 1
     }
 }
+
+/// By a relay, a wide window, and the shortest round trip so old that the next longer one has a small window ask for it.
+priv fn asking() -> Conn {
+    let c = conn(.App, .Synced, [0; 16], 1, 2, 0, 1000)
+    c.mss = 1000
+    c.begins = 28
+    c.cwnd = 100_000
+    c.ssthresh = 100_000
+    measured(mut c, 100, 1000)
+    measured(mut c, 300, 1000 + EMPTY_FOR)
+    c
+}
+
+test "a small window asks how long the way is, and the one from before comes back; but not if something was lost meanwhile" {
+    let c = asking()
+    assert c.cwnd == 2000 && c.asks == 100_000
+    measured(mut c, 120, 1120 + EMPTY_FOR)
+    assert c.cwnd == 100_000 && c.asks == 0 && c.empty == 120_000
+    let d = asking()
+    loss(mut d, 1050 + EMPTY_FOR)
+    d.cwnd = d.ssthresh
+    measured(mut d, 120, 1120 + EMPTY_FOR)
+    assert d.cwnd == 2000 && d.asks == 0
+}

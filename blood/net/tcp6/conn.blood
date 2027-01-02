@@ -505,6 +505,7 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
     }
     c.tries = c.tries + 1
     c.rto = std.num.min(c.rto * 2, MAX_RTO)
+    c.asks = 0
     c.cwnd = c.mss
     c.grown = 0
     c.dups = 0
