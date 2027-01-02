@@ -213,6 +213,8 @@ now["tests/d_watch_tests.blood"] = now["tests/d_watch_tests.blood"].replace("   
 # Each test a function of the fault that is on, and a test of it for each fault.
 NEEDS = "key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Stdio, std.os.Libc"
 whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", "let t = app.two_tests.two()?\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n").replace("let t = pictured()?\n", "let t = pictured()?\n        t.a.system.wrist.broken = broken\n").replace("let t = fresh()?\n", "let t = fresh()?\n        t.a.system.wrist.broken = broken\n")
+# An app that is started anew in a test has the same fault, and so have two devices that a test makes by hand.
+whole = whole.replace("    t.a = app.App.new(app.words.Words.english())\n", "    let fault = t.a.system.wrist.broken\n    t.a = app.App.new(app.words.Words.english())\n    t.a.system.wrist.broken = fault\n")
 # A helper that makes its own two devices is told of the fault too.
 whole = re.sub(r"(?m)(?<!fn )\bsought\((\.\w+)\)", r"sought(\1, broken)", whole.replace("fn sought(os: app.os.Os)", "fn sought(os: app.os.Os, broken: u64)"))
 whole = re.sub(r'(?<!fn )\bpressed\((NAME|"[^"]*")\)', r"pressed(\1, broken)", whole.replace("fn pressed(name: str)", "fn pressed(name: str, broken: u64)"))
