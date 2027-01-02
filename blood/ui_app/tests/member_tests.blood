@@ -1131,11 +1131,11 @@ fn shows_after(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], n: u
 /// The vault's log, and what it says that it has.
 fn held(o: app.setup_screens_tests.One) -> (Vec<u8>, Vec<u8>) { try { (app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(o.w.s.open.stored.log, mut out))?, app.summary_of(o.w.s.open.stored.log)?) } catch { app.call.Fault { .. } => ([], []) } }
 fn long(mut o: app.setup_screens_tests.One, site: str, user: str, n: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } { assert try { let x = app.core_tests.login(site, user, "Test-1!amber", std.text.repeat("ab ", n / 3), o.now)?; o.w.s.change([x.clone()], .Nothing); true } catch { app.call.Fault { .. } => false } }
-/// How many parts go to one that had that, and what it would show after each.
-fn on_the_way(o: app.setup_screens_tests.One, was: [u8], had: [u8], host: str) -> (u64, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } {
+/// How many parts, each at most so long, go to one that had that, and what it would show after each.
+fn on_the_way(o: app.setup_screens_tests.One, was: [u8], had: [u8], host: str, most: u64) -> (u64, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } {
     let all: Vec<str> = []
     try {
-        let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?, false, 1 << 19)?
+        let parts = app.in_order(o.w.s, app.parts_of(o.w.s.open.stored.log, had, most)?, false, most)?
         // Of many the last has what waits, and nothing else; while the log is not read, what is retired is behind it.
         if parts.len() > 2 && o.w.s.open.shows_all()? {
             let end: Vec<str> = []
@@ -1181,13 +1181,18 @@ test "what waits for the owner goes to another device behind the login it is of,
             // More than goes in one piece, and then more than one part holds.
             for big in [20000u64, 500000] {
                 for i in 0..if big > 20000 { 4u64 } else { 1 } { long(mut t.a, "long$i-$big-$host", "ada", big); t.pass(4) }
-                let (parts, all) = on_the_way(t.a, was, had, host)
+                let (parts, all) = on_the_way(t.a, was, had, host, 1 << 19)
+                // Shorter ones, to a device that takes no longer ones.
+                let (many, short) = on_the_way(t.a, was, had, host, 1 << 14)
+                assert many >= parts && short[short.len() - 1] == all[all.len() - 1]
+                let last = all.pop() ?? ""; for got in short { all.push(got.clone()) }; all.push(last)
                 assert big == 20000 || parts > 2
                 // The same while the log has something that was not read yet, as from a third device.
                 if big > 20000 {
                     let more = own(t.a, "third-$host")
                     assert try { app.session.add(t.a.w.s.open.stored.log, more)?; !t.a.w.s.open.shows_all()? } catch { app.call.Fault { .. } => false }
-                    let (_n, unread) = on_the_way(t.a, was, had, host)
+                    let (_n, unread) = on_the_way(t.a, was, had, host, 1 << 19)
+                    for got in on_the_way(t.a, was, had, host, 1 << 14).1 { unread.push(got.clone()) }
                     let end = all.pop() ?? ""; for got in unread { all.push(got.clone()) }; all.push(end)
                     t.a.w.s.change([], .Nothing)
                     t.pass(3)
@@ -1458,8 +1463,8 @@ fn agents(o: app.setup_screens_tests.One, site: str, password: str) -> Vec<u8> n
     } catch { app.call.Fault { .. } => [] }
 }
 
-/// What a locked device sends to one that had that, in its order.
-fn locked_parts(o: app.setup_screens_tests.One, had: [u8]) -> Vec<Vec<u8>> { provide { app.device.Memory(o.f) } { try { let log = app.beside.log_held(); defer app.call.end(log); app.auto.held_parts(app.parts_for(log, had)?, 1 << 19)? } catch { app.call.Fault { .. } => [] } } }
+/// What a locked device sends to one that had that, in its order, in parts at most so long.
+fn locked_parts(o: app.setup_screens_tests.One, had: [u8], most: u64) -> Vec<Vec<u8>> { provide { app.device.Memory(o.f) } { try { let log = app.beside.log_held(); defer app.call.end(log); app.auto.held_parts(app.parts_of(log, had, most)?, most)? } catch { app.call.Fault { .. } => [] } } }
 fn after_each(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], host: str) -> Vec<str> needs { std.tasks.Tasks, key_shares.Vc } {
     let all: Vec<str> = []
     for n in 0..parts.len() + 1 { all.push(try { shows_after(o, was, parts, n, host)? } catch { e => "${e.why}" }) }
@@ -1469,7 +1474,7 @@ fn after_each(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], host:
 @timeout(ms: 120000)
 test "a locked device sends a few records in one delta, and of many parts what may wait for the owner behind the login it is of" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for waits in [false, true] {
+        for (waits, most) in [(false, 1u64 << 19), (true, 1u64 << 19), (true, 1u64 << 14)] {
             let k = app.core_tests.soft_of(9)?
             let t = app.auto_tests.Three.new(2, false)?
             let e = app.share_host_tests.eve(move k)
@@ -1482,7 +1487,7 @@ test "a locked device sends a few records in one delta, and of many parts what m
             for i in 0..3 { long(mut t.a, "long$i.example", "ada", if i == 0 { 20000 } else { 500000 }); t.pass(4) }
             let (late, came) = (sealed_change(t.a, "came.example", T0 + 60), own(t.a, "came.example"))
             app.adding_tests.lock(mut t.a, t.wire)
-            let parts = locked_parts(t.a, had)
+            let parts = locked_parts(t.a, had, most)
             assert parts.len() > 2
             // What is retired is behind it all.
             for i in 0..parts.len() { assert try { let m = app.link.read(parts[i])?; !app.has_retired(m) || m.raws("records").is_empty() && i + 1 == parts.len() } catch { app.call.Fault { .. } => false } }
@@ -1491,7 +1496,7 @@ test "a locked device sends a few records in one delta, and of many parts what m
             assert all[all.len() - 1] == (if waits { "Test-1, 1" } else { "Test-1, 0" })
             // Came while it was locked, the change and then the login: it cannot tell which is which, and they go together.
             assert brings(mut t.a, late) && brings(mut t.a, came)
-            let more = locked_parts(t.a, had)
+            let more = locked_parts(t.a, had, most)
             assert more.len() > 2
             let seen = after_each(t.b, was, more, "came.example")
             for i in 0..seen.len() { assert seen[i] == "Test-1, ${if waits { 2u64 } else { 1 }}" || i + 1 < seen.len() && seen[i].starts_with("none") && (i == 0 || seen[i - 1].starts_with("none")) }
@@ -1527,7 +1532,7 @@ test "what a locked device took of a login that was changed elsewhere goes on be
         let took: u64 = 0
         for p in try { app.parts_for(t.b.w.s.open.stored.log, had)? } catch { app.call.Fault { .. } => [] } { took += provide { app.device.Memory(t.a.f) } { app.beside.take_records(p) } }
         assert took > 0
-        let parts = locked_parts(t.a, had)
+        let parts = locked_parts(t.a, had, 1 << 19)
         assert parts.len() > 1
         let all = after_each(t.b, was, parts, "new.example")
         for got in all { assert got == "Test-1, 1" || got == "Test-3, 1" }

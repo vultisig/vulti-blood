@@ -401,7 +401,7 @@ asked once: first words go for every link~app/flow.blood~s/ \&\& s.flow.made == 
 asked once: both links are answered~app/flow.blood~s/if !s.flow.sketches.heard \&\& s.answered.contains(s.flow.peer) {/if false {/~two links with one device for a moment
 asked once: the second link is never answered~app/flow.blood~s/ \&\& s.now < s.flow.put_off_at + 2 { return false }/ { return false }/~two links with one device for a moment
 log sketch: what the disk refused is said to be here~app/core/auto.blood~s/if opened(s) \&\& (s.refused || s.saving()) { return }/if opened(s) \&\& s.saving() { return }/~a disk that refuses: a locked device
-shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.saving() || s.came.is_some() || .*$//~a device shows what came
+shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.saving() || s.came.is_some() || s.reads_after || s.flow.early.any() || s.todo.any({ d =>.*$//~a device shows what came
 shown first: the window writes for the agent~app/screens/d_ssh.blood~s/^    let _ = s.start(.App, .Agent { .*$/    let _ = app.ssh.keep(s.open)/~the window's own thread writes nothing
 shown first: a use is a whole save~app/saves.blood~s/^    if then is .Used {$/    if false {/~the window's own thread writes nothing
 shown first: Get's store is made anew for each use~app/saves.blood~s/^    if s.quick_of == before .*$//~the window's own thread writes nothing
