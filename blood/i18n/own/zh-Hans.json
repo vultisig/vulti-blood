@@ -247,5 +247,6 @@
   "Your watch doesn't answer. Was it reset?": "你的手表没有回应。它被重置过吗？",
   "Add it again": "重新添加",
   "Set up": "设置",
-  "{0} was this phone's watch before. Is this the same one, reset?": "{0}以前是这部手机的手表。这是重置后的同一块手表吗？"
+  "{0} was this phone's watch before. Is this the same one, reset?": "{0}以前是这部手机的手表。这是重置后的同一块手表吗？",
+  "Yes": "是"
 }

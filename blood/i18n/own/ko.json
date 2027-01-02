@@ -247,5 +247,6 @@
   "Your watch doesn't answer. Was it reset?": "워치가 응답하지 않습니다. 초기화했나요?",
   "Add it again": "다시 추가",
   "Set up": "설정",
-  "{0} was this phone's watch before. Is this the same one, reset?": "{0}은(는) 이전에 이 휴대전화의 워치였습니다. 초기화한 같은 워치인가요?"
+  "{0} was this phone's watch before. Is this the same one, reset?": "{0}은(는) 이전에 이 휴대전화의 워치였습니다. 초기화한 같은 워치인가요?",
+  "Yes": "예"
 }
