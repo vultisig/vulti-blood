@@ -109,6 +109,21 @@ pub fn in_time(mut e: Early, unlocked: u64, log: u64, m: app.link.In, delta: [u8
     if e.asked != 0 { e.more = true; if brings(log, delta)? { e.brought = true } }
     (rest, last)
 }
+/// Before a reading: of what is kept, that of which the next version has come meanwhile goes in. Else the two versions lie side by side, and the reading makes a third of them.
+pub fn ripen(mut e: Early, unlocked: u64, log: u64, vault: u64) fails { app.call.Fault } {
+    if e.of != unlocked || e.entries.is_empty() { return }
+    let (retired, batches): (Vec<str>, Vec<str>) = ([], [])
+    let seen: std.Set<str> = std.Set.new()
+    for d in e.entries {
+        let m = app.link.read(d)?
+        for x in m.members("retired") { if !seen.contains(x.0) { seen.insert(x.0.clone()); retired.push(x.1.clone()) } }
+        for x in m.members("batches") { if !seen.contains(x.0) { seen.insert(x.0.clone()); batches.push(x.1.clone()) } }
+    }
+    let .Some(all) = retired_alone(retired, .Some(std.bytes.of_str("{${std.text.join(batches, ",")}}"))) else { return }
+    let (now, rest, _) = timely(unlocked, log, all, true)?
+    let _ = app.beside.apply(log, vault, now)?
+    e.entries = if rest is .Some(x) { [x.clone()] } else { [] }
+}
 /// What came while the vault was locked. An entry of which nothing came says that the change was cut; then no save is retired by it either. What is left out comes again.
 pub fn of_inbox(unlocked: u64, log: u64, delta: [u8]) -> Vec<u8> fails { app.call.Fault } {
     let (rest, entries, _) = timely(unlocked, log, delta, false)?

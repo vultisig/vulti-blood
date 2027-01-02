@@ -386,6 +386,7 @@ long change: half a minute counts from the question~app/core/aside.blood~s/^    
 long change: any message ends it~app/core/aside.blood~s/ \&\& is_behind(t) }$/ }/~parts that say nothing of those behind them
 long change: a vault not read yet sends in the order of the log~app/flow.blood~s/{ return if first { all } else { retired_last(all, most)? } }$/{ return all }/~a vault that is not read yet sends
 long change: a vault not read yet marks its parts as one that is~app/flow.blood~s/{ app.aside.OPEN } else { app.aside.LOCKED } }$/{ app.aside.OPEN } else { app.aside.OPEN } }/~a vault that is not read yet sends
+long change: the old version lies beside the new until the end~app/groups/sharing.blood~s/{ s.ripens(); s.change(/{ s.change(/~what the next version has come of
 long change: which part is the last is not heard~app/core/aside.blood~s/^    app.link.one(m, "last") || e.counted/    e.counted/~a locked device sends its parts marked
 aside: not in a session~app/core/auto.blood~s/^    let rest = app.aside.take(mut s, delta)?$/    let rest = delta.clone()/~a change that comes from another device before its login
 aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login

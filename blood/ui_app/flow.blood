@@ -648,15 +648,29 @@ fn App.poll_flow(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, a
 fn App.version_up(mut s: App) { s.version += 1 }
 /// Of a run of parts something is kept until it has ended, and the vault is not read anew from it before.
 pub fn App.is_half(s: App) -> bool { s.flow.early.on(s) || s.sharing.links.any({ l => l.early.on(s) }) || s.sharing.auto.runs.any({ r => r.early.on(s) }) }
-/// All of it has come.
-fn App.run_ends(mut s: App) fails { app.call.Fault } {
+/// What is kept of the runs that are under way, before the vault is read (`app.aside.ripen`). What does not go in now does at the run's end.
+pub fn App.ripens(mut s: App) {
+    s.flow_ripens()
+    s.each_link() { mut s => s.flow_ripens() }
+    let (u, log, vault) = (s.open.unlocked, s.open.stored.log, s.open.stored.vault)
+    for r in mut s.sharing.auto.runs { let _ = try app.aside.ripen(mut r.early, u, log, vault) }
+}
+fn App.flow_ripens(mut s: App) {
+    if s.flow.early.entries.is_empty() { return }
+    let _ = try s.kept_goes_in(false)
+}
+/// What was kept is the other side's own. `whole`: the run has ended.
+fn App.kept_goes_in(mut s: App, whole: bool) fails { app.call.Fault } {
     s.note_theirs()
     let all_told = s.flow.told == s.log_version()
     let start = if s.flow.has.is_some() { summary_of(s.open.stored.log)? } else { [] }
-    app.aside.settle(mut s.flow.early, s.open.unlocked, s.open.stored.log, s.open.stored.vault)?
+    let (u, log, vault) = (s.open.unlocked, s.open.stored.log, s.open.stored.vault)
+    if whole { app.aside.settle(mut s.flow.early, u, log, vault)? } else { app.aside.ripen(mut s.flow.early, u, log, vault)? }
     if move std.mem.replace(mut s.flow.has, .None) is .Some(had) { s.flow.has = .Some(with_theirs(had, start, summary_of(s.open.stored.log)?)) }
     if all_told { s.flow.told = s.log_version() }
 }
+/// All of it has come.
+fn App.run_ends(mut s: App) fails { app.call.Fault } { s.kept_goes_in(true)? }
 /// Seconds without anything in which a first sync is no longer waited for.
 const STALLED: u64 = 60
 fn App.run_waits(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
