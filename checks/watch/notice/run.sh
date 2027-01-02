@@ -72,10 +72,13 @@ the phone's end of its call ends the press~Called.swift~            // A press s
 the press loses its number~Called.swift~id: r.identifier) }~id: "") }
 more than once~PhoneAsk.swift~self == .all ? .all : .nothing~self
 one ask has two notices~Called.swift~ UserDefaults.standard.string(forKey: Self.given) != ask.id,~
-over for good~PhoneAsk.swift~if let last = shown.last, now - last >= Self.within { shown = [] }~
-no silence after three~PhoneAsk.swift~if shown.count >= Self.most { return false }~
+over for good~PhoneAsk.swift~until = now + (silences > 1 ? Self.long : Self.short) }~until = now + 9e9 }
+a second silence as short~PhoneAsk.swift~until = now + (silences > 1 ? Self.long : Self.short) }~until = now + Self.short }
+no silence after three~PhoneAsk.swift~if shown.count >= Self.most {~if false {
+a tap alone sets it back~Called.swift~        WatchModel.one.tapped(thing)~        Self.answered(); WatchModel.one.tapped(thing)
+the older word stays~Called.swift~        UserDefaults.standard.removeObject(forKey: "noticesOver")~
 an answer sets nothing back~Called.swift~static func answered() { one?.pace = PhoneAsk.Pace() }~static func answered() {}
-a clock set back~PhoneAsk.swift~.map { min($0, now) }~
+a clock set back~PhoneAsk.swift~            until = min(until, now + (silences > 1 ? Self.long : Self.short))\n~
 the button does not open the app~Called.swift~options: [.foreground, .authenticationRequired]~options: [.authenticationRequired]
 a locked watch takes the press~Called.swift~[.foreground, .authenticationRequired]~[.foreground]
 the notice has no button~Called.swift~; c.categoryIdentifier = ask.thing.rawValue~

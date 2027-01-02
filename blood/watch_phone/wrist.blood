@@ -172,7 +172,7 @@ fn taken<T>(mut all: Vec<T>, at: u64 = 0) -> Option<T> { if at >= all.len() { re
 /// The app ends. The core's objects and what was secret go.
 pub fn Phone.wipe(mut p: Phone) {
     for s in mut p.streams { s.wipe() }
-    for o in p.offers { app.call.end(o.half) }
+    for o in mut p.offers { std.text.zeroize(mut o.text); app.call.end(o.half) }
     if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() }
     if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() }
     if move taken(mut p.adding) is .Some(it) { let x = it; x.wipe() }
@@ -272,7 +272,7 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
 fn Phone.take_back(mut p: Phone) {
     let i: u64 = 0
     while i < p.offers.len() {
-        if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); app.call.end(o.half) } else { i += 1 }
+        if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); let t = o.text; std.text.zeroize(mut t); app.call.end(o.half) } else { i += 1 }
     }
 }
 /// The watch app came to the front.
@@ -298,6 +298,8 @@ pub fn Phone.tick(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
     while i < p.offers.len() {
         if p.offers[i].until != 0 && now >= p.offers[i].until {
             let .Some(o) = move taken(mut p.offers, i) else { return }
+            let t = o.text
+            std.text.zeroize(mut t)
             app.call.end(o.half)
             p.connect_at = now + AGAIN
         } else { i += 1 }
@@ -602,7 +604,9 @@ fn Phone.hello(mut p: Phone, id: [u8], frame: [u8], now: u64) needs { Own, key_s
     let at: Option<u64> = .None
     for n in 0..p.offers.len() { if p.offers[n].sid == sid { at = .Some(n) } }
     let .Some(n) = at else { p.refuse(id, "unknown session"); return }
-    let .Some(o) = move taken(mut p.offers, n) else { return }
+    let .Some(gone) = move taken(mut p.offers, n) else { return }
+    let o = gone
+    std.text.zeroize(mut o.text)
     let done: Result<(u64, Vec<u8>), app.call.Fault> = try { answered(o.half, response, o.who)? }
     app.call.end(o.half)
     match move done {
@@ -650,7 +654,7 @@ fn Phone.opened(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) needs { 
     let old: Vec<u8> = if p.helping.is_empty() { [] } else { p.helping[0].stream.clone() }
     p.helping = who
     p.pieces = []
-    if !old.is_empty() && !p.unlocking.is_empty() { p.unlocking[0].ask = "" }
+    if !old.is_empty() && !p.unlocking.is_empty() { p.unlocking[0].wipe(); p.unlocking[0].mine = []; p.unlocking[0].ask = "" }
     if !old.is_empty() { p.drop(old, now) }
     p.news.push(.Changed)
     p.ask_unlock(now)
@@ -787,7 +791,7 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.text("mark", mark)
     if !p.colour.is_empty() { o.text("colour", p.colour) }
     if !p.call.is_empty() { o.text("of", p.call) }
-    if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
+    if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].wipe(); p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
     if !p.say(move o) { p.no_unlock(); return }
     p.miss = .NoAnswer
     // The session may have taken all of the time.
