@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..19adb51 100644
+index 654f49b..fd12b5c 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -198,7 +198,7 @@ index 654f49b..19adb51 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +281,394 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +281,412 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -534,6 +534,24 @@ index 654f49b..19adb51 100644
 +        h.end()
 +    }
 +    run {
++        // The mark on the face: its offer.
++        class Kept : FaceOffer.Keep { val places = HashSet<Int>(); override fun there() = places.isNotEmpty(); override fun place(number: Int, on: Boolean) { if (on) places.add(number) else places.remove(number) }; override var over = false }
++        fun offer(k: Kept) = FaceOffer(k)
++        var asked = 0
++        Kept().let { k ->
++            check(offer(k).stands, "watch face: offered at first")
++            offer(k).front { asked++ }; offer(k).front { asked++ }
++            check(asked == 2 && offer(k).stands, "watch face: each time it comes to the front the system is asked, and the asking alone ends nothing")
++            // A place that is on the face, and no "activated" ever: the system only asks for its picture.
++            offer(k).front { offer(k).on(204) }
++            check(!offer(k).stands && k.places == setOf(204), "watch face: asked for its picture there, the offer goes")
++            offer(k).front { asked++ }; check(asked == 2, "watch face: and nobody is asked any more")
++            offer(k).off(204); check(!offer(k).stands && k.places.isEmpty(), "watch face: taken off the face again, it is not offered anew")
++        }
++        Kept().let { k -> offer(k).close(); check(!offer(k).stands && !FaceOffer(k).stands, "watch face: closed by its wearer, it never comes back") }
++        Kept().let { k -> k.places.add(7); check(!offer(k).stands, "watch face: a place that an older version kept counts") }
++    }
++    run {
 +        val (_, seen) = closed(listOf(ownIdentity(SoftwareIdentity())))
 +        t.reach(true)
 +        check(unlock("wrist") == null && seen.met == 0 && seen.asks.isEmpty(), "watch held: a phone that is not its own gets no session")
@@ -733,10 +751,10 @@ index 89a6871..8abb091 100644
              override fun onScanFailed(code: Int) { Log.w(TAG, "near: no scan ($code)"); heard.countDown() }
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..b28d7cf
+index 0000000..618870d
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,357 @@
+@@ -0,0 +1,379 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -1072,6 +1090,28 @@ index 0000000..b28d7cf
 +    fun used() = synchronized(this) { if (!on) { on = true; scan(true) }; later() }
 +    /** Also where this process is a new one, and the scan that still runs is the one before's. */
 +    fun rest() = synchronized(this) { on = false; scan(false) }
++}
++
++/**
++ * The offer to put the mark on the watch's face. It goes for good once the mark
++ * was on a face, or its wearer closed it: a system that never says "activated"
++ * still asks for the mark's picture, and that says as much.
++ */
++class FaceOffer(private val keep: Keep) {
++    interface Keep {
++        /** The mark is on a face now, as far as was heard. */
++        fun there(): Boolean
++        fun place(number: Int, on: Boolean)
++        var over: Boolean
++    }
++    val stands: Boolean get() = !keep.over && !keep.there()
++    /** The system said that it was put there, or asked for its picture there. */
++    fun on(place: Int) { keep.place(place, true); close() }
++    fun off(place: Int) = keep.place(place, false)
++    /** [Done] or [Not now]. */
++    fun close() { if (!keep.over) keep.over = true }
++    /** The app came to the front: while it is offered, [ask] has the system ask for the picture in every place that has it. */
++    fun front(ask: () -> Unit) { if (stands) ask() }
 +}
 +
 +/** Lets one call through in [ms], by a clock that only goes on. */
@@ -1431,17 +1471,19 @@ index a50e58f..316dc67 100644
  </manifest>
 diff --git a/android/watch/src/main/java/com/vulti/watch/Face.kt b/android/watch/src/main/java/com/vulti/watch/Face.kt
 new file mode 100644
-index 0000000..fef9456
+index 0000000..9c0f29b
 --- /dev/null
 +++ b/android/watch/src/main/java/com/vulti/watch/Face.kt
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,70 @@
 +// Vulti's mark on the watch's face: a tap opens the app. Nothing else is in it:
 +// no name, no count, and not whether a phone is near or a vault is helped.
 +package com.vulti.watch
 +
 +import android.app.PendingIntent
++import android.content.ComponentName
 +import android.content.Context
 +import android.content.Intent
++import android.content.SharedPreferences
 +import android.graphics.drawable.Icon
 +import androidx.wear.watchface.complications.data.ComplicationData
 +import androidx.wear.watchface.complications.data.ComplicationType
@@ -1453,12 +1495,16 @@ index 0000000..fef9456
 +import androidx.wear.watchface.complications.data.SmallImageComplicationData
 +import androidx.wear.watchface.complications.data.SmallImageType
 +import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService
++import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 +import androidx.wear.watchface.complications.datasource.ComplicationRequest
++import com.vulti.engine.FaceOffer
 +
 +class FaceService : ComplicationDataSourceService() {
 +    override fun getPreviewData(type: ComplicationType): ComplicationData? = mark(type, null)
 +
 +    override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
++        // Asked for a face that wears it: it is there, also where the system never said "activated".
++        Face.offer(this).on(request.complicationInstanceId)
 +        // As its icon among the apps: opened by hand, with nothing in the intent.
 +        val open = Intent(this, WatchActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 +        listener.onComplicationData(mark(request.complicationType, PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE)))
@@ -1476,15 +1522,28 @@ index 0000000..fef9456
 +        }
 +    }
 +
-+    override fun onComplicationActivated(complicationInstanceId: Int, type: ComplicationType) = Face.on(this, complicationInstanceId, true)
-+    override fun onComplicationDeactivated(complicationInstanceId: Int) = Face.on(this, complicationInstanceId, false)
++    override fun onComplicationActivated(complicationInstanceId: Int, type: ComplicationType) = Face.offer(this).on(complicationInstanceId)
++    override fun onComplicationDeactivated(complicationInstanceId: Int) = Face.offer(this).off(complicationInstanceId)
 +}
 +
-+/** Whether the mark is on a face: then the first page no longer offers it. The places' numbers, and nothing else. */
++/** Whether the mark is on a face, or the offer was closed: then the first page no longer offers it. The places' numbers and that one word, and nothing else. */
 +object Face {
 +    private fun prefs(c: Context) = c.getSharedPreferences("face", Context.MODE_PRIVATE)
-+    fun there(c: Context) = prefs(c).all.isNotEmpty()
-+    fun on(c: Context, place: Int, on: Boolean) { prefs(c).edit().run { if (on) putBoolean("$place", true) else remove("$place") }.apply() }
++    fun offer(c: Context) = FaceOffer(object : FaceOffer.Keep {
++        override fun there() = prefs(c).all.keys.any { it != OVER }
++        // Written before the system lets the service go.
++        override fun place(number: Int, on: Boolean) { prefs(c).edit().run { if (on) putBoolean("$number", true) else remove("$number") }.commit() }
++        override var over: Boolean
++            get() = prefs(c).getBoolean(OVER, false)
++            set(v) { prefs(c).edit().putBoolean(OVER, v).commit() }
++    })
++    /** The system asks [FaceService] for its picture in every place that has it. */
++    fun ask(c: Context) = try { ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, FaceService::class.java)).requestUpdateAll() } catch (e: Exception) { Wake.note("face: ${e::class.java.simpleName}") }
++    /** [changed] as soon as one of them is written, while the app is open too. */
++    fun watch(c: Context, changed: () -> Unit) { heard = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> changed() }.also { prefs(c).registerOnSharedPreferenceChangeListener(it) } }
++    /** The system keeps it weakly. */
++    private var heard: SharedPreferences.OnSharedPreferenceChangeListener? = null
++    private const val OVER = "over"
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/Wake.kt b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 new file mode 100644
@@ -1683,7 +1742,7 @@ index 0000000..acc3f94
 +    override fun onStopJob(p: JobParameters): Boolean { WatchModel.get(this).dropHold(); return false }
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
-index 4070be1..b5fb55c 100644
+index 4070be1..771977a 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 @@ -12,6 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts
@@ -1763,7 +1822,7 @@ index 4070be1..b5fb55c 100644
      override fun onStop() { super.onStop(); model.setFront(false) }
  }
  
-@@ -74,36 +106,72 @@ class WatchActivity : ComponentActivity() {
+@@ -74,36 +106,78 @@ class WatchActivity : ComponentActivity() {
   * scrolls, so nothing is ever half off the screen.
   */
  @Composable
@@ -1780,7 +1839,8 @@ index 4070be1..b5fb55c 100644
                  WatchModel.Joining.Adding -> Middle { CircularProgressIndicator(Modifier.size(40.dp), color = Gold) }
                  is WatchModel.Joining.Done -> Middle { Mark(R.drawable.ic_check, Gold); Line(tr("Added")) }
                  is WatchModel.Joining.Failed -> Box(Modifier.fillMaxSize().clickable { model.joining = null }) {
-                     Middle { Mark(R.drawable.ic_cross, Bad); Line(j.why) }
+-                    Middle { Mark(R.drawable.ic_cross, Bad); Line(j.why) }
++                    Middle { Mark(R.drawable.ic_cross, Bad); Line(j.why); Round(R.drawable.ic_no, tr("Done"), Raised, Ink) { model.joining = null } }
                  }
 -                null -> if (stopping && model.helps.isNotEmpty())
 +                null -> if (stopping && model.helps.size > 1) Vaults(model) { stopping = false }
@@ -1788,10 +1848,15 @@ index 4070be1..b5fb55c 100644
                      Question(model.phone?.let { tr("Stop helping {0}?", it) } ?: tr("Stop helping your phone?"), R.drawable.ic_stop, tr("Stop"), Bad, Color.Black,
                          no = { stopping = false }) { stopping = false; model.helps.forEach(model::stop) }
 -                else Home(model, allow) { stopping = true }
-+                else if (placing) Middle {
++                // It goes by itself the moment the mark is on the face.
++                else if (placing && model.faceOff) Middle {
 +                    BackHandler { placing = false }
-+                    Mark(R.drawable.ic_face, Gold)
-+                    Text(tr("Hold the watch face. Choose Customize, then Complications, then Vulti"), color = Ink, fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
++                    val close = { placing = false; model.faceClosed() }
++                    Text(tr("Hold the watch face. Choose Customize, then Complications, then Vulti"), color = Ink, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
++                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
++                        Round(R.drawable.ic_no, tr("Not now"), Raised, Ink, 48.dp, close)
++                        Round(R.drawable.ic_yes, tr("Done"), Gold, OnGold, 48.dp, close)
++                    }
 +                }
 +                else Home(model, notes, allow, { placing = true }) { stopping = true }
              }
@@ -1820,6 +1885,7 @@ index 4070be1..b5fb55c 100644
 +                Box(Modifier.size(14.dp).background(tint(x), CircleShape))
 +                Text(shown(x), color = Ink, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 +            }
++            Round(R.drawable.ic_no, tr("Cancel"), Raised, Ink, onClick = back)
 +        }
 +    }
 +}
@@ -1842,7 +1908,7 @@ index 4070be1..b5fb55c 100644
          if (!model.allowed) Round(R.drawable.ic_yes, tr("Allow"), Gold, OnGold, onClick = allow)
      }
      if (model.helps.isNotEmpty() && model.allowed) IconButton(stop, Modifier.align(Alignment.BottomCenter).size(48.dp)) {
-@@ -111,6 +179,13 @@ private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit
+@@ -111,6 +185,13 @@ private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit
      }
  }
  
@@ -1856,8 +1922,18 @@ index 4070be1..b5fb55c 100644
  @Composable
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
+@@ -141,7 +222,7 @@ private fun Line(line: String) = Text(line, color = Ink, fontSize = 17.sp, lineH
+     textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading))
+ 
+ @Composable
+-private fun Round(sign: Int, label: String, back: Color, front: Color, onClick: () -> Unit) =
+-    FilledIconButton(onClick, Modifier.size(56.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = back, contentColor = front)) {
++private fun Round(sign: Int, label: String, back: Color, front: Color, size: androidx.compose.ui.unit.Dp = 56.dp, onClick: () -> Unit) =
++    FilledIconButton(onClick, Modifier.size(size), colors = IconButtonDefaults.filledIconButtonColors(containerColor = back, contentColor = front)) {
+         Icon(painterResource(sign), label, Modifier.size(26.dp))
+     }
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..026e753 100644
+index fccefbf..8996938 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1941,8 +2017,9 @@ index fccefbf..026e753 100644
 +        showing = on
          if (on) {
              wrist.start()
+-            io.execute { load() }
 +            if (came) letGo()
-             io.execute { load() }
++            io.execute { load(); if (came) Face.offer(app).front { Face.ask(app) } }
          } else {
              wrist.stop()
              answer(null)
@@ -1992,11 +2069,11 @@ index fccefbf..026e753 100644
 +                if (now != null && (now.isNotEmpty() || !any)) helps = now
 +                notesOff = front && may && !Wake.mayNotify(app)
 +                askNotes = front && any && may && asksNotes
-+                faceOff = front && may && !Face.there(app)
++                faceOff = front && may && Face.offer(app).stands
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +173,231 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +173,234 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -2034,6 +2111,9 @@ index fccefbf..026e753 100644
 +    var askNotes by mutableStateOf(false); private set
 +    /** The mark is on no face of the watch. */
 +    var faceOff by mutableStateOf(false); private set
++    init { Face.watch(app) { refresh() } }
++    /** [Done] or [Not now] on the page that says how: it is offered no more. */
++    fun faceClosed() { faceOff = false; io.execute { Face.offer(app).close() } }
 +    /** Off: nobody hears the phone while this is closed, and the page says so each time until it is done. */
 +    var notesOff by mutableStateOf(false); private set
 +
@@ -2230,7 +2310,7 @@ index fccefbf..026e753 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -169,7 +428,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -169,7 +431,7 @@ class WatchModel private constructor(private val app: Context) {
                  else -> tr("Try again on {0}", shownDevice(host))
              })
              joining = failed
@@ -2239,7 +2319,7 @@ index fccefbf..026e753 100644
              return
          }
          // Named as the phone names itself, whichever of the vault's devices it is.
-@@ -184,7 +443,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -184,7 +446,7 @@ class WatchModel private constructor(private val app: Context) {
          joining = done
          refresh()
          // It waits a little for the first session, so "Ready" follows it.
@@ -2248,7 +2328,7 @@ index fccefbf..026e753 100644
          main.postDelayed({ clear(6) }, 2_000)
      }
  
-@@ -193,11 +452,13 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,11 +455,13 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
@@ -2263,7 +2343,7 @@ index fccefbf..026e753 100644
              }
          }
      }
-@@ -219,15 +480,37 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +483,37 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
