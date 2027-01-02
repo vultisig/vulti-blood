@@ -13,7 +13,7 @@
 #   in the released app's place   REPLACES_RELEASED=yes VULTI_TEAM and the released names, the owner's alone; without both it stops
 # What each switch is in this kind and in a test build: the table in release/README.md, "The Mac".
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$(cd "$here/.." && pwd); . "$here/lib.sh"; . "$here/tools.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$(cd "$here/.." && pwd); VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 vb_release || vb_die "release/build.sh mac starts this"
 [ "$(uname -sm)" = "Darwin arm64" ] || vb_die "the Mac app is built on a Mac with Apple silicon"
 for t in xcrun xcodebuild node python3; do command -v $t > /dev/null || vb_die "$t is not on the path"; done
@@ -28,6 +28,7 @@ echo "release: $name, $id, team $team, $VB_VERSION"
 step() { s=$(date +%s) n=$1; shift; "$@" > "$w/$n.log" 2>&1 || { tail -30 "$w/$n.log" >&2; vb_die "$n failed: $w/$n.log"; }; echo "release: $n, $(($(date +%s) - s)) s"; }
 # The translators' words: the released app's, at the pinned commit.
 src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC"); git -C "$src" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/src"
+python3 -B "$vb_root/blood/ui_app/words.py" --tables "$w/src/i18n/words" > "$w/words.log" || { cat "$w/words.log" >&2; exit 1; }   # a text with no translation stops the build
 links=--links; ! vb_dry || links=
 step app sh "$vb_root/mac/ext/one/build.sh" "$w/one" mac
 vb_unread_off "$w/one/ws/app/core/build_kind.blood"

@@ -157,6 +157,9 @@ impl Memo { fn says(&self) { case("quick_key_memo_count", &[], &[object(self.at)
 /// A rebuild into place `to`. `which` 0: without a memo; 1: with; 2: ranked.
 #[allow(clippy::too_many_arguments)]
 fn rebuild(r: &mut Rng, key: [u8; 32], which: usize, m: &Memo, entries: &[Entry], recent: &[String], decoys: u32, script: &[Act], to: u8) -> Option<Of> {
+    // No code that a store may hold: of a login with one the released stores say the whole host (26.9's `code_host`), which this
+    // pin of the core does not know. Nor `owner_code`, which becomes such a one (`Totp::owner_marker`). Those stores: harness-quick/tests/released.rs.
+    let entries = &entries.iter().cloned().map(|mut e| { if let Some(t) = &mut e.totp { (t.piece, t.alone) = (0, false); } e.owner_code = false; e }).collect::<Vec<_>>()[..];
     let run = |d: Arc<Dev>, memo: Arc<QuickKeyMemo>| match which {
         0 => QuickStore::rebuild(d, entries.to_vec(), decoys),
         1 => QuickStore::rebuild_with(d, memo, entries.to_vec(), decoys),

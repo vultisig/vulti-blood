@@ -1,18 +1,18 @@
 """found.py NEW_FOLDER OWNERS GUEST NET [CASE ...]: a vault on several devices is shared once, by a code, from ONE of them. Does the other person's device (or bot) come to every
 other device of the vault by itself, and do they know it? Whole apps, each in a network namespace of its own on this machine; test vaults alone; nothing leaves it. Needs root, iproute2, segno.
 
-OWNERS: a letter each, `o` our app, `r` the released 26.9 (fleet.sh): `ooo` three of ours, `rr` two released ones, `oor` mixed. GUEST: `o`, `r`, or `a`, the released vulti-agent (agent269.sh).
+OWNERS: a letter each, `o` our app, `r` the released 26.9 (fleet.sh): `ooo` three of ours, `rr` two released ones, `oor` mixed. GUEST: `o`, `r`, `a`, the released vulti-agent (agent269.sh), or `b`, ours (harness-agent-net/build.sh).
 NET: lan, one network with multicast and the relay; far, no network in common and no way between two but the relay (tailcat's, iroh's, or both by LIBS=t, i, ti); direct, as far, but packets go between them.
-APP, FLEET, AGENT, TOOLS: our program (built with follow.patch and got.patch), the folders of fleet.sh and agent269.sh, and one with tailcat-peer and iroh-relay.
+APP, FLEET, AGENT, OURS, TOOLS: our program (built with follow.patch and got.patch), the folders of fleet.sh and agent269.sh, one with our agent as `vulti-agent`, and one with tailcat-peer and iroh-relay.
 One line for each thing waited for: its name, ok or WRONG, seconds. Exit 1 if one was WRONG."""
-import base64, json, os, pathlib, re, shutil, signal, subprocess, sys, time
+import hashlib, base64, json, os, pathlib, re, shutil, signal, subprocess, sys, time
 import segno
 if os.environ.get("INSIDE") != "1":
     os.environ["INSIDE"] = "1"; os.execvp("unshare", ["unshare", "-m", "--propagation", "private", sys.executable, *sys.argv])
 # Killed, it ends its apps too: one left over would read the next run's scripts.
 signal.signal(signal.SIGTERM, lambda *_: sys.exit("killed"))
 new, owners, guest, net = pathlib.Path(sys.argv[1]).absolute(), sys.argv[2], sys.argv[3], sys.argv[4]; cases = sys.argv[5:] or ["found"]
-env = os.environ; APP, FLEET, AGENT, TOOLS = (pathlib.Path(env.get(k, d)) for k, d in (("APP", "app"), ("FLEET", "fleet"), ("AGENT", "agent"), ("TOOLS", "tools"))); LIBS = env.get("LIBS", "t")
+env = os.environ; APP, FLEET, AGENT, TOOLS = (pathlib.Path(env.get(k, d)) for k, d in (("APP", "app"), ("FLEET", "fleet"), ("AGENT", "agent"), ("TOOLS", "tools"))); AGENTS = ("a", "b"); AGENT = pathlib.Path(env.get("OURS", "ours")) if sys.argv[3] == "b" else AGENT; LIBS = env.get("LIBS", "t")
 V = "blood test members"; HOSTS = [f"{n}.relay.n0.iroh.link" for n in ("use1-1", "usw1-1", "euc1-1", "aps1-1")]; RELAY = "198.51.100.250"; new.mkdir(parents=True); x = new / "x"; x.mkdir(); kids, wrong, began = [], 0, time.time()
 def sh(*a, **k): return subprocess.run([str(y) for y in a], check=True, capture_output=True, text=True, **k).stdout
 def start(c, **k): p = subprocess.Popen([str(y) for y in c], start_new_session=True, **k); kids.append(p); return p
@@ -92,6 +92,7 @@ class Device:
     def is_(s, pattern): a = s.states(); return bool(a and re.search(pattern, a[-1][1]))
     def last(s): a = s.states(); return a[-1][1] if a else "nothing"
 class Ours(Device):
+    dir = property(lambda s: new / s.name)
     area = "region.json"
     def start(s):
         s.runs += 1; s.log = new / f"{s.name}{s.runs}.log"; s.script = new / f"{s.name}{s.runs}.script"; s.script.write_text("wait\tlocked\t9\n"); s.n = 1; (new / s.name).mkdir(exist_ok=True)
@@ -145,6 +146,7 @@ class Ours(Device):
     def gets(s, host, word):
         s.do("press\tClear", may=True); s.do(f"type\t#0\t{host}", "press\tGet", "rest\t0.3"); return s.do(f"gotpassword\tada\t{word}", may=True)[0].startswith("ok")
     def saves(s, host, word): s.do("press\tClear", may=True); s.do("press\tAdd", "press\tLogin"); s.do("press\tShared by A", may=True); s.do(f"type\tSite\t{host}", "type\tUsername\tada", f"type\tPassword\t{word}", "press\tSave", "rest\t0.2"); return time.time()
+    def changes(s, host, was, word): assert s.gets(host, was); s.do("press\tEdit", f"type\tPassword\t{word}", "press\tSave", "rest\t0.3")
     def remove(s):
         """The row says how many seconds ago it was there: it is another text a second later."""
         t = (s.do("nav\tsettings", "rest\t0.3"), s.tree())[1]; s.do("press\t" + re.findall(r"Sharing, [^\n/]*", t)[0].strip(), "rest\t0.3")
@@ -154,7 +156,7 @@ class Ours(Device):
         s.do("press\tRemove", "press\tRemove", "rest\t0.3", "nav\tback"); return time.time()
     def adds(s):
         """Add device: the code for the other device, then the one for the new device."""
-        s.do("nav\tsettings", "rest\t0.5", f"press\t{V}", "rest\t0.5", "press\tAdd device", "wait\tshowqr\t20", "rest\t0.7"); return s.code("add1")
+        s.do("nav\tsettings", "rest\t0.5", f"press\t{V}", "rest\t0.5", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t20", "rest\t0.7"); return s.code("add1")
     def adds_new(s): s.do("shown\tNow scan with the new device\t60", "rest\t0.5", secs=70); return s.code("add2")
     def coded(s, host):
         (x / "code.json").write_text(json.dumps({"type": "add-code", "host": host, "username": "ada", "text": f"otpauth://totp/{host}:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer={host}"})); s.do(f"browser\t{x}/code.json", "rest\t0.3")
@@ -221,7 +223,7 @@ class Agent(Device):
         if (s.dir / "store").exists(): s.p = start(s.cmd("mcp"), stdin=subprocess.PIPE, stdout=open(s.log, "wb"), stderr=open(new / f"{s.name}{s.runs}.err", "wb"), env=s.env); s.ask("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
         else: s.p = None; s.log.write_text("")
         return time.time()
-    env = property(lambda s: {**clean, "SSL_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt", "AGENT_OPTS": env.get("AGENT_OPTS", "")})
+    env = property(lambda s: {**clean, "SSL_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt", "AGENT_OPTS": env.get("AGENT_OPTS", ""), "VB_AGENTNET_AREA": str(x / "region.json"), "VB_AGENTNET_ROOTS": "/etc/ssl/certs/ca-certificates.crt"})
     def cmd(s, *a): return s.place.into([AGENT / "vulti-agent", "--dir", s.dir, "--name", s.name, *a])
     def ask(s, method, params, secs=60):
         s.n += 1; i = s.n; s.p.stdin.write((json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}) + "\n").encode()); s.p.stdin.flush(); end = time.time() + secs
@@ -255,7 +257,7 @@ GIVEN = {"o": r"member=\w+:given", "r": r"with=G"}; kind = dict(zip("ABC", owner
 def with_guest(d): return GIVEN[kind[d.name]]
 def knows(g, host, word):
     """The guest has this login as it is now: with its password, or, a bot that has to ask first, its name."""
-    return g.lists(host) if guest == "a" else g.gets(host, word)
+    return g.lists(host) if guest in AGENTS else g.gets(host, word)
 def vault(devs):
     a = devs[0]; [d.start() for d in devs]; a.first(); devs[1].scan(a.shows_setup())
     if len(devs) == 3: devs[2].scan(a.shows_third())
@@ -280,7 +282,7 @@ def found(devs, g):
     for d in (b, c): told(f"B and C unlocked: the guest is with {d.name}", since(d, with_guest(d), t, 75))
     told("the guest's save is in the vault on B", soon(lambda: b.has("elm.example", "Elm-1!word"), 75, t))
     time.sleep(1); b.shares("elm.example") if False else None; t = b.change("cedar.example", "Cedar-2!new")
-    if guest != "a": told("a change on B is with the guest", soon(lambda: g.gets("cedar.example", "Cedar-2!new"), 75, t))
+    if guest not in AGENTS: told("a change on B is with the guest", soon(lambda: g.gets("cedar.example", "Cedar-2!new"), 75, t))
 def moved(devs, g):
     """B listens at another relay since, which A has heard and the guest has not. Then A is there, first locked and then open, and at last B alone."""
     a, b, *rest = devs; shared_once(devs, g); b.start(); b.until("kept=1", 70); g.close(); b.close(); b.area = "other.json"; b.start(); since(a, "session=2", time.time(), 30); time.sleep(1); a.lock(); time.sleep(2)
@@ -291,13 +293,46 @@ def replaced(devs, g):
     """C is lost after the share and another device takes its place. The guest meets A, looks something up, and then the new C alone is there."""
     a, b, c = devs; shared_once(devs, g); new_c = Ours("D", places[len(owners) + 1]); kind["D"] = "o"; b.start(); b.until("kept=1", 70); a.close(); a.start(); opens(a, b, "second"); b.do("nav\tback", may=True)
     code = a.adds(); b.do("nav\tback", may=True); b.do("press\tLock", "wait\tlocked\t9", "press\tScan", "wait\tscanning\t20"); b.scan(code); new_c.start(); new_c.scan(a.adds_new()); [d.do("wait\tunlocked\t90", secs=100) for d in (a, b, new_c)]; print("     a new device is in the place of C", flush=True)
-    t = time.time(); told("the guest is with A", since(a, with_guest(a), t, 75)); told("the guest is with the new device, before it has looked anything up", since(new_c, with_guest(new_c), t, 20)); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok)
+    t = time.time(); told("the guest is with A", since(a, with_guest(a), t, 75)); print("     before it has looked anything up, with the new device:", since(new_c, with_guest(new_c), t, 20), "(what came is opened at the next look-up; 26.9 the same)", flush=True); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok)
     told("after that it is with the new device", since(new_c, with_guest(new_c), t, 90)); [d.close() for d in (a, b)]; new_c.lock(); t = g.saves("elm.example", "Elm-1!word"); told("the new device alone, locked: the guest's save is with it", since(new_c, "carried=[1-9]", t, 75))
+def ended(devs, g):
+    """A login that the guest saved is with A, open, and carried by B, locked. The share of it is ended on A; B, which has not heard, takes the save in at its unlock. Then they meet."""
+    a, b, c = devs; h, one, two = "elm.example", "Elm-1!word", "Elm-2!word"; shared_once(devs, g); b.start(); b.until("kept=1", 70); time.sleep(1); a.close()
+    t = g.saves(h, one); told("a save of the guest's is with B, locked", since(b, "carried=[1-9]", t, 75)); b.close(); a.start(), c.start(); t = opens(a, c, "second"); told("and in the vault on A", soon(lambda: a.has(h, one), 75, t)); time.sleep(2)
+    c.close(); a.shares(h); time.sleep(1); a.close(); c.start(), b.start(); t = opens(b, c, "third"); told("A ended its share. B takes in what it carried", soon(lambda: b.has(h, one), 30, t)); time.sleep(3)
+    a.start(); b.lock(); c.close(); opens(a, b, "fourth"); time.sleep(6); b.change(h, two); told("its password is changed on B, and A has that", soon(lambda: a.has(h, two), 30, time.time())); time.sleep(8); has = g.lists if guest in AGENTS else lambda h: g.gets(h, two); say("ended stays ended: the guest does not get it", not has(h))
+    a.shares(h); told("shared again by the owner: the guest has it" + (", to ask for" if guest in AGENTS else ""), soon(lambda: has(h), 60, time.time()))
+def changed(devs, g):
+    """The guest saves a login, which A takes in; then A is closed, and it changes that login. B and C, who do not have it yet, are open and hear of the change alone."""
+    a, b, c = devs; h, one, two = "elm.example", "Elm-1!word", "Elm-2!word"; shared_once(devs, g); b.start(), c.start(); [d.until("kept=1", 70) for d in (b, c)]; time.sleep(1); b.close(), c.close()
+    t = g.saves(h, one); told("a save of the guest's is in the vault on A", soon(lambda: a.has(h, one), 75, t)); time.sleep(4); a.close(); g.changes(h, one, two); time.sleep(1); b.start(), c.start(); t = opens(b, c, "second"); told("B and C are open, without A: the guest is with B", since(b, with_guest(b), t, 75)); time.sleep(6)
+    say("B has not taken the change for a login of its own", not b.has(h, two)); print("     B says:", b.last()[:170], flush=True)
+    b.lock(); c.close(); a.start(); opens(a, b, "third"); told("A is there: B has the login", soon(lambda: b.has(h, one) or b.has(h, two), 30, time.time())); time.sleep(8); say("as it was, for nobody has said yes to the change", b.has(h, one) and a.has(h, one)); print("     A says:", a.last()[:170], flush=True)
+def file(devs, g):
+    """A file of MB megabytes (3) is shared after the share: from the press until it lies whole on the guest's disk. Its name is the file's, so that each is told from what was there."""
+    a, *rest = devs; shared_once(devs, g); told("the guest is with A", since(a, with_guest(a), time.time(), 70)); at = g.dir / ("store/member/blobs" if guest in AGENTS else "member/blobs"); n = int(float(env.get("MB", "3")) * 1e6)
+    for k in range(int(env.get("N", "3"))):
+        was = set(at.iterdir()) if at.exists() else set(); f = new / f"given{k}.bin"; f.write_bytes(os.urandom(n)); a.do(f"give\t{f}", "press\tSave\t9", f"isfile\t{f.name}\t20", "nav\tback", may=True); a.do("press\tFiles", "rest\t0.3"); row = re.findall(rf"AXButton ({f.stem}[^\n]*)", a.tree()); a.do(f"press\t{row[0].strip() if row else f.name}", "rest\t0.3"); t = time.time(); a.do("press\tShared")
+        told(f"{n / 1e6:g} MB, shared on A: whole with the guest", soon(lambda: at.exists() and any(x.stat().st_size >= n for x in set(at.iterdir()) - was), 120, t)); a.do("nav\tback", may=True)
+def added(devs, g):
+    """The vault is on two devices as it is shared. A third one is added after it; then it alone is there."""
+    a, b = devs; shared_once(devs, g); d = Ours("D", places[len(owners) + 1]); kind["D"] = "o"; b.start(); b.until("kept=1", 70); a.close(); a.start(); opens(a, b, "second"); b.do("nav\tback", may=True)
+    code = a.adds(); b.do("nav\tback", may=True); b.do("press\tLock", "wait\tlocked\t9", "press\tScan", "wait\tscanning\t20"); b.scan(code); d.start(); d.scan(a.adds_new()); [x.do("wait\tunlocked\t90", secs=100) for x in (a, b, d)]; print("     a third device is added", flush=True)
+    print("     before it has looked anything up, with the new device:", since(d, with_guest(d), time.time(), 20), flush=True); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok); told("after that it is with the new device", since(d, with_guest(d), t, 90))
+    a.close(), b.close(); d.lock(); t = g.saves("elm.example", "Elm-1!word"); told("the new device alone, locked: the guest's save is with it", since(d, "carried=[1-9]", t, 75))
 def own(devs, g):
     """The guest has a vault of its own, on two devices, made before; then as `found`."""
     global V, owners
     h = Ours("H", places[len(owners) + 1]); was = (V, owners); V, owners = "blood test own", "oo"; g.start(), h.start(); g.first(); h.scan(g.shows_setup()); g.made(), h.made(); time.sleep(1); g.lock(), h.lock(); h.close(); g.close(); V, owners = was
     print("     the guest has a vault of its own", flush=True); found(devs, g)
+def idle(devs, g):
+    """All of the owner's devices are off, and nobody touches the guest: what its dialling costs, minute by minute, for MINUTES (10) from its last use on."""
+    shared_once(devs, g); [d.start() for d in devs[1:]]; [d.until("kept=1", 70) for d in devs[1:]]; time.sleep(2); [d.close() for d in devs]; g.close(); time.sleep(1); g.start(); time.sleep(.2)
+    def sent(): f = [l.split() for l in g.place.run("cat", "/proc/net/dev").splitlines() if "eth0" in l][0]; return int(f[1]), int(f[2]), int(f[9]), int(f[10]), sum("road: dial" in l for l in g.text()) if guest == "o" else 0
+    was = sent(); all_ = was; end = time.time()
+    for m in range(int(env.get("MINUTES", "10"))):
+        end += 60; time.sleep(end - time.time()); now = sent(); d = [b - a for a, b in zip(was, now)]; print(f"     minute {m + 1}: {d[3]} packets and {d[2]} bytes out, {d[1]} and {d[0]} in, {d[4]} dials ended", flush=True); was = now
+    d = [b - a for a, b in zip(all_, was)]; print(f"     in all: {d[2] + d[0]} bytes, {d[3] + d[1]} packets, {d[4]} dials ended", flush=True)
 def scans(devs, g):
     """The code of A is scanned N times, each by a device that has nothing: how long until it is taken, and whether it ever is not."""
     a, b = devs[0], devs[1]; opens(a, b, "first"); a.login("cedar.example", "Cedar-1!word"); time.sleep(1); [d.close() for d in devs[1:]]; a.shares("cedar.example"); at = g.place
@@ -311,22 +346,28 @@ def cold(devs, g):
     a, b, c = devs; shared_once(devs, g); a.close(); b.start(), c.start(); t = opens(b, c, "second"); say("B and C open, A never met since: they do not know the guest", since(b, with_guest(b), t, 20) is None)
     t = a.start()
     for d in (b, c): told(f"A is back, locked: {d.name} knows the guest", since(d, "members=1", t, 75)); told(f"and the guest is with {d.name}", since(d, with_guest(d), t, 90))
-def is_gone(g): return not (json.loads(ms[0].read_text()) if (ms := list((g.dir / "store").rglob("membership.json"))) else None) if guest == "a" else g.is_("gone=1" if guest == "r" else r"^(?!.*ship=)")
+def is_gone(g): return not (g.dir / "store/member.json").exists() if guest in AGENTS else g.is_("gone=1" if guest == "r" else r"^(?!.*ship=)")
 def codes(devs, g):
     """A is closed and B alone is open: the guest asks for a code, and saves a login."""
     a, *rest = devs; b = rest[0]; opens(a, b, "first"); a.login("cedar.example", "Cedar-1!word"); a.coded("cedar.example"); time.sleep(1); [d.close() for d in rest]; a.shares("cedar.example"); g.start(); g.join(a.share()); a.yes(); g.joined(); a.shared()
     [d.start() for d in rest]; [d.until("kept=1", 70) for d in rest]; a.close(); t = opens(*rest, "second"); rest[1].close(); told("B alone is open: the guest is with it", since(b, with_guest(b), t, 90)); time.sleep(1)
     t = g.asks("cedar.example"); at = b.answers("cedar.example"); told("B alone is open: an ask for a code is shown there", at and at - t); told("from Share to the code being there", at and soon(g.answered, 20, at))
     t = g.saves("elm.example", "Elm-1!word"); told("a save of the guest's is in the vault on B", soon(lambda: b.has("elm.example", "Elm-1!word"), 75, t))
+def held(g):
+    """What a bot holds of the owner's, as it lies on its disk, with what came and waits for its next call (`waiting.bin`): `vulti_list` gives only names, and those it had before."""
+    return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in (g.dir / "store/member").iterdir() if f.suffix in (".bin", ".vault")}
 def removed(devs, g):
     """Removed on B while A is off and never hears of it; the guest is away then. C heard. The guest comes back to A, which still believes in it, and then to A and C."""
-    a, b, c = devs; shared_once(devs, g); b.start(), c.start(); [d.until("kept=1", 70) for d in (b, c)]; a.close(); t = opens(b, c, "second"); since(b, with_guest(b), t, 75); time.sleep(1); g.close()
-    b.remove(); b.change("cedar.example", "Cedar-3!secret"); time.sleep(3); b.close(), c.close(); ta = a.start(); g.start(); time.sleep(3); say("A, which has not heard, alone and locked: the guest gets nothing new", not knows(g, "cedar.example", "Cedar-3!secret") or guest == "a")
+    a, b, c = devs; shared_once(devs, g); b.start(), c.start(); [d.until("kept=1", 70) for d in (b, c)]; a.close(); t = opens(b, c, "second"); since(b, with_guest(b), t, 75); time.sleep(1); bot = guest in AGENTS
+    if bot: was = held(g); b.change("cedar.example", "Cedar-2!secret"); told("a change before it is removed is on the bot's disk", soon(lambda: held(g) != was, 20, time.time())); time.sleep(1)
+    g.close(); was = bot and held(g); new_of = lambda: held(g) != was if bot else knows(g, "cedar.example", "Cedar-3!secret")
+    b.remove(); b.change("cedar.example", "Cedar-3!secret"); time.sleep(3); b.close(), c.close(); ta = a.start(); g.start(); time.sleep(3); say("A, which has not heard, alone and locked: the guest gets nothing new", not new_of())
     c.start(); time.sleep(20); print("     C comes too, locked: A has heard:", a.is_("kept=0"), " the guest has heard:", is_gone(g), flush=True)
-    # It was away when it was removed: no device lets it in any more, and so none can tell it so either (26.9 the same).
-    t = opens(a, c, "third"); told("A and C unlocked: A has heard", since(a, "members=0", t, 30)); time.sleep(70); say("a minute of both open: the guest never had what was changed since", is_gone(g) or not knows(g, "cedar.example", "Cedar-3!secret")); say("and is in no session with A", not a.is_(with_guest(a)))
+    # It was away when it was removed. C knows who it was, and tells it; A as soon as it has heard. (A device of 26.9 does not, and does not let it in either.)
+    t = opens(a, c, "third"); told("A and C unlocked: A has heard", since(a, "members=0", t, 30)); time.sleep(70); say("a minute of both open: the guest never had what was changed since", is_gone(g) or not new_of()); say("and is in no session with A", not a.is_(with_guest(a))); heard = is_gone(g)
+    say("the guest was told by now, and has nothing left", heard) if "r" not in owners else print("     the guest was told:", heard, flush=True)
 try:
-    mid, places = network(); made = {"o": Ours, "r": Released, "a": Agent}; devs = [made[k](n, places[i]) for i, (k, n) in enumerate(zip(owners, "ABC"))]; g = made[guest]("Guest", places[len(owners)])
+    mid, places = network(); made = {"o": Ours, "r": Released, "a": Agent, "b": Agent}; devs = [made[k](n, places[i]) for i, (k, n) in enumerate(zip(owners, "ABC"))]; g = made[guest]("Guest", places[len(owners)])
     vault(devs); print(f"     the vault is made, {time.time() - began:.0f} s", flush=True)
     globals()[cases[0]](devs, g)
 except (SystemExit, AssertionError, subprocess.CalledProcessError, KeyError) as e: say(f"STOPPED: {str(e)[:900]}", False)

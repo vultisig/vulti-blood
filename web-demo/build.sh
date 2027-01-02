@@ -55,7 +55,7 @@ f.write_text(t)
 P
 cd "$W"
 case $how in --dev) set -- --dev ;; *) set -- --release --opt "${OPT:-z}" ;; esac
-blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" -o "$W/demo.wasm"
+blood build app.web --target wasm32-unknown-unknown --emit cdylib ${VB_PACKAGED:+--strip-blame} "$@" -o "$W/demo.wasm"
 # The same again with its functions' names, for one question alone: whose work is in it (checks/notices/parts.txt).
 blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" --symbols -o "$W/named.wasm"
 python3 "$here/../checks/notices/parts.py" linked wasm "$W/named.wasm"; rm "$W/named.wasm"
@@ -70,7 +70,7 @@ P
 rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W/hiding/hide/"
 (cd "$here/../blood/picture_key" && cp -R base gallery mod.blood embed.blood read.blood "$W/hiding/hide/")
 echo 'Workspace { members: ["hide"] }' > "$W/hiding/workspace.blood"
-(cd "$W/hiding" && blood build hide --target wasm32-unknown-unknown --emit cdylib --release --opt 3 -o "$W/hide.wasm")
+(cd "$W/hiding" && blood build hide --target wasm32-unknown-unknown --emit cdylib --release ${VB_PACKAGED:+--strip-blame} --opt 3 -o "$W/hide.wasm")
 ls -l "$W/demo.wasm" "$W/hide.wasm"
 # The page says what it was made with. VB_MADE_NOTE: what else is to be said of that, such as that a pin is not final.
 VB_MADE="Made with $(BLOOD_OFFLINE=1 blood --version | sed 's/, store.*/)/')${UI_REV:+, toolkit $(printf %.9s "$UI_REV")}${VB_MADE_NOTE:+: $VB_MADE_NOTE}"; export VB_MADE

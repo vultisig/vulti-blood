@@ -54,7 +54,7 @@ test "Settings: the devices, one lost, I still have it; and a vault of three lie
         t.w.send(.Settings)
         assert t.w.press("Devices and activity") == ""
         let x = seen(mut t.w)
-        assert has(x, "AXHeading This vault") && has(x, "AXStaticText Mac A, This device") && has(x, "AXStaticText Software") && has(x, "AXStaticText Adds a second device. Needs only the new one. Your code and key stop working.")
+        assert has(x, "AXHeading This vault") && has(x, "AXStaticText Mac A, This device") && has(x, "AXStaticText Software") && has(x, "AXButton Add device") && !x.contains("stop working")
         assert !x.contains("Still have it?")
         // Three, by what the vault says of them: one has synced lately, one not for a month, both with long names.
         let pin = t.w.s.open.stored.roster[0].1.clone()
@@ -120,7 +120,7 @@ test "a new name, on one device: the vault opens by it alone, and nothing else o
         assert t.w.press("Devices and activity") == ""
         assert t.w.press("Edit") == ""
         let x = seen(mut t.w)
-        assert has(x, "AXHeading Rename vault") && has(x, "AXButton Rename (disabled)") && x.contains("It is the only way in and cannot be recovered.") && !x.contains("Needs ")
+        assert has(x, "AXHeading Rename vault") && has(x, "AXButton Rename (disabled)") && x.contains("Don't forget this name. It can't be recovered.") && !x.contains("Needs ")
         assert app.layout.everywhere(mut t.w) == ""
         assert t.w.type_into("New name", "taken") == "" && t.w.type_into("New name again", "tak") == ""
         assert has(seen(mut t.w), "AXStaticText The two names are not the same")

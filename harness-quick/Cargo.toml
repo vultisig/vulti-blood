@@ -11,6 +11,10 @@ publish = false
 [dependencies]
 # The real module. Cargo.lock began as a copy of that commit's.
 vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+# The released 26.9, whose stores say the whole host of a login with a code (`code_host`, which 3f6bfc16 does not know), and
+# 26.7, whose stores do not: tests/released.rs.
+v269 = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "fd40ba83ed9e228facafff53b1f6b2c90b1c0f21" }
+v267 = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "a14c2ca087959e42b7ca4100cef9a80c84049122" }
 # The versions of Vulti's Cargo.lock (worktrees/align-core).
 psl = "=2.1.265"          # the Public Suffix List the Blood side asks for
 serde = "=1.0.229"

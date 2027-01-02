@@ -1,0 +1,1 @@
+-Wl,-dead_strip -Wl,-x -Wl,-deduplicate -Wl,-no_function_starts

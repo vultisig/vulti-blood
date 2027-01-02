@@ -485,7 +485,7 @@ pub fn saved(mut s: app.App, n: u64, fault: Option<app.call.Fault>) {
     }
     if s.open.there() && !id.is_empty() {
         s.open.note_used(id, s.now)
-        if opens { s.path = [.Entry { id }] }
+        if opens { s.path = [.Entry { id }]; s.system.forward = true }
     }
     give(s, n, move reply)
 }

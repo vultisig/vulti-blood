@@ -121,6 +121,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         free_ground(s, mut v, "under")
         app.system.taken_line(s, mut v, c)
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
+        if s.sharing.apart.is_some() && s.got.is_none() { leave_lines(s, mut v, c) }
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
         let needs = s.needs_high(mut v)
@@ -329,7 +330,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
                         v.describe_heading()
                         if app.quick.bare(s.asked) { app.look.hint(mut v, "try", s.words.with("Try the full site, e.g. {0}", ["${app.quick.cleaned(s.asked)}.com"]), c) }
                         v.row("addline", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 12.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.button(mut v, "add", s.t("Add"), .Word, true, c, .Add, "plus") }
-                        if s.only_shared() { leave_lines(s, mut v, c) }
+                        if s.only_shared() || s.sharing.apart.is_some() { leave_lines(s, mut v, c) }
                     }
                 } else {
                     v.scroll("found", ui.Box { h: .Fill, max_w: 480.0 }) { mut v => v.col("mid", ui.Box { gap: 12.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 12.0 } }) { mut v =>
@@ -342,7 +343,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
                                 found_row(s, mut v, i, all[i], c)
                             } }
                         }
-                        if s.only_shared() { leave_lines(s, mut v, c) }
+                        if s.only_shared() || s.sharing.apart.is_some() { leave_lines(s, mut v, c) }
                     } }
                 }
             }
@@ -448,8 +449,10 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
         if f.kind == item.WIFI {
             app.look.card_rule(mut v, "qrline", c)
             v.col("qrbox", ui.Box { pad: ui.Insets.xy(18.0, 0.0) }) { mut v =>
+                let first = s.words.os == .Ios
+                if first { draw_join(s, mut v, "", c) }
                 do_row(s, mut v, "qr", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .ShowFound })
-                draw_join(s,mut v,"",c)
+                if !first { draw_join(s, mut v, "", c) }
             }
         }
     }
@@ -981,10 +984,14 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     menu_hears(s, mut v, MENU_UPLOAD) }
 }
 
+/// The vault has a code, and may have a picture too: nothing here says whether its spare was ever made. So both are offered, the code first.
+fn App.asks_code(s: App) -> bool { s.main_coded && s.incoming.file.is_empty() }
+
 fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let room = std.num.max(48.0, s.w - 48.0)
     let phone = s.words.os.phone()
     let image = "Choose your key"
+    if s.asks_code() { app.look.button(mut v, "code", s.t("Scan code"), .Primary, !s.is_reading(), c, .Scan, "qrcode.viewfinder") }
     if phone && v.measure_text(s.t(image), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0 > room {
         v.col("picture", ui.Box { w: .Fixed { pt: std.num.min(320.0, room) } }) { mut v =>
             scan_action(s, mut v, c, "choose", image, !s.is_reading(), .Sharing { msg: .ChooseImage })
@@ -998,8 +1005,8 @@ fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if phone && (width < app.look.WIDE || v.measure_text(s.t("Cancel"), app.look.font(15.0, ui.FACE_MEDIUM)) > width) {
         v.col("back", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "cancel", "Cancel", true, .Done) }
     } else { say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done) }
-    // Always, also for a vault that has no code: a line that went away would tell the vault from its decoy.
-    if !s.incoming.file.is_empty() { return }
+    // Always, also for a vault that has no code: a line that went away would tell the vault from its decoy. What `asks_code` goes by is alike for both.
+    if !s.incoming.file.is_empty() || s.asks_code() { return }
     if phone && (s.words.os == .Android || width < app.look.WIDE || v.measure_text(s.t(lost), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) > width) {
         v.col("recovery", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "lost", lost, true, .Scan) }
     } else { say_button(s, mut v, "lost", lost, .Quiet, true, c, .Scan) }
@@ -1041,7 +1048,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Scanning => draw_scanning(s, mut v, c),
         .CheckScan => draw_check_scan(s, mut v, c),
         .KeyOpen => page(s, mut v, 24.0) { mut v =>
-            intro_guide(s,mut v,s.t("Open with your key"), s.t("Choose the picture key you saved, or drop it here"), c)
+            intro_guide(s,mut v,s.t("Open with your key"), s.t(if s.asks_code() { "Scan your code, or choose the picture key you saved" } else { "Choose the picture key you saved, or drop it here" }), c)
             if s.is_reading() { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
             key_open_actions(s, mut v, c)
         },
@@ -1063,7 +1070,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             // Not off while something else is saved: what is pressed then waits for that (`work`).
             let on = !s.sharing.busy && !writing
             let watch = s.system.wrist.setup
-            intro_guide(s, mut v, s.t("Back up your vault"), s.t(if watch { "Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back." } else { "If this device is lost, the backup and your picture bring the vault back." }), c)
+            intro_guide(s, mut v, s.t("Back up your vault"), s.t(if watch { "If this device is lost, only a backup brings your passwords back." } else { "If this device is lost, the backup and your picture bring the vault back." }), c)
             if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
             if s.came_from == .Restored { app.look.hint(mut v, "ssh", s.t("SSH keys that Vulti signs with are not in a backup. Make new ones."), c) }
             if !watch { app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c) }

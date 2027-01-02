@@ -41,6 +41,9 @@ pub const NORMALIZE_HOST: i64 = 14;
 pub const RELEASED_SITE: i64 = 15;
 pub const REBUILD: i64 = 16;
 pub const FIND_IN_ENTRIES: i64 = 17;
+/// These two against the released 26.9 alone (tests/released.rs).
+pub const CODE_FOR: i64 = 18;
+pub const CODE_SITE: i64 = 19;
 
 /// What a call gives: how many random bytes it took and its bytes, or a code.
 pub type Answer = Result<(u64, Vec<u8>), i64>;
@@ -864,6 +867,37 @@ pub mod make {
             out.extend_from_slice(t.as_ref());
         }
         out
+    }
+
+    const SIDES: &[&str] = &["", "", "www.", "admin.", "accounts.", "a.b.", "www.admin.", "WWW."];
+
+    /// Hosts of one or two sites, whole: what an ask for a code has to tell apart.
+    pub fn sided(g: &mut Gen, sites: &[String]) -> String {
+        let h = format!("{}{}", g.pick(SIDES), sites[g.below(sites.len())]);
+        if g.chance(10) { host(g) } else if g.chance(20) { spell(g, h) } else { h }
+    }
+
+    /// Logins under few names on few sites, most with a code that a store may hold.
+    pub fn coded(g: &mut Gen, sites: &[String]) -> Vec<Entry> {
+        let one = totp(g);
+        (0..1 + g.below(6)).map(|i| {
+            let mut e = entry(g, i);
+            e.item = None;
+            e.file = None;
+            e.host = sided(g, sites);
+            e.username = g.pick::<str>(&["kim", "kim", "kim", "jo", ""]).to_string();
+            if g.chance(85) {
+                let mut t = if g.chance(25) { one.clone() } else { totp(g) };
+                if g.chance(85) { t.fixed = false; }
+                if g.chance(85) && t.piece == 0 { t.piece = 1; }
+                if g.chance(4) { t.secret.clear(); }
+                e.totp = Some(t);
+            }
+            // A shared login whose code its owner keeps (`owner_code` of the apps' entry): a code with nothing in it, that stays alone.
+            if g.chance(8) { e.totp = Some(Totp::owner_marker()); }
+            if g.chance(20) { e.alt_hosts = (0..1 + g.below(2)).map(|_| sided(g, sites)).collect(); }
+            e
+        }).collect()
     }
 
     /// What a person may type for these entries, and what they may not.

@@ -1,0 +1,2434 @@
+===== blood$std.hash.Blake3.update$726f105390f105263c5557230f059315
+@@ -6,98 +6,94 @@
+ pushq %r12
+ pushq %rbx
+ subq $0x1000, %rsp
+ movq $0x0, (%rsp)
+ subq $0x1000, %rsp
+ movq $0x0, (%rsp)
+-subq $0x138, %rsp
++subq $0x148, %rsp
+ movq %rsi, -0x40(%rbp)
+ testq %rdx, %rdx
+ je 
++movq %rdi, %r14
+ movq (%rdi), %r12
+ movl $0x40, %eax
+ subq %r12, %rax
+ setb %cl
+ cmpq %rax, %rdx
+ seta %sil
+ orb %cl, %sil
+-movq %rdx, %r8
+-je 
+-movq 0x8(%rdi), %rcx
++movq %rdx, %rdi
++je 
++movq 0x8(%r14), %rcx
+ orq %r12, %rcx
+-movq %rdi, -0x30(%rbp)
+-movq %r8, %rcx
+-movq %r8, -0x38(%rbp)
++movq %rdi, %r13
++movq %rdi, -0x38(%rbp)
+ je 
+ testq %r12, %r12
+ movq -0x40(%rbp), %r15
+ je 
+ cmpq $0x40, %r12
+ jne 
+-leaq 0x724(%rdi), %rsi
++leaq 0x724(%r14), %rsi
+ xorl %ebx, %ebx
+-leaq (%rip), %r8
+ movl $0x40, %edx
+-movq %rdi, %r14
++movq %r14, %rdi
+ xorl %ecx, %ecx
+-movl $0x6, %r9d
+ callq @ .text.blood$std.hash.absorb_block_at$87b99574c302b8afaf3b547b8b646bca-0x4
+-movq %r14, %rdi
+ movq $0x0, (%r14)
+ movq %rbx, %r12
+-movq -0x38(%rbp), %rcx
+-cmpq $0x0, 0x8(%rdi)
+-je 
+-leaq (%rip), %r14
+-movq -0x30(%rbp), %rbx
+-movq %rcx, %rax
+-subq %r12, %rax
+-jb 
+-cmpq $0x41, %rax
+-jb 
+-movq %rbx, %rdi
++movq -0x38(%rbp), %r13
++cmpq $0x0, 0x8(%r14)
++je 
++movq %r13, %rbx
++subq %r12, %rbx
++jb 
++cmpq $0x41, %rbx
++jb 
++movq %r14, %rdi
+ movq %r15, %rsi
+-movq -0x38(%rbp), %rdx
++movq %r13, %rbx
++movq %r13, %rdx
+ movq %r12, %rcx
+-movq %r14, %r8
+-movl $0x3c, %r9d
+ callq @ .text.blood$std.hash.absorb_block_at$87b99574c302b8afaf3b547b8b646bca-0x4
+ addq $0x40, %r12
+-cmpq $0x0, 0x8(%rbx)
+-movq -0x38(%rbp), %rcx
++cmpq $0x0, 0x8(%r14)
+ jne 
+-jmp 
+-leaq (%rdi,%r12), %rax
++cmpq %rbx, %r12
++je 
++jmp 
++leaq (%r14,%r12), %rax
+ addq $0x724, %rax
+-cmpq $0x20, %r8
++cmpq $0x20, %rdi
+ jb 
+ movq -0x40(%rbp), %rcx
+ movups (%rcx), %xmm0
+ movups %xmm0, (%rax)
+ movups 0x10(%rcx), %xmm0
+ movups %xmm0, 0x10(%rax)
+-movups -0x20(%rcx,%r8), %xmm0
+-movups %xmm0, -0x20(%rax,%r8)
+-movdqu -0x10(%rcx,%r8), %xmm0
+-movdqu %xmm0, -0x10(%rax,%r8)
++movups -0x20(%rcx,%rdi), %xmm0
++movups %xmm0, -0x20(%rax,%rdi)
++movdqu -0x10(%rcx,%rdi), %xmm0
++movdqu %xmm0, -0x10(%rax,%rdi)
+ jmp 
+ xorl %r12d, %r12d
+-cmpq %rcx, %r12
+-movq -0x30(%rbp), %r14
+-je 
+-movq %rcx, %rax
++movq %r13, %rbx
++cmpq %rbx, %r12
++je 
++movq %rbx, %rax
+ subq %r12, %rax
+ jb 
+ movq %r12, %r13
+-movq %rcx, %r10
++movq %rbx, %r10
+ leaq 0x6e0(%r14), %rcx
+ movq %rcx, -0x68(%rbp)
+ pxor %xmm0, %xmm0
+ leaq 0x20(%r14), %rcx
+ movq %rcx, -0x2e8(%rbp)
+ leaq -0x2158(%rbp), %r12
++movq %r14, -0x30(%rbp)
+ jmp 
+ addq $0x4000, %r13
+ movq -0x38(%rbp), %r10
+ movq %r10, %rax
+ subq %r13, %rax
+ jb 
+@@ -112,25 +108,20 @@
+ movl $0x200, %edx
+ leaq -0xd20(%rbp), %rbx
+ movq %rbx, %rdi
+ xorl %esi, %esi
+ callq @ memset-0x4
+ movl 0x720(%r14), %eax
+-subq $0x8, %rsp
++movl %eax, (%rsp)
+ movq %rbx, %rdi
+ movq -0x68(%rbp), %rsi
+ movq -0x40(%rbp), %rdx
+ movq %r15, %rcx
+ movq %r13, %r8
+ movq %r12, %r9
+-pushq $0x161
+-leaq (%rip), %r10
+-pushq %r10
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_16chunks_into$2c65bb3dc58a469af7fa8584f4e462b7-0x4
+-addq $0x20, %rsp
+ movl $0x70, %ebx
+ leaq -0x1e0(%rbp), %r15
+ movl -0xee0(%rbp,%rbx,4), %eax
+ movl -0xea0(%rbp,%rbx,4), %ecx
+ movl -0xe60(%rbp,%rbx,4), %edx
+ movl -0xe20(%rbp,%rbx,4), %esi
+@@ -230,26 +221,21 @@
+ addq $-0x2160, %r13
+ movq -0x78(%rbp), %rbx
+ movq %rbx, %r9
+ shlq $0x4, %r9
+ addq 0x10(%r14), %r9
+ movl 0x720(%r14), %eax
+-subq $0x8, %rsp
++movl %eax, (%rsp)
+ movq %r13, %rdi
+ movq %rsi, %r15
+ movq %r12, %rsi
+ movq -0x40(%rbp), %rdx
+ movq %r10, %rcx
+ movq %r8, -0x70(%rbp)
+-pushq $0x23
+ movq %r10, %r12
+-leaq (%rip), %r10
+-pushq %r10
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_16chunks_into$2c65bb3dc58a469af7fa8584f4e462b7-0x4
+-addq $0x20, %rsp
+ incq %rbx
+ movq %rbx, -0x78(%rbp)
+ tzcntq %rbx, %rcx
+ testq %rcx, %rcx
+ je 
+ decq %r15
+@@ -661,27 +647,22 @@
+ movdqa %xmm0, -0x8a0(%rbp)
+ movdqa %xmm0, -0x8b0(%rbp)
+ movdqa %xmm0, -0x8c0(%rbp)
+ movdqa %xmm0, -0x8d0(%rbp)
+ movdqa %xmm0, -0x8e0(%rbp)
+ movl 0x720(%r14), %eax
+-subq $0x8, %rsp
++movl %eax, (%rsp)
+ leaq -0x8e0(%rbp), %rbx
+ movq %rbx, %rdi
+ movq %r15, %rcx
+ movq -0x68(%rbp), %r15
+ movq %r15, %rsi
+ movq -0x40(%rbp), %rdx
+ movq %r13, %r8
+ movq %r12, %r9
+-pushq $0x13a
+-leaq (%rip), %r10
+-pushq %r10
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_8chunks_into$b96c5b8666032fea6500dfad29ec5a4c-0x4
+-addq $0x20, %rsp
+ movl 0x720(%r14), %r14d
+ movq %rbx, %rdi
+ movq %r15, %rsi
+ movl %r14d, %edx
+ leaq -0x2160(%rbp), %rcx
+ callq @ .text.blood$std.hash.collapse8_output_into$ccb734b7ab1ad77fad195c74f0144fad-0x4
+@@ -746,26 +727,21 @@
+ leaq -0xf60(%rbp), %r15
+ movq %r15, %rdi
+ xorl %esi, %esi
+ movq %r10, %rbx
+ callq @ memset-0x4
+ movl 0x720(%r14), %eax
+-subq $0x8, %rsp
++movl %eax, (%rsp)
+ movq %r15, %rdi
+ movq %rbx, %rcx
+ movq -0x68(%rbp), %r15
+ movq %r15, %rsi
+ movq -0x40(%rbp), %rdx
+ movq %r13, %r8
+ movq %r12, %r9
+-pushq $0x10c
+-leaq (%rip), %r10
+-pushq %r10
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_16chunks_into$2c65bb3dc58a469af7fa8584f4e462b7-0x4
+-addq $0x20, %rsp
+ movl 0x720(%r14), %ebx
+ leaq -0xf60(%rbp), %rdi
+ movq %r15, %rsi
+ movl %ebx, %edx
+ leaq -0x2160(%rbp), %rcx
+ callq @ .text.blood$std.hash.collapse16_output_into$694f42b30f95c520207ab2c88393216f-0x4
+@@ -1257,19 +1233,19 @@
+ movdqu %xmm0, 0x30(%rax)
+ movdqu %xmm0, 0x20(%rax)
+ movdqu %xmm0, 0x10(%rax)
+ movdqu %xmm0, (%rax)
+ leaq -0x2158(%rbp), %r12
+ jmp 
+-cmpq $0x10, %r8
++cmpq $0x10, %rdi
+ movq -0x40(%rbp), %rsi
+ jb 
+ movups (%rsi), %xmm0
+ movups %xmm0, (%rax)
+-movdqu -0x10(%rsi,%r8), %xmm0
+-movdqu %xmm0, -0x10(%rax,%r8)
++movdqu -0x10(%rsi,%rdi), %xmm0
++movdqu %xmm0, -0x10(%rax,%rdi)
+ jmp 
+ movq %r10, %rax
+ subq %r13, %rax
+ cmpq $0x2001, %rax
+ jb 
+ pxor %xmm0, %xmm0
+@@ -1288,26 +1264,21 @@
+ movdqa %xmm0, -0x190(%rbp)
+ movdqa %xmm0, -0x1a0(%rbp)
+ movdqa %xmm0, -0x1b0(%rbp)
+ movdqa %xmm0, -0x1c0(%rbp)
+ movq 0x10(%r14), %r9
+ movl 0x720(%r14), %eax
+-subq $0x8, %rsp
++movl %eax, (%rsp)
+ leaq -0x1c0(%rbp), %rdi
+ movq -0x68(%rbp), %rbx
+ movq %rbx, %rsi
+ movq -0x40(%rbp), %rdx
+ movq %r10, %r15
+ movq %r10, %rcx
+ movq %r13, %r8
+-pushq $0x190
+-leaq (%rip), %r10
+-pushq %r10
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_8chunks_into$b96c5b8666032fea6500dfad29ec5a4c-0x4
+-addq $0x20, %rsp
+ testb $0x7, 0x10(%r14)
+ je 
+ movl -0x1c0(%rbp), %eax
+ movl -0x1a0(%rbp), %ecx
+ movl -0x180(%rbp), %edx
+ movl -0x160(%rbp), %esi
+@@ -1459,62 +1430,68 @@
+ movl %r10d, -0x44(%rbp)
+ movq -0x30(%rbp), %rdi
+ movq %r14, %rsi
+ movq -0x30(%rbp), %r14
+ callq @ .text.blood$std.hash.push_cv$48a31946fc5f1661cd7b329578088c92-0x4
+ jmp 
+-cmpq $0x8, %r8
++cmpq $0x8, %rdi
+ jb 
+ movq (%rsi), %rcx
+ movq %rcx, (%rax)
+-movq -0x8(%rsi,%r8), %rcx
+-movq %rcx, -0x8(%rax,%r8)
++movq -0x8(%rsi,%rdi), %rcx
++movq %rcx, -0x8(%rax,%rdi)
+ jmp 
+ movq -0x40(%rbp), %r12
+ movq -0x68(%rbp), %rsi
+ jmp 
+ ja 
+-cmpq %rax, %rcx
++cmpq %rax, %r13
+ movq %rax, %rbx
+-cmovbq %rcx, %rbx
+-leaq (%rdi,%r12), %rcx
++cmovbq %r13, %rbx
++leaq (%r14,%r12), %rcx
+ addq $0x724, %rcx
+ cmpq $0x20, %rbx
+ jb 
+ movups (%r15), %xmm0
+ movups %xmm0, (%rcx)
+ movups 0x10(%r15), %xmm0
+ movups %xmm0, 0x10(%rcx)
+ movups -0x20(%r15,%rbx), %xmm0
+ movups %xmm0, -0x20(%rcx,%rbx)
+ jmp 
+-cmpq $0x4, %r8
++movq %r13, %rbx
++cmpq %rbx, %r12
++je 
++jmp 
++cmpq $0x4, %rdi
+ jb 
+ movl (%rsi), %ecx
+ movl %ecx, (%rax)
+-movl -0x4(%rsi,%r8), %ecx
+-movl %ecx, -0x4(%rax,%r8)
++movl -0x4(%rsi,%rdi), %ecx
++movl %ecx, -0x4(%rax,%rdi)
+ jmp 
+ cmpq $0x10, %rbx
+ jb 
+ movups (%r15), %xmm0
+ movups %xmm0, (%rcx)
+ movdqu -0x10(%r15,%rbx), %xmm0
+ movdqu %xmm0, -0x10(%rcx,%rbx)
+-movq (%rdi), %rcx
++movq (%r14), %rcx
+ addq %rbx, %rcx
+ jb 
+-movq %rcx, (%rdi)
++movq %rcx, (%r14)
+ cmpq %rax, -0x38(%rbp)
+ jbe 
+ cmpq $0x40, %rcx
+ jne 
+-leaq 0x724(%rdi), %rsi
++leaq 0x724(%r14), %rsi
+ jmp 
+ movq %rbx, %r12
+-movq -0x38(%rbp), %rcx
++movq -0x38(%rbp), %rbx
++cmpq %rbx, %r12
++jne 
+ jmp 
+ movl 0x720(%r14), %r14d
+ leaq -0x1c0(%rbp), %rdi
+ leaq -0x2160(%rbp), %rcx
+ movq %rbx, %rsi
+ movl %r14d, %edx
+@@ -1578,24 +1555,20 @@
+ movq %r10, %rax
+ subq %r13, %rax
+ cmpq $0x2000, %rax
+ jne 
+ movq 0x10(%r14), %r9
+ movl 0x720(%r14), %eax
++movl %eax, (%rsp)
++movq $0xf, 0x8(%rsp)
+ leaq -0x760(%rbp), %r14
+ movq %r14, %rdi
+ movq %r12, %rdx
+ movq %r10, %rcx
+ movq %r13, %r8
+-pushq $0x1cb
+-leaq (%rip), %r10
+-pushq %r10
+-pushq $0xf
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_8chunks_x8_blocks$a085959a24a551bfa8110e5ccd31ebf7-0x4
+-addq $0x20, %rsp
+ leaq (%r12,%r13), %rbx
+ addq $0x3f0, %rbx
+ xorl %r13d, %r13d
+ leaq -0xd60(%rbp), %r15
+ movq -0x30(%rbp), %r12
+ jmp 
+@@ -1679,25 +1652,20 @@
+ leaq -0xb0(%rbp), %rax
+ jmp 
+ cmpq $0x1000, %rax
+ jbe 
+ movq 0x10(%r14), %r9
+ movl 0x720(%r14), %eax
+-subq $0x8, %rsp
++movl %eax, (%rsp)
+ movq %r14, %rbx
+ leaq -0xb20(%rbp), %r14
+ movq %r14, %rdi
+ movq %r12, %rdx
+ movq %r10, %rcx
+ movq %r13, %r8
+-pushq $0x271
+-leaq (%rip), %r10
+-pushq %r10
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_4chunks$a6773ca3a3419ca99f5d082be0af44af-0x4
+-addq $0x20, %rsp
+ movq %rbx, %rdi
+ movq %r14, %rsi
+ callq @ .text.blood$std.hash.push_cv$48a31946fc5f1661cd7b329578088c92-0x4
+ leaq -0xb00(%rbp), %r14
+ movq %rbx, %rdi
+ movq %r14, %rsi
+@@ -1833,25 +1801,22 @@
+ movdqu 0x6e0(%rbx), %xmm0
+ movdqu 0x6f0(%rbx), %xmm1
+ movq %r15, %rdi
+ movq -0x40(%rbp), %rsi
+ movq -0x38(%rbp), %rdx
+ movq %r14, %rcx
+-pushq $0x309
+-leaq (%rip), %rax
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_chunk$91211b463fcaed8167e96fdb5b0ef91b-0x4
+-addq $0x10, %rsp
+ movq %rbx, %rdi
+ movq %r15, %rsi
+ callq @ .text.blood$std.hash.push_cv$48a31946fc5f1661cd7b329578088c92-0x4
+ addq $0x400, %r14
+ addq $0x400, %r13
+ movq -0x38(%rbp), %r10
+ subq %r14, %r10
+ jae 
++jmp 
+ movq -0x38(%rbp), %r15
+ subq %r14, %r15
+ movq -0x70(%rbp), %rbx
+ jb 
+ addq -0x30(%rbp), %r12
+ subq %r14, %r12
+@@ -1860,14 +1825,12 @@
+ cmpq $0x41, %r14
+ jb 
+ movq -0x30(%rbp), %rdi
+ movq -0x40(%rbp), %rsi
+ movq -0x38(%rbp), %r14
+ movq %r14, %rdx
+-leaq (%rip), %r8
+-movl $0x323, %r9d
+ callq @ .text.blood$std.hash.absorb_block_at$87b99574c302b8afaf3b547b8b646bca-0x4
+ leaq (%rbx,%r13), %rcx
+ addq $0x40, %rcx
+ addq $0x40, %r13
+ addq $-0x40, %r15
+ addq $-0x40, %r12
+@@ -1878,30 +1841,28 @@
+ jae 
+ movq (%rax), %r14
+ cmpq $0x40, %r14
+ jne 
+ movq -0x30(%rbp), %rbx
+ leaq 0x724(%rbx), %rsi
+-leaq (%rip), %r8
+ xorl %r14d, %r14d
+ movl $0x40, %edx
+ movq %rbx, %rdi
+ xorl %ecx, %ecx
+-movl $0x6, %r9d
+ callq @ .text.blood$std.hash.absorb_block_at$87b99574c302b8afaf3b547b8b646bca-0x4
+ movq $0x0, (%rbx)
+ movl $0x40, %eax
+ subq %r14, %rax
+-movq -0x80(%rbp), %r8
+-jb 
+-subq %r13, %r8
+-cmpq %rax, %r8
++movq -0x80(%rbp), %rdi
++jb 
++subq %r13, %rdi
++cmpq %rax, %rdi
+ ja 
+ movq -0x30(%rbp), %rax
+ addq $0x724, %rax
+-cmpq $0x20, %r8
++cmpq $0x20, %rdi
+ jb 
+ movq -0x40(%rbp), %rcx
+ movq -0x70(%rbp), %rdx
+ addq %rcx, %rdx
+ movups (%r13,%rdx), %xmm0
+ movups %xmm0, (%rax,%r14)
+@@ -1941,25 +1902,21 @@
+ movdqa %xmm0, -0x4a0(%rbp)
+ movdqa %xmm0, -0x490(%rbp)
+ movdqa %xmm0, -0x480(%rbp)
+ movdqa %xmm0, -0x470(%rbp)
+ movq 0x10(%r14), %r9
+ movl 0x720(%r14), %eax
++movl %eax, (%rsp)
++movq $0xf, 0x8(%rsp)
+ leaq -0x4e0(%rbp), %r14
+ leaq -0x560(%rbp), %rsi
+ movq %r14, %rdi
+ movq %r12, %rdx
+ movq %r10, %rcx
+ movq %r13, %r8
+-pushq $0x2a8
+-leaq (%rip), %r10
+-pushq %r10
+-pushq $0xf
+-pushq %rax
+ callq @ .text.blood$std.hash.compress_4chunks_x4_blocks$f9483239e11c41209475cbb04b57fd76-0x4
+-addq $0x20, %rsp
+ leaq -0x7e0(%rbp), %rdi
+ movq %r14, %rsi
+ callq @ .text.blood$std.hash.unpack_cv4$a647b2ce32563f81a397ee7c97f425b4-0x4
+ movq -0x30(%rbp), %rax
+ movq 0x10(%rax), %rdx
+ movq -0x30(%rbp), %rax
+@@ -2159,48 +2116,48 @@
+ movdqa %xmm0, 0x10(%rcx)
+ movdqa %xmm0, (%rcx)
+ movdqa %xmm0, 0x10(%rax)
+ movdqa %xmm0, (%rax)
+ movq $0xf, 0x8(%rbx)
+ jmp 
+-cmpq $0x10, %r8
++cmpq $0x10, %rdi
+ jb 
+ movq -0x40(%rbp), %rcx
+ movq -0x70(%rbp), %rdx
+ addq %rcx, %rdx
+ movups (%r13,%rdx), %xmm0
+ movups %xmm0, (%rax,%r14)
+ movq -0x38(%rbp), %rax
+ movdqu -0x10(%rcx,%rax), %xmm0
+ movdqu %xmm0, -0xf(%r12,%r14)
+-movq -0x30(%rbp), %rdi
+-addq (%rdi), %r8
+-jb 
+-movq %r8, %r12
++movq -0x30(%rbp), %r14
++addq (%r14), %rdi
++jb 
++movq %rdi, %r12
+ jmp 
+ movzbl (%rsi), %ecx
+ movb %cl, (%rax)
+-movq %r8, %rcx
++movq %rdi, %rcx
+ shrq %rcx
+ movzbl (%rsi,%rcx), %edx
+ movb %dl, (%rax,%rcx)
+-movzbl -0x1(%rsi,%r8), %ecx
+-movb %cl, -0x1(%rax,%r8)
+-addq %r8, %r12
+-movq %r12, (%rdi)
++movzbl -0x1(%rsi,%rdi), %ecx
++movb %cl, -0x1(%rax,%rdi)
++addq %rdi, %r12
++movq %r12, (%r14)
+ xorl %eax, %eax
+-addq $0x2138, %rsp
++addq $0x2148, %rsp
+ popq %rbx
+ popq %r12
+ popq %r13
+ popq %r14
+ popq %r15
+ popq %rbp
+ retq
+ addq %r14, %rax
+-cmpq $0x8, %r8
++cmpq $0x8, %rdi
+ jb 
+ movq -0x40(%rbp), %rdx
+ movq -0x70(%rbp), %rcx
+ addq %rdx, %rcx
+ movq (%r13,%rcx), %rcx
+ movq %rcx, (%rax)
+@@ -2215,13 +2172,13 @@
+ movq -0x8(%r15,%rbx), %rdx
+ movq %rdx, -0x8(%rcx,%rbx)
+ jmp 
+ movq -0x40(%rbp), %rsi
+ movq -0x70(%rbp), %rdx
+ addq %rsi, %rdx
+-cmpq $0x4, %r8
++cmpq $0x4, %rdi
+ jb 
+ movl (%rdx,%r13), %ecx
+ movl %ecx, (%rax)
+ movq -0x38(%rbp), %rax
+ movl -0x4(%rsi,%rax), %eax
+ movl %eax, -0x3(%r12,%r14)
+@@ -2232,13 +2189,13 @@
+ movl %edx, (%rcx)
+ movl -0x4(%r15,%rbx), %edx
+ movl %edx, -0x4(%rcx,%rbx)
+ jmp 
+ movzbl (%rdx,%r13), %ecx
+ movb %cl, (%rax)
+-movq %r8, %rcx
++movq %rdi, %rcx
+ shrq %rcx
+ shrq %r15
+ addq %rdx, %r15
+ movzbl (%r13,%r15), %edx
+ movb %dl, (%rax,%rcx)
+ movq -0x38(%rbp), %rax
+===== blood$vulti_app_picture.read.soft_bits_13940fa73ce367210edd60f60f8b26f$c862ddb91564107c256459d06041e83b
+
+===== blood$vulti_app_picture.read.soft_bits_e072ee6470c219be0ec632cd3be4ea0$2cc8aac509472d6204e9879807b5677c
+@@ -4,45 +4,44 @@
+ pushq %r14
+ pushq %r13
+ pushq %r12
+ pushq %rbx
+ subq $0x158, %rsp
+ movq %r9, %rax
+-movq %r8, %rbx
+ movq %rdi, -0xd8(%rbp)
+ movq 0x48(%r8), %r15
+-movq $0x0, -0x38(%rbp)
+-leaq -0x38(%rbp), %r9
+-movq %rsi, -0x98(%rbp)
++movq $0x0, -0x30(%rbp)
++leaq -0x30(%rbp), %r9
++movq %rsi, -0x88(%rbp)
+ movq %rsi, %rdi
+-movq %rdx, -0x88(%rbp)
++movq %rdx, -0xa0(%rbp)
+ movq %rdx, %rsi
+-movq %rcx, -0xa0(%rbp)
++movq %rcx, -0x90(%rbp)
+ movq %rcx, %rdx
++movq %r8, -0xb0(%rbp)
+ movq %r8, %rcx
+ movq %rax, -0xa8(%rbp)
+ movq %rax, %r8
+ callq @ .text.blood$vulti_app_picture.read.pilot_at$807ac7ce85844f78ad396c0902efc604-0x4
+ movaps %xmm0, %xmm1
+ movsd (%rip), %xmm0
+ movsd %xmm0, -0xe8(%rbp)
+ movl $0x3d4ccccd, -0xe0(%rbp)
+ xorl %eax, %eax
+-movq %rbx, -0xb0(%rbp)
+-jmp 
+-movq -0x90(%rbp), %rax
++jmp 
++movq -0x98(%rbp), %rax
+ cmpq $0x3, %rax
+ je 
+ movss %xmm1, -0x58(%rbp)
+ movss -0xe8(%rbp,%rax,4), %xmm0
+ movss %xmm0, -0x48(%rbp)
+ incq %rax
+-movq %rax, -0x90(%rbp)
+-movss -0x38(%rbp), %xmm0
+-movss %xmm0, -0x30(%rbp)
+-movss -0x34(%rbp), %xmm0
++movq %rax, -0x98(%rbp)
++movss -0x30(%rbp), %xmm0
++movss %xmm0, -0x40(%rbp)
++movss -0x2c(%rbp), %xmm0
+ movss %xmm0, -0x50(%rbp)
+ leaq (%rip), %rax
+ movq %rax, (%rsp)
+ movl $0x8, %ecx
+ movl $0x19, %r8d
+ xorl %edi, %edi
+@@ -52,13 +51,13 @@
+ callq @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c-0x4
+ movss -0x48(%rbp), %xmm0
+ movq %rax, %r12
+ movq %rcx, %r14
+ movaps %xmm0, %xmm1
+ addss %xmm0, %xmm1
+-movss -0x30(%rbp), %xmm6
++movss -0x40(%rbp), %xmm6
+ movaps %xmm6, %xmm2
+ subss %xmm1, %xmm2
+ movaps %xmm6, %xmm3
+ subss %xmm0, %xmm3
+ movaps %xmm0, %xmm4
+ mulss (%rip), %xmm4
+@@ -102,120 +101,120 @@
+ jne 
+ jmp 
+ movl $0x8, %ecx
+ movq %r12, %rdi
+ movq %r14, %rdx
+ leaq (%rip), %r8
+-movss %xmm1, -0x30(%rbp)
+-movss %xmm2, -0x68(%rbp)
+-movss %xmm3, -0x80(%rbp)
+-movss %xmm4, -0x40(%rbp)
+-movss %xmm5, -0x60(%rbp)
++movss %xmm1, -0x40(%rbp)
++movss %xmm2, -0x70(%rbp)
++movss %xmm3, -0x60(%rbp)
++movss %xmm4, -0x80(%rbp)
++movss %xmm5, -0x38(%rbp)
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+-movss -0x60(%rbp), %xmm5
+-movss -0x40(%rbp), %xmm4
+-movss -0x80(%rbp), %xmm3
+-movss -0x68(%rbp), %xmm2
+-movss -0x30(%rbp), %xmm1
++movss -0x38(%rbp), %xmm5
++movss -0x80(%rbp), %xmm4
++movss -0x60(%rbp), %xmm3
++movss -0x70(%rbp), %xmm2
++movss -0x40(%rbp), %xmm1
+ movss -0x48(%rbp), %xmm0
+ movq %rax, %r12
+ movq %rdx, %r14
+ jmp 
+ movl $0x8, %ecx
+ movq %r12, %rdi
+ movq %r14, %rdx
+ leaq (%rip), %r8
+-movss %xmm1, -0x30(%rbp)
+-movss %xmm2, -0x68(%rbp)
+-movss %xmm3, -0x80(%rbp)
+-movss %xmm4, -0x40(%rbp)
+-movss %xmm5, -0x60(%rbp)
+-movss %xmm6, -0x70(%rbp)
++movss %xmm1, -0x40(%rbp)
++movss %xmm2, -0x70(%rbp)
++movss %xmm3, -0x60(%rbp)
++movss %xmm4, -0x80(%rbp)
++movss %xmm5, -0x38(%rbp)
++movss %xmm6, -0x68(%rbp)
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+-movss -0x70(%rbp), %xmm6
+-movss -0x60(%rbp), %xmm5
+-movss -0x40(%rbp), %xmm4
+-movss -0x80(%rbp), %xmm3
+-movss -0x68(%rbp), %xmm2
+-movss -0x30(%rbp), %xmm1
++movss -0x68(%rbp), %xmm6
++movss -0x38(%rbp), %xmm5
++movss -0x80(%rbp), %xmm4
++movss -0x60(%rbp), %xmm3
++movss -0x70(%rbp), %xmm2
++movss -0x40(%rbp), %xmm1
+ movss -0x48(%rbp), %xmm0
+ movq %rax, %r12
+ movq %rdx, %r14
+ jmp 
+ movl $0x8, %ecx
+ movq %r12, %rdi
+ movq %r13, %rsi
+ movq %r14, %rdx
+ leaq (%rip), %r8
+-movss %xmm1, -0x30(%rbp)
+-movss %xmm2, -0x68(%rbp)
+-movss %xmm3, -0x80(%rbp)
+-movss %xmm4, -0x40(%rbp)
+-movss %xmm5, -0x60(%rbp)
+-movss %xmm6, -0x70(%rbp)
++movss %xmm1, -0x40(%rbp)
++movss %xmm2, -0x70(%rbp)
++movss %xmm3, -0x60(%rbp)
++movss %xmm4, -0x80(%rbp)
++movss %xmm5, -0x38(%rbp)
++movss %xmm6, -0x68(%rbp)
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+-movss -0x70(%rbp), %xmm6
+-movss -0x60(%rbp), %xmm5
+-movss -0x40(%rbp), %xmm4
+-movss -0x80(%rbp), %xmm3
+-movss -0x68(%rbp), %xmm2
+-movss -0x30(%rbp), %xmm1
++movss -0x68(%rbp), %xmm6
++movss -0x38(%rbp), %xmm5
++movss -0x80(%rbp), %xmm4
++movss -0x60(%rbp), %xmm3
++movss -0x70(%rbp), %xmm2
++movss -0x40(%rbp), %xmm1
+ movss -0x48(%rbp), %xmm0
+ movq %rax, %r12
+ movq %rdx, %r14
+ jmp 
+ movl $0x8, %ecx
+ movq %r12, %rdi
+ movq %r14, %rdx
+ leaq (%rip), %r8
+-movss %xmm1, -0x30(%rbp)
+-movss %xmm2, -0x68(%rbp)
+-movss %xmm3, -0x80(%rbp)
+-movss %xmm4, -0x40(%rbp)
+-movss %xmm5, -0x60(%rbp)
+-movss %xmm6, -0x70(%rbp)
++movss %xmm1, -0x40(%rbp)
++movss %xmm2, -0x70(%rbp)
++movss %xmm3, -0x60(%rbp)
++movss %xmm4, -0x80(%rbp)
++movss %xmm5, -0x38(%rbp)
++movss %xmm6, -0x68(%rbp)
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+-movss -0x70(%rbp), %xmm6
+-movss -0x60(%rbp), %xmm5
+-movss -0x40(%rbp), %xmm4
+-movss -0x80(%rbp), %xmm3
+-movss -0x68(%rbp), %xmm2
+-movss -0x30(%rbp), %xmm1
++movss -0x68(%rbp), %xmm6
++movss -0x38(%rbp), %xmm5
++movss -0x80(%rbp), %xmm4
++movss -0x60(%rbp), %xmm3
++movss -0x70(%rbp), %xmm2
++movss -0x40(%rbp), %xmm1
+ movss -0x48(%rbp), %xmm0
+ movq %rax, %r12
+ movq %rdx, %r14
+ jmp 
+ movl $0x8, %ecx
+ movq %r12, %rdi
+ movq %r14, %rdx
+ leaq (%rip), %r8
+-movss %xmm1, -0x30(%rbp)
+-movss %xmm2, -0x68(%rbp)
+-movss %xmm3, -0x80(%rbp)
+-movss %xmm4, -0x40(%rbp)
+-movss %xmm5, -0x60(%rbp)
+-movss %xmm6, -0x70(%rbp)
++movss %xmm1, -0x40(%rbp)
++movss %xmm2, -0x70(%rbp)
++movss %xmm3, -0x60(%rbp)
++movss %xmm4, -0x80(%rbp)
++movss %xmm5, -0x38(%rbp)
++movss %xmm6, -0x68(%rbp)
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+-movss -0x70(%rbp), %xmm6
+-movss -0x60(%rbp), %xmm5
+-movss -0x40(%rbp), %xmm4
+-movss -0x80(%rbp), %xmm3
+-movss -0x68(%rbp), %xmm2
+-movss -0x30(%rbp), %xmm1
++movss -0x68(%rbp), %xmm6
++movss -0x38(%rbp), %xmm5
++movss -0x80(%rbp), %xmm4
++movss -0x60(%rbp), %xmm3
++movss -0x70(%rbp), %xmm2
++movss -0x40(%rbp), %xmm1
+ movss -0x48(%rbp), %xmm0
+ movq %rax, %r12
+ movq %rdx, %r14
+ jmp 
+-movq -0x98(%rbp), %rax
++movq -0x88(%rbp), %rax
+ movq %rax, -0x170(%rbp)
+-movq -0x88(%rbp), %rax
++movq -0xa0(%rbp), %rax
+ movq %rax, -0x168(%rbp)
+-movq -0xa0(%rbp), %rax
++movq -0x90(%rbp), %rax
+ movq %rax, -0x160(%rbp)
+-movq -0xb0(%rbp), %rbx
+-movq %rbx, -0x158(%rbp)
++movq -0xb0(%rbp), %rax
++movq %rax, -0x158(%rbp)
+ movq -0xa8(%rbp), %rax
+ movq %rax, -0x150(%rbp)
+ leaq (%rip), %rax
+ movq %rax, -0xf8(%rbp)
+ leaq -0x170(%rbp), %rax
+ movq %rax, -0xf0(%rbp)
+@@ -227,205 +226,205 @@
+ je 
+ movss (%rax), %xmm0
+ movss -0x58(%rbp), %xmm1
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq (%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x1, %rdx
+ je 
+ movss 0x4(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x8(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x2, %rdx
+ je 
+ movss 0x8(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x10(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x3, %rdx
+ je 
+ movss 0xc(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x18(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x4, %rdx
+ je 
+ movss 0x10(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x20(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x5, %rdx
+ je 
+ movss 0x14(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x28(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x6, %rdx
+ je 
+ movss 0x18(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x30(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x7, %rdx
+ je 
+ movss 0x1c(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x38(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x8, %rdx
+ je 
+ movss 0x20(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x40(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x9, %rdx
+ je 
+ movss 0x24(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x48(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0xa, %rdx
+ je 
+ movss 0x28(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x50(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0xb, %rdx
+ je 
+ movss 0x2c(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x58(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0xc, %rdx
+ je 
+ movss 0x30(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x60(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0xd, %rdx
+ je 
+ movss 0x34(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x68(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0xe, %rdx
+ je 
+ movss 0x38(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x70(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0xf, %rdx
+ je 
+ movss 0x3c(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x78(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x10, %rdx
+ je 
+ movss 0x40(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x80(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x11, %rdx
+ je 
+ movss 0x44(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x88(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x12, %rdx
+ je 
+ movss 0x48(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x90(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x13, %rdx
+ je 
+ movss 0x4c(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0x98(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x14, %rdx
+ je 
+ movss 0x50(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0xa0(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x15, %rdx
+ je 
+ movss 0x54(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0xa8(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x16, %rdx
+ je 
+ movss 0x58(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0xb0(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x17, %rdx
+ je 
+ movss 0x5c(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0xb8(%r12), %rsi
+-movq %rsi, -0x38(%rbp)
++movq %rsi, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ cmpq $0x18, %rdx
+ je 
+ movss 0x60(%rax), %xmm0
+ ucomiss %xmm1, %xmm0
+ jbe 
+ movq 0xc0(%r12), %rdx
+-movq %rdx, -0x38(%rbp)
++movq %rdx, -0x30(%rbp)
+ movaps %xmm0, %xmm1
+ testq %rcx, %rcx
+ movss %xmm1, -0x58(%rbp)
+ je 
+ movl $0x4, %edx
+ movq %rax, %rdi
+@@ -437,80 +436,81 @@
+ movl $0x8, %edx
+ movq %r12, %rdi
+ movq %r14, %rsi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+ movss -0x58(%rbp), %xmm1
+ jmp 
+-leaq -0x38(%rbp), %r8
+-movq -0x98(%rbp), %rdi
+-movq -0x88(%rbp), %rsi
+-movq -0xa0(%rbp), %rdx
++leaq -0x30(%rbp), %r8
++movq -0x88(%rbp), %rdi
++movq -0xa0(%rbp), %rsi
++movq -0x90(%rbp), %rdx
+ movq %r15, %rcx
+ movq -0xa8(%rbp), %r9
+ callq @ blood$vulti_app_picture.read.fold_at$487a81aa0d90ba2b1d3b637d6661a9b0-0x4
+-movq %rcx, %r14
++movq %rdx, %r14
++movq %rcx, %rbx
+ testq %rdx, %rdx
+ leaq (%rip), %rsi
+-movq %rax, -0x68(%rbp)
++movq %rax, -0x60(%rbp)
+ movq %rax, %rdi
+ cmoveq %rsi, %rdi
+-movq 0x30(%rbx), %rax
+-movq 0x38(%rbx), %rcx
++movq -0xb0(%rbp), %rax
++movq 0x30(%rax), %rdx
++movq 0x38(%rax), %rcx
+ testq %rcx, %rcx
+-movq %rax, -0x60(%rbp)
+-cmoveq %rsi, %rax
+-movq %rdi, -0x90(%rbp)
+-movq %rdx, -0x30(%rbp)
+-movq %rdx, %rsi
+-movq %rax, -0xa0(%rbp)
+-movq %rax, %rdx
++movq %rdx, -0x90(%rbp)
++cmoveq %rsi, %rdx
++movq %rdi, -0x98(%rbp)
++movq %r14, %rsi
++movq %rdx, -0xa0(%rbp)
+ movq %rcx, -0xa8(%rbp)
+ movq %r15, %r8
+ callq @ blood$vulti_app_picture.fft.xcorr_6e491a841292c8cc96cad65c50f63e1db4cc$aa717df1655a47cb9631008cb067ca85-0x4
+ movq %rax, %rsi
+ movq %rdx, -0x58(%rbp)
+ movq %r15, %rax
+ mulq %r15
+ movq %rax, %rdi
+ seto %al
+ testb $0x1, %al
+ jne 
+ movq %rcx, -0x88(%rbp)
++movq %rsi, -0x48(%rbp)
+ testq %rdi, %rdi
++movq %r14, -0x40(%rbp)
+ movq %rdi, -0x50(%rbp)
+-movq %r14, -0x98(%rbp)
+-movq %rsi, -0x48(%rbp)
++movq %rbx, -0x70(%rbp)
+ je 
+ leaq (%rip), %rdx
+ movl $0x8, %esi
+ callq @ blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1-0x4
+ movq %rax, %r13
+ jmp 
+ xorl %r13d, %r13d
+-movq $-0x2, %r12
++movq $-0x2, %rbx
+ movq $-0x2, %rdi
+ movq %r15, %rsi
+ callq @ blood$std.i64.rem_floor$f4cafb0dac1a20028646094ceeed80ef-0x4
+-movq %rax, %rbx
+-imulq %r15, %rbx
++movq %rax, %r12
++imulq %r15, %r12
+ jo 
+ movq $-0x2, %rdi
+ movq %r15, %rsi
+ callq @ blood$std.i64.rem_floor$f4cafb0dac1a20028646094ceeed80ef-0x4
+ movq %rax, %r14
+-addq %rbx, %r14
++addq %r12, %r14
+ jo 
+ cmpq -0x58(%rbp), %r14
+ jae 
+ movq -0x50(%rbp), %rdx
+ cmpq %rdx, %r14
+ jae 
+ movq -0x48(%rbp), %rax
+ movss (%rax,%r14,4), %xmm0
+ movlps %xmm0, (%r13,%r14,8)
+-movq %r12, %rdi
++movq %rbx, %rdi
+ movq %r15, %rsi
+ callq @ blood$std.i64.rem_floor$f4cafb0dac1a20028646094ceeed80ef-0x4
+ movq %rax, %r14
+ imulq %r15, %r14
+ jo 
+ movq $-0x1, %rdi
+@@ -523,13 +523,13 @@
+ movq -0x50(%rbp), %rdx
+ cmpq %rdx, %r14
+ jae 
+ movq -0x48(%rbp), %rax
+ movss (%rax,%r14,4), %xmm0
+ movlps %xmm0, (%r13,%r14,8)
+-movq %r12, %rdi
++movq %rbx, %rdi
+ movq %r15, %rsi
+ callq @ blood$std.i64.rem_floor$f4cafb0dac1a20028646094ceeed80ef-0x4
+ movq %rax, %r14
+ imulq %r15, %r14
+ jo 
+ xorl %edi, %edi
+@@ -542,13 +542,13 @@
+ movq -0x50(%rbp), %rdx
+ cmpq %rdx, %r14
+ jae 
+ movq -0x48(%rbp), %rax
+ movss (%rax,%r14,4), %xmm0
+ movlps %xmm0, (%r13,%r14,8)
+-movq %r12, %rdi
++movq %rbx, %rdi
+ movq %r15, %rsi
+ callq @ blood$std.i64.rem_floor$f4cafb0dac1a20028646094ceeed80ef-0x4
+ movq %rax, %r14
+ imulq %r15, %r14
+ jo 
+ movl $0x1, %edi
+@@ -561,13 +561,13 @@
+ movq -0x50(%rbp), %rdx
+ cmpq %rdx, %r14
+ jae 
+ movq -0x48(%rbp), %rax
+ movss (%rax,%r14,4), %xmm0
+ movlps %xmm0, (%r13,%r14,8)
+-movq %r12, %rdi
++movq %rbx, %rdi
+ movq %r15, %rsi
+ callq @ blood$std.i64.rem_floor$f4cafb0dac1a20028646094ceeed80ef-0x4
+ movq %rax, %r14
+ imulq %r15, %r14
+ jo 
+ movl $0x2, %edi
+@@ -580,105 +580,101 @@
+ movq -0x50(%rbp), %rdx
+ cmpq %rdx, %r14
+ jae 
+ movq -0x48(%rbp), %rax
+ movss (%rax,%r14,4), %xmm0
+ movlps %xmm0, (%r13,%r14,8)
+-cmpq $0x2, %r12
+-je 
+-incq %r12
+-movq %r12, %rdi
+-jmp 
+-movq -0x30(%rbp), %rsi
+-testq %rsi, %rsi
++cmpq $0x2, %rbx
++je 
++incq %rbx
++movq %rbx, %rdi
++jmp 
++movq -0x40(%rbp), %r12
++testq %r12, %r12
+ je 
+ leaq (%rip), %rax
+ movq %rax, (%rsp)
+ xorl %r14d, %r14d
+ movl $0x8, %ecx
+ xorl %edi, %edi
+ xorl %esi, %esi
+ xorl %edx, %edx
+-movq -0x30(%rbp), %r8
++movq %r12, %r8
+ xorl %r9d, %r9d
+ callq @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c-0x4
+ movq -0x50(%rbp), %rdx
+-movq -0x30(%rbp), %rsi
+-movq %rcx, %r9
+-leaq (%rip), %rbx
+-movq -0x90(%rbp), %rcx
++movq %rcx, %rsi
++movq -0x98(%rbp), %rcx
+ movss (%rcx,%r14,4), %xmm0
+-cmpq %r9, %r14
++cmpq %rsi, %r14
+ jae 
+ movlps %xmm0, (%rax,%r14,8)
+ incq %r14
+-movq %rax, %r12
+-cmpq %r14, %rsi
++movq %rax, %rbx
++cmpq %r14, %r12
+ jne 
+ jmp 
+ movl $0x8, %ecx
+ movq %rax, %rdi
++movq %rsi, %rdx
+ movq %r14, %rsi
+-movq %r9, %rdx
+-movq %rbx, %r8
++leaq (%rip), %r8
+ movaps %xmm0, -0x80(%rbp)
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+ movaps -0x80(%rbp), %xmm0
+-movq -0x90(%rbp), %rcx
+-movq -0x30(%rbp), %rsi
+-movq %rdx, %r9
++movq -0x98(%rbp), %rcx
++movq %rdx, %rsi
+ movq -0x50(%rbp), %rdx
+ jmp 
+-xorl %r12d, %r12d
+-xorl %r9d, %r9d
++xorl %ebx, %ebx
++xorl %esi, %esi
+ leaq (%rip), %rax
+-movq %r9, -0x80(%rbp)
++movq %rsi, -0x80(%rbp)
+ movq %r13, -0x148(%rbp)
+ movq %rdx, -0x140(%rbp)
+ leaq -0x148(%rbp), %rdi
+-xorl %ebx, %ebx
+-movq %rax, %r14
++xorl %r14d, %r14d
+ movq %r15, %rsi
+ movq %r15, %rdx
+ xorl %ecx, %ecx
++movq %rax, %r12
+ callq @ blood$vulti_app_picture.fft.fft2_d22c800b5a295b7c4834684e2784b8d9d98a3$3a6daf0154972b7f06b159d1322f1427-0x4
+-movq %r14, -0x70(%rbp)
+-movq %r14, -0x138(%rbp)
+-movq -0x30(%rbp), %rax
+-movq %rax, -0x130(%rbp)
++movq %r12, -0x68(%rbp)
++movq %r12, -0x138(%rbp)
++movq -0x40(%rbp), %r12
++movq %r12, -0x130(%rbp)
+ leaq -0x138(%rbp), %rdi
+ movq %r15, %rsi
+ movq %r15, %rdx
+ xorl %ecx, %ecx
+ callq @ blood$vulti_app_picture.fft.fft2_d22c800b5a295b7c4834684e2784b8d9d98a3$3a6daf0154972b7f06b159d1322f1427-0x4
+ movq -0x50(%rbp), %rsi
+ xorps %xmm0, %xmm0
+ jmp 
+ andps %xmm1, %xmm0
+-incq %rbx
+-cmpq %rbx, %rsi
+-je 
+-movsd (%r13,%rbx,8), %xmm2
++incq %r14
++cmpq %r14, %rsi
++je 
++movsd (%r13,%r14,8), %xmm2
+ mulps %xmm2, %xmm2
+ movshdup %xmm2, %xmm1
+ addss %xmm2, %xmm1
+ ucomiss %xmm1, %xmm0
+ ja 
+ ucomiss %xmm1, %xmm1
+ jp 
+ ucomiss %xmm1, %xmm0
+ jne 
+ jnp 
+ movaps %xmm1, %xmm0
+ jmp 
++movl $0xffffffff, %r14d
+ xorps %xmm1, %xmm1
+ ucomiss %xmm0, %xmm1
+ jae 
+-movq -0x30(%rbp), %rdx
+-testq %rdx, %rdx
+-movq -0x80(%rbp), %rbx
++testq %r12, %r12
+ je 
+ mulss (%rip), %xmm0
+ xorl %eax, %eax
+ movaps (%rip), %xmm1
+ cmpq %rax, %rsi
+ je 
+@@ -690,157 +686,141 @@
+ mulss %xmm2, %xmm2
+ mulss %xmm3, %xmm3
+ addss %xmm2, %xmm3
+ addss %xmm0, %xmm3
+ movsldup %xmm3, %xmm2
+ divps %xmm2, %xmm4
+-movsd (%r12,%rax,8), %xmm2
++movsd (%rbx,%rax,8), %xmm2
+ movaps %xmm4, %xmm3
+ shufps $0xe1, %xmm4, %xmm3
+ mulps %xmm2, %xmm3
+ mulps %xmm2, %xmm4
+ movshdup %xmm4, %xmm2
+ addps %xmm4, %xmm2
+ movshdup %xmm3, %xmm4
+ subps %xmm4, %xmm3
+ unpcklps %xmm2, %xmm3
+-movlps %xmm3, (%r12,%rax,8)
++movlps %xmm3, (%rbx,%rax,8)
+ leaq 0x1(%rax), %rcx
+ movq %rcx, %rax
+-cmpq %rcx, %rdx
++cmpq %rcx, %r12
+ jne 
+ movl $0x8, %edx
+ movq %r13, %rdi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+-movq %r12, -0xc0(%rbp)
+-movq -0x30(%rbp), %rax
+-movq %rax, -0xb8(%rbp)
++movq %rbx, -0xc0(%rbp)
++movq %r12, -0xb8(%rbp)
+ leaq -0xc0(%rbp), %rdi
+ movq %r15, %rsi
+ movq %r15, %rdx
+ movl $0x1, %ecx
+ callq @ blood$vulti_app_picture.fft.fft2_d22c800b5a295b7c4834684e2784b8d9d98a3$3a6daf0154972b7f06b159d1322f1427-0x4
+ leaq (%rip), %rax
+ movq %rax, (%rsp)
+ xorl %r14d, %r14d
+ movl $0x4, %ecx
+ xorl %edi, %edi
+ xorl %esi, %esi
+ xorl %edx, %edx
+-movq -0x30(%rbp), %r8
++movq %r12, %r8
+ xorl %r9d, %r9d
+ callq @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c-0x4
+-movq -0x30(%rbp), %rsi
+ movq %rax, %r13
+ movq %rcx, %rdx
+-leaq (%rip), %r8
+-movss (%r12,%r14,8), %xmm0
++movq -0x68(%rbp), %rax
++movss (%rbx,%r14,8), %xmm0
+ cmpq %rdx, %r14
+ jae 
+ movss %xmm0, (%r13,%r14,4)
+ incq %r14
+-cmpq %r14, %rsi
++cmpq %r14, %r12
+ jne 
+ jmp 
+ movl $0x4, %ecx
+ movq %r13, %rdi
+ movq %r14, %rsi
+-movq %r8, %r13
+-movss %xmm0, -0x40(%rbp)
++leaq (%rip), %r8
++movss %xmm0, -0x38(%rbp)
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+-movss -0x40(%rbp), %xmm0
+-movq %r13, %r8
+-movq -0x30(%rbp), %rsi
++movss -0x38(%rbp), %xmm0
+ movq %rax, %r13
++movq -0x68(%rbp), %rax
+ jmp 
+ movq -0x80(%rbp), %rax
+ testq %rax, %rax
+ je 
+ movl $0x8, %edx
+-movq %r12, %rdi
++movq %rbx, %rdi
+ movq %rax, %rsi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+ movq -0x50(%rbp), %rsi
+ movl $0x8, %edx
+ movq %r13, %rdi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+-cmpq $0x0, -0x30(%rbp)
++testq %r12, %r12
+ je 
+ leaq (%rip), %rax
+ movq %rax, (%rsp)
+ movl $0x4, %ecx
+ xorl %edi, %edi
+ xorl %esi, %esi
+ xorl %edx, %edx
+-movq -0x30(%rbp), %r8
++movq %r12, %r8
+ xorl %r9d, %r9d
+ callq @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c-0x4
+-movq -0x30(%rbp), %rdx
+ movq %rax, %r13
+-movq %rcx, -0x40(%rbp)
+-movq %rdx, %rax
++movq %rcx, -0x38(%rbp)
++movq %r12, %rax
+ shrq $0x3d, %rax
+-movq -0x48(%rbp), %r14
+ jne 
+-leaq (,%rdx,4), %rdx
++leaq (,%r12,4), %rdx
+ movq %r13, %rdi
+-movq -0x68(%rbp), %rsi
++movq -0x60(%rbp), %rsi
+ callq @ memcpy-0x4
+ jmp 
+-movq %rdx, -0x40(%rbp)
++movq %rdx, -0x38(%rbp)
++movl $0xffffffff, %r14d
+ jmp 
+ movl $0x8, %edx
+ movq %r13, %rdi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+ leaq (%rip), %rax
+ movq %rax, -0xc0(%rbp)
+ movq $0x0, -0xb8(%rbp)
+ leaq -0xc0(%rbp), %rdi
+ movq %r15, %rsi
+ movq %r15, %rdx
+ movl $0x1, %ecx
+ callq @ blood$vulti_app_picture.fft.fft2_d22c800b5a295b7c4834684e2784b8d9d98a3$3a6daf0154972b7f06b159d1322f1427-0x4
+-movq -0x30(%rbp), %rsi
+-movq $0x0, -0x40(%rbp)
++movq $0x0, -0x38(%rbp)
+ xorl %r13d, %r13d
+-movq -0x70(%rbp), %rax
++movq -0x68(%rbp), %rax
+ movq %rax, -0x128(%rbp)
+-movq %rsi, -0x120(%rbp)
++movq %r12, -0x120(%rbp)
+ leaq -0x128(%rbp), %rdi
+ callq @ blood$vulti_app_picture.read.wipe_c$7984ee18d1d6e87a42501db6b820f831-0x4
+-testq %rbx, %rbx
++movq -0x80(%rbp), %rsi
++testq %rsi, %rsi
+ je 
+ movl $0x8, %edx
+-movq %r12, %rdi
+-movq %rbx, %rsi
++movq %rbx, %rdi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
++jmp 
++xorl %r13d, %r13d
++movq $0x0, -0x38(%rbp)
+ movq %fs:0x0, %rax __blood_rt_tls+0x118
+ movl %eax, %ebx
+ leaq 0x1(%rbx), %rcx
+ movl $0xffffffff, %edx
+ cmpq %rdx, %rbx
+-cmoveq %rdx, %rcx
++cmoveq %r14, %rcx
+ movabsq $-0x100000000, %rdx
+ andq %rdx, %rax
+ orq %rcx, %rax
+ movq %rax, %fs:0x0 __blood_rt_tls+0x118
+ movq -0x48(%rbp), %r14
+-jmp 
+-xorl %r13d, %r13d
+-movq $0x0, -0x40(%rbp)
+-movq -0x48(%rbp), %r14
+-movq %fs:0x0, %rax __blood_rt_tls+0x118
+-movl %eax, %ebx
+-leaq 0x1(%rbx), %rcx
+-movl $0xffffffff, %edx
+-cmpq %rdx, %rbx
+-cmoveq %rdx, %rcx
+-movabsq $-0x100000000, %rdx
+-andq %rdx, %rax
+-orq %rcx, %rax
+-movq %rax, %fs:0x0 __blood_rt_tls+0x118
+ movq %r14, -0xd0(%rbp)
+ movq -0x58(%rbp), %rax
+ movq %rax, -0xc8(%rbp)
+ leaq -0xd0(%rbp), %rdi
+ callq @ blood$vulti_app_picture.hidden.wipe$ec57e1f7a9ca2dc4ec00f4486099559c-0x4
+ movq -0x88(%rbp), %rsi
+@@ -851,106 +831,103 @@
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+ movq %fs:0x0, %rax __blood_rt_tls+0x118
+ movabsq $-0x100000000, %rcx
+ andq %rcx, %rax
+ orq %rbx, %rax
+ movq %rax, %fs:0x0 __blood_rt_tls+0x118
+-movq -0x30(%rbp), %rdx
+-testq %rdx, %rdx
+-leaq (%rip), %r12
+-cmovneq %r13, %r12
+-movq -0xa8(%rbp), %r10
+-cmpq %rdx, %r10
+-movq %rdx, %rax
+-cmovbq %r10, %rax
++testq %r12, %r12
++leaq (%rip), %r14
++cmovneq %r13, %r14
++movq -0xa8(%rbp), %rdx
++cmpq %r12, %rdx
++movq %r12, %rax
++cmovbq %rdx, %rax
+ testq %rax, %rax
+-movq -0xb0(%rbp), %rbx
+-movq -0x50(%rbp), %r9
+-movq -0xa0(%rbp), %r11
++movq -0x50(%rbp), %r8
++movq -0xa0(%rbp), %r10
+ je 
+ movl %eax, %ecx
+ andl $0x3, %ecx
+ cmpq $0x4, %rax
+ jae 
+ movss (%rip), %xmm0
+ xorl %edi, %edi
+ jmp 
+ movss (%rip), %xmm0
+ jmp 
+-movabsq $0xfffffffffffc, %r8
+-andq %rax, %r8
++movabsq $0xfffffffffffc, %r9
++andq %rax, %r9
+ movss (%rip), %xmm0
+ xorl %esi, %esi
+-movss (%r12,%rsi,4), %xmm1
+-mulss (%r11,%rsi,4), %xmm1
+-movss 0x4(%r12,%rsi,4), %xmm2
++movss (%r14,%rsi,4), %xmm1
++mulss (%r10,%rsi,4), %xmm1
++movss 0x4(%r14,%rsi,4), %xmm2
+ addss %xmm0, %xmm1
+-mulss 0x4(%r11,%rsi,4), %xmm2
++mulss 0x4(%r10,%rsi,4), %xmm2
+ addss %xmm1, %xmm2
+-movss 0x8(%r12,%rsi,4), %xmm1
+-mulss 0x8(%r11,%rsi,4), %xmm1
++movss 0x8(%r14,%rsi,4), %xmm1
++mulss 0x8(%r10,%rsi,4), %xmm1
+ addss %xmm2, %xmm1
+-movss 0xc(%r12,%rsi,4), %xmm0
+-mulss 0xc(%r11,%rsi,4), %xmm0
++movss 0xc(%r14,%rsi,4), %xmm0
++mulss 0xc(%r10,%rsi,4), %xmm0
+ leaq 0x4(%rsi), %rdi
+ addss %xmm1, %xmm0
+ movq %rdi, %rsi
+-cmpq %rdi, %r8
++cmpq %rdi, %r9
+ jne 
+ testq %rcx, %rcx
+ je 
+-leaq (%r11,%rdi,4), %r8
+-leaq (%r12,%rdi,4), %rsi
++leaq (%r10,%rdi,4), %r9
++leaq (%r14,%rdi,4), %rsi
+ xorl %edi, %edi
+ movss (%rsi,%rdi,4), %xmm1
+-mulss (%r8,%rdi,4), %xmm1
++mulss (%r9,%rdi,4), %xmm1
+ addss %xmm1, %xmm0
+ incq %rdi
+ cmpq %rdi, %rcx
+ jne 
+-testq %r9, %r9
++testq %r8, %r8
+ js 
+ xorps %xmm1, %xmm1
+-cvtsi2ss %r9, %xmm1
+-testq %r15, %r15
+-je 
+-divss %xmm1, %xmm0
+-cmpq $0x1, %r9
+-adcq $0x0, %r9
+-leaq -0x1(%r9), %rsi
+-cmpq %rax, %rsi
+-movq %rax, %rcx
+-cmovbq %rsi, %rcx
+-cmpq $0x8, %rcx
+-jae 
+-xorl %ecx, %ecx
+-movq -0x60(%rbp), %rdi
+-jmp 
+-movq %r9, %rcx
++cvtsi2ss %r8, %xmm1
++jmp 
++movq %r8, %rcx
+ shrq %rcx
+-movl %r9d, %esi
++movl %r8d, %esi
+ andl $0x1, %esi
+ orq %rcx, %rsi
+ xorps %xmm1, %xmm1
+ cvtsi2ss %rsi, %xmm1
+ addss %xmm1, %xmm1
++movq -0x90(%rbp), %rdi
+ testq %r15, %r15
+-jne 
++je 
++divss %xmm1, %xmm0
++cmpq $0x1, %r8
++adcq $0x0, %r8
++leaq -0x1(%r8), %rsi
++cmpq %rax, %rsi
++movq %rax, %rcx
++cmovbq %rsi, %rcx
++cmpq $0x8, %rcx
++jae 
++xorl %ecx, %ecx
++movq -0xb0(%rbp), %r15
++jmp 
+ leaq (%rip), %rdx
+ movl $0x1f2, %edi
+ movl $0x4, %esi
+ callq @ blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1-0x4
+-movq -0x30(%rbp), %r8
+-movq %rax, %r14
++movq %rax, %rbx
+ jmp 
+ cmpq %rax, %rsi
+ cmovbq %rsi, %rax
+-movq -0x60(%rbp), %rdi
+ leaq (%rdi,%rax,4), %rsi
+ addq $0x4, %rsi
+ cmpq %r13, %rsi
++movq -0xb0(%rbp), %r15
+ jbe 
+ leaq 0x4(,%rax,4), %rax
+ addq %r13, %rax
+ cmpq %rax, %rdi
+ jae 
+ xorl %ecx, %ecx
+@@ -974,100 +951,99 @@
+ subps %xmm3, %xmm2
+ movups %xmm4, (%r13,%rax,4)
+ movups %xmm2, 0x10(%r13,%rax,4)
+ addq $0x8, %rax
+ cmpq %rax, %rcx
+ jne 
+-cmpq %rcx, %r10
+-je 
+ cmpq %rcx, %rdx
++je 
++cmpq %rcx, %r12
+ je 
+ movss (%rdi,%rcx,4), %xmm1
+ mulss %xmm0, %xmm1
+ movss (%r13,%rcx,4), %xmm2
+ subss %xmm1, %xmm2
+ movss %xmm2, (%r13,%rcx,4)
+ leaq 0x1(%rcx), %rax
+ movq %rax, %rcx
+-cmpq %rax, %r9
++cmpq %rax, %r8
+ jne 
+ leaq (%rip), %rdx
+ movl $0x1f2, %edi
+ movl $0x4, %esi
+-movq %r9, %r14
++movq %r8, %rbx
+ callq @ blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1-0x4
+-movq %r14, %rdi
+-movq -0x30(%rbp), %r8
+-movq %rax, %r14
+-movq 0x20(%rbx), %rdx
++movq %rbx, %rdi
++movq %rax, %rbx
++movq 0x20(%r15), %rdx
+ xorl %esi, %esi
+ cmpq %rsi, %rdx
+ je 
+-movq 0x8(%rbx), %rax
++movq 0x8(%r15), %rax
+ cmpq %rax, %rsi
+ jae 
+-cmpq %rsi, %r8
+-je 
+-movq 0x18(%rbx), %rax
++cmpq %rsi, %r12
++je 
++movq 0x18(%r15), %rax
+ movzwl (%rax,%rsi,2), %eax
+ cmpl $0x1f2, %eax
+ jae 
+-movq (%rbx), %rcx
++movq (%r15), %rcx
+ movss (%rcx,%rsi,4), %xmm0
+ mulss (%r13,%rsi,4), %xmm0
+-addss (%r14,%rax,4), %xmm0
++addss (%rbx,%rax,4), %xmm0
+ leaq 0x1(%rsi), %rcx
+-movss %xmm0, (%r14,%rax,4)
++movss %xmm0, (%rbx,%rax,4)
+ movq %rcx, %rsi
+ cmpq %rcx, %rdi
+ jne 
+-movq -0x38(%rbp), %rax
++movq -0x30(%rbp), %rax
+ movq %rax, -0x50(%rbp)
+ movq %fs:0x0, %rax __blood_rt_tls+0x118
+-movl %eax, %ebx
+-leaq 0x1(%rbx), %r15
++movl %eax, %r12d
++leaq 0x1(%r12), %r15
+ movl $0xffffffff, %ecx
+-cmpq %rcx, %rbx
++cmpq %rcx, %r12
+ cmoveq %rcx, %r15
+ movabsq $-0x100000000, %rcx
+ andq %rcx, %rax
+ orq %r15, %rax
+ movq %rax, %fs:0x0 __blood_rt_tls+0x118
+-movq %r12, -0x108(%rbp)
+-movq %r8, -0x100(%rbp)
++movq %r14, -0x108(%rbp)
++movq -0x40(%rbp), %rax
++movq %rax, -0x100(%rbp)
+ leaq -0x108(%rbp), %rdi
+ callq @ blood$vulti_app_picture.hidden.wipe$ec57e1f7a9ca2dc4ec00f4486099559c-0x4
+-movq -0x40(%rbp), %rsi
++movq -0x38(%rbp), %rsi
+ testq %rsi, %rsi
+ je 
+ movl $0x4, %edx
+ movq %r13, %rdi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+ movq %fs:0x0, %rax __blood_rt_tls+0x118
+-movabsq $-0x100000000, %rcx
+-andq %rcx, %rax
++movabsq $-0x100000000, %r14
++andq %r14, %rax
+ orq %r15, %rax
+ movq %rax, %fs:0x0 __blood_rt_tls+0x118
+-movq -0x90(%rbp), %rax
++movq -0x98(%rbp), %rax
+ movq %rax, -0x118(%rbp)
+-movq -0x30(%rbp), %rax
++movq -0x40(%rbp), %rax
+ movq %rax, -0x110(%rbp)
+ leaq -0x118(%rbp), %rdi
+ callq @ blood$vulti_app_picture.hidden.wipe$ec57e1f7a9ca2dc4ec00f4486099559c-0x4
+-movq -0x98(%rbp), %rsi
++movq -0x70(%rbp), %rsi
+ testq %rsi, %rsi
+ je 
+ movl $0x4, %edx
+-movq -0x68(%rbp), %rdi
++movq -0x60(%rbp), %rdi
+ callq @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6-0x4
+-movabsq $-0x100000000, %rax
+-andq %fs:0x0, %rax __blood_rt_tls+0x118
+-orq %rbx, %rax
+-movq %rax, %fs:0x0 __blood_rt_tls+0x118
++andq %fs:0x0, %r14 __blood_rt_tls+0x118
++orq %r12, %r14
++movq %r14, %fs:0x0 __blood_rt_tls+0x118
+ movq -0xd8(%rbp), %rax
+-movq %r14, (%rax)
++movq %rbx, (%rax)
+ movq $0x1f2, 0x8(%rax)
+ movq $0x1f2, 0x10(%rax)
+ movq -0x50(%rbp), %rcx
+ movq %rcx, 0x18(%rax)
+ addq $0x158, %rsp
+ popq %rbx
+===== blood$vulti_app_vault.entry.Entry.twin_but$d9ed2ef06cca4869bdc52e58c34ebddd
+@@ -3,111 +3,112 @@
+ pushq %r15
+ pushq %r14
+ pushq %r13
+ pushq %r12
+ pushq %rbx
+ subq $0x708, %rsp
+-movl %r8d, -0x68(%rbp)
++movl %r8d, %r15d
+ movl %edx, %r13d
+ movq %rsi, %r12
+ movq %rdi, -0x1a8(%rbp)
+ movq $0x0, -0x60(%rbp)
+-movl $0x0, %r15d
++movl $0x0, %ebx
+ movl $0x0, %eax
+ movq %rax, -0x58(%rbp)
+ testb $0x1, %cl
+ movq %rsi, -0x78(%rbp)
+ movl %edx, -0x4c(%rbp)
+ je 
+-movq 0x420(%r12), %r15
+-testq %r15, %r15
+-je 
++movq 0x420(%r12), %r8
++testq %r8, %r8
++je 
++movl %r15d, -0x68(%rbp)
+ leaq (%rip), %rax
+ movq %rax, 0x8(%rsp)
+ movq $0x8, (%rsp)
+-xorl %r14d, %r14d
++xorl %r15d, %r15d
+ movl $0x20, %ecx
+ xorl %edi, %edi
+ xorl %esi, %esi
+ xorl %edx, %edx
+-movq %r15, %r8
++movq %r8, %r13
+ xorl %r9d, %r9d
+ callq @ blood$std.rt.buf_regrow_u8_val_aligned$014b191d00da245be1a860d2c1c6b99e-0x4
+ movq %rax, -0x60(%rbp)
+ movq %rcx, -0x58(%rbp)
+ movq 0x418(%r12), %rbx
+ movl $0x18, %r12d
+-movq %r15, %r13
+ movq %rbx, %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq 0x18(%rbx), %r15
+-cmpq -0x58(%rbp), %r14
++movq 0x18(%rbx), %r14
++cmpq -0x58(%rbp), %r15
+ jae 
+-incq %r14
++incq %r15
+ movq -0x60(%rbp), %rsi
+ movq %rax, -0x18(%rsi,%r12)
+ movq %rdx, -0x10(%rsi,%r12)
+ movq %rcx, -0x8(%rsi,%r12)
+-movq %r15, (%rsi,%r12)
++movq %r14, (%rsi,%r12)
+ addq $0x20, %rbx
+ addq $0x20, %r12
+-movq %r13, %r15
+-cmpq %r14, %r13
++cmpq %r15, %r13
+ jne 
+ jmp 
+ movq %rcx, -0x30(%rbp)
+ movl $0x20, %ecx
+ movl $0x8, %r8d
+ movq -0x60(%rbp), %rdi
+-movq %r14, %rsi
++movq %r15, %rsi
+ movq %rdx, -0x48(%rbp)
+ movq -0x58(%rbp), %rdx
+ leaq (%rip), %r9
+ movq %rax, -0x40(%rbp)
+ callq @ blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b-0x4
+ movq -0x30(%rbp), %rcx
+ movq %rax, -0x60(%rbp)
+ movq -0x40(%rbp), %rax
+ movq %rdx, -0x58(%rbp)
+ movq -0x48(%rbp), %rdx
+ jmp 
+ movq -0x78(%rbp), %r12
++movq %r13, %rbx
+ movl -0x4c(%rbp), %r13d
++movl -0x68(%rbp), %r15d
+ jmp 
+ movq $0x0, -0x60(%rbp)
+-xorl %r15d, %r15d
++xorl %ebx, %ebx
+ movq $0x0, -0x58(%rbp)
+ leaq 0x388(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq %rax, -0xd0(%rbp)
+-movq %rdx, -0xc8(%rbp)
+-movq %rcx, -0xc0(%rbp)
++movq %rax, -0xd8(%rbp)
++movq %rdx, -0xd0(%rbp)
++movq %rcx, -0xc8(%rbp)
+ leaq 0x3a0(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq %rax, -0xb8(%rbp)
+-movq %rdx, -0xb0(%rbp)
+-movq %rcx, -0xa8(%rbp)
++movq %rax, -0xc0(%rbp)
++movq %rdx, -0xb8(%rbp)
++movq %rcx, -0xb0(%rbp)
+ leaq 0x3b8(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq %rax, -0xa0(%rbp)
+-movq %rdx, -0x98(%rbp)
+-movq %rcx, -0x90(%rbp)
++movq %rax, -0xa8(%rbp)
++movq %rdx, -0xa0(%rbp)
++movq %rcx, -0x98(%rbp)
+ leaq 0x3d0(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq %rax, %rbx
++movq %rax, -0x90(%rbp)
+ movq %rdx, %r14
+ movq %rcx, -0x88(%rbp)
+ leaq 0x3e8(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+ movups 0x4a8(%r12), %xmm1
+ movsd 0x4c0(%r12), %xmm0
+ cmpb $0x1, 0x1b0(%r12)
+ movaps %xmm0, -0x2d0(%rbp)
+-movq %rax, -0x188(%rbp)
+-movq %rdx, -0x180(%rbp)
+-movq %rcx, -0x178(%rbp)
++movq %rax, -0x190(%rbp)
++movq %rdx, -0x188(%rbp)
++movq %rcx, -0x180(%rbp)
+ movaps %xmm1, -0x1c0(%rbp)
+ jne 
+ leaq -0x478(%rbp), %rdi
+ leaq 0x1b8(%r12), %rsi
+ callq @ blood$vulti_app_vault.entry.FileRef.twin$a8566ab3fd6b7003ec017d8bd716a99c-0x4
+ movb $0x1, %al
+@@ -145,20 +146,18 @@
+ movl %eax, -0x217(%rbp)
+ movzwl -0x323(%rbp), %eax
+ movw %ax, -0x213(%rbp)
+ movzbl -0x321(%rbp), %eax
+ movb %al, -0x211(%rbp)
+ cmpb $0x1, 0x250(%r12)
+-movq %r15, -0x1a0(%rbp)
+-movq %rbx, -0x198(%rbp)
+-movq %r14, -0x190(%rbp)
++movq %rbx, -0x1a0(%rbp)
++movq %r14, -0x198(%rbp)
+ jne 
+ leaq 0x258(%r12), %rdi
+-leaq -0x2a0(%rbp), %r15
++leaq -0x2a0(%rbp), %rbx
+ leaq -0x288(%rbp), %r14
+-leaq -0x240(%rbp), %rbx
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+ movq %rax, -0x2b8(%rbp)
+ movq %rdx, -0x2b0(%rbp)
+ movq %rcx, -0x2a8(%rbp)
+ leaq 0x2a0(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+@@ -171,25 +170,25 @@
+ movq %rdx, -0x250(%rbp)
+ movq %rcx, -0x248(%rbp)
+ movups 0x270(%r12), %xmm0
+ movups %xmm0, -0x2a0(%rbp)
+ movq 0x280(%r12), %rax
+ movq %rax, -0x290(%rbp)
+-movq %r15, %rdi
++movq %rbx, %rdi
+ callq @ __blood_retain_t_Vec_u8_c7cad68afa7244d0a36cdfe5af339690-0x4
+ movq 0x298(%r12), %rax
+ movq %rax, -0x278(%rbp)
+ movups 0x288(%r12), %xmm0
+ movups %xmm0, -0x288(%rbp)
+ movq %r14, %rdi
+ callq @ __blood_retain_t_Vec_u8_c7cad68afa7244d0a36cdfe5af339690-0x4
+ movq 0x2e0(%r12), %rax
+ movq %rax, -0x230(%rbp)
+ movups 0x2d0(%r12), %xmm0
+ movups %xmm0, -0x240(%rbp)
+-movq %rbx, %rdi
++leaq -0x240(%rbp), %rdi
+ callq @ __blood_retain_t_Vec_u8_c7cad68afa7244d0a36cdfe5af339690-0x4
+ movq 0x2e8(%r12), %rax
+ movq %rax, -0x228(%rbp)
+ movb $0x1, %al
+ jmp 
+ xorl %eax, %eax
+@@ -199,16 +198,16 @@
+ leaq 0x400(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+ jmp 
+ movq $-0x1, %rcx
+ xorl %edx, %edx
+ xorl %eax, %eax
+-testb $0x1, -0x68(%rbp)
+-movq %rcx, -0x170(%rbp)
+-movq %rdx, -0x168(%rbp)
+-movq %rax, -0x160(%rbp)
++testb $0x1, %r15b
++movq %rcx, -0x178(%rbp)
++movq %rdx, -0x170(%rbp)
++movq %rax, -0x168(%rbp)
+ je 
+ cmpb $0x1, (%r12)
+ jne 
+ leaq -0x618(%rbp), %rdi
+ leaq 0x8(%r12), %rsi
+ callq @ blood$vulti_app_vault.entry.Item.twin$c5d1db1705163656657377fc20d3c1c4-0x4
+@@ -227,73 +226,72 @@
+ jmp 
+ movq $-0x1, %rcx
+ xorl %edx, %edx
+ xorl %eax, %eax
+ movq 0x4b8(%r12), %rsi
+ cmpb $0x1, 0x350(%r12)
+-movq %rcx, -0x158(%rbp)
+-movq %rdx, -0x150(%rbp)
+-movq %rax, -0x148(%rbp)
+-movq %rsi, -0x140(%rbp)
++movq %rcx, -0x160(%rbp)
++movq %rdx, -0x158(%rbp)
++movq %rax, -0x150(%rbp)
++movq %rsi, -0x148(%rbp)
+ jne 
+ leaq 0x358(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+ movq %rax, -0x80(%rbp)
+-movq %rdx, -0x108(%rbp)
+-movq %rcx, -0x100(%rbp)
++movq %rdx, -0x110(%rbp)
++movq %rcx, -0x108(%rbp)
+ leaq 0x370(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq %rax, -0xf8(%rbp)
+-movq %rdx, -0xf0(%rbp)
+-movq %rcx, -0xe8(%rbp)
++movq %rax, -0x100(%rbp)
++movq %rdx, -0xf8(%rbp)
++movq %rcx, -0xf0(%rbp)
+ movb $0x1, %al
+ movl %eax, -0x6c(%rbp)
+ jmp 
+ movl $0x0, -0x6c(%rbp)
+ movq 0x450(%r12), %r8
+ leaq (%rip), %rax
+-movq 0x448(%r12), %r15
++movq 0x448(%r12), %rbx
+ testq %r8, %r8
+ movq %rax, -0x68(%rbp)
+-cmoveq %rax, %r15
+-movq %r8, -0xe0(%rbp)
+-je 
+-leaq (%rip), %rax
+-movq %rax, (%rsp)
+-xorl %r14d, %r14d
++cmoveq %rax, %rbx
++movq %r8, -0xe8(%rbp)
++je 
++leaq (%rip), %r14
++movq %r14, (%rsp)
++xorl %r12d, %r12d
+ movl $0x18, %ecx
+ xorl %edi, %edi
+ xorl %esi, %esi
+ xorl %edx, %edx
+ xorl %r9d, %r9d
+ callq @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c-0x4
+ movq %rax, -0x48(%rbp)
+ movq %rcx, -0x40(%rbp)
+-movl $0x10, %r12d
+-leaq (%rip), %rbx
+-leaq (%r15,%r12), %rdi
++movl $0x10, %r15d
++leaq (%rbx,%r15), %rdi
+ addq $-0x10, %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-cmpq -0x40(%rbp), %r14
++cmpq -0x40(%rbp), %r12
+ jae 
+-incq %r14
++incq %r12
+ movq -0x48(%rbp), %rsi
+-movq %rax, -0x10(%rsi,%r12)
+-movq %rdx, -0x8(%rsi,%r12)
+-movq %rcx, (%rsi,%r12)
+-addq $0x18, %r12
+-cmpq %r14, -0xe0(%rbp)
++movq %rax, -0x10(%rsi,%r15)
++movq %rdx, -0x8(%rsi,%r15)
++movq %rcx, (%rsi,%r15)
++addq $0x18, %r15
++cmpq %r12, -0xe8(%rbp)
+ jne 
+ jmp 
+ movq %rcx, -0x38(%rbp)
+ movl $0x18, %ecx
+ movq -0x48(%rbp), %rdi
+-movq %r14, %rsi
++movq %r12, %rsi
+ movq %rdx, -0x30(%rbp)
+ movq -0x40(%rbp), %rdx
+-movq %rbx, %r8
++movq %r14, %r8
+ movq %rax, %r13
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+ movq -0x38(%rbp), %rcx
+ movq %rax, -0x48(%rbp)
+ movq %r13, %rax
+ movl -0x4c(%rbp), %r13d
+@@ -303,26 +301,26 @@
+ movq -0x78(%rbp), %r12
+ jmp 
+ movq $0x0, -0x48(%rbp)
+ movq $0x0, -0x40(%rbp)
+ leaq 0x460(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq %rax, -0x138(%rbp)
+-movq %rdx, -0x130(%rbp)
+-movq %rcx, -0x128(%rbp)
++movq %rax, -0x140(%rbp)
++movq %rdx, -0x138(%rbp)
++movq %rcx, -0x130(%rbp)
+ leaq 0x478(%r12), %rdi
+ callq @ blood$vulti_app_vault.entry.own$f1bd7a710283f0e51a9deb42d286019e-0x4
+-movq %rax, -0x120(%rbp)
+-movq %rdx, -0x118(%rbp)
+-movq %rcx, -0x110(%rbp)
++movq %rax, -0x128(%rbp)
++movq %rdx, -0x120(%rbp)
++movq %rcx, -0x118(%rbp)
+ movq 0x498(%r12), %r8
+ testq %r8, %r8
+ movq -0x68(%rbp), %rax
+ cmovneq 0x490(%r12), %rax
+ movq %rax, -0x68(%rbp)
+-movq %r8, -0xd8(%rbp)
++movq %r8, -0xe0(%rbp)
+ je 
+ leaq (%rip), %rax
+ movq %rax, (%rsp)
+ xorl %ebx, %ebx
+ movl $0x18, %ecx
+ xorl %edi, %edi
+@@ -345,13 +343,13 @@
+ incq %rbx
+ movq -0x30(%rbp), %rax
+ movq %r12, -0x10(%rax,%r13)
+ movq %r14, -0x8(%rax,%r13)
+ movq %r15, (%rax,%r13)
+ addq $0x18, %r13
+-cmpq %rbx, -0xd8(%rbp)
++cmpq %rbx, -0xe0(%rbp)
+ jne 
+ jmp 
+ movl $0x18, %ecx
+ movq -0x30(%rbp), %rdi
+ movq %rbx, %rsi
+ movq -0x38(%rbp), %rdx
+@@ -359,26 +357,26 @@
+ callq @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f-0x4
+ movq %rax, -0x30(%rbp)
+ movq %rdx, -0x38(%rbp)
+ jmp 
+ movq -0x78(%rbp), %r12
+ movl -0x4c(%rbp), %r13d
+-jmp 
+-movq $0x0, -0x30(%rbp)
+-movq $0x0, -0x38(%rbp)
+ testb $0x1, %r13b
+-movq -0x1a0(%rbp), %r14
+ je 
+ leaq 0x100(%r12), %rsi
+ leaq -0x3e0(%rbp), %rbx
+ movl $0xb0, %edx
+ movq %rbx, %rdi
+ callq @ memcpy-0x4
+ movq %rbx, %rdi
+ callq @ __blood_retain_t_BTreeMap_Str_u64_3174891a204703bb3c5160ede3909302-0x4
+ jmp 
++movq $0x0, -0x30(%rbp)
++movq $0x0, -0x38(%rbp)
++testb $0x1, %r13b
++jne 
+ xorps %xmm0, %xmm0
+ movaps %xmm0, -0x350(%rbp)
+ movaps %xmm0, -0x360(%rbp)
+ movaps %xmm0, -0x370(%rbp)
+ movaps %xmm0, -0x380(%rbp)
+ movaps %xmm0, -0x390(%rbp)
+@@ -386,21 +384,22 @@
+ movaps %xmm0, -0x3b0(%rbp)
+ movaps %xmm0, -0x3c0(%rbp)
+ movaps %xmm0, -0x3d0(%rbp)
+ movaps %xmm0, -0x3e0(%rbp)
+ movq $0x0, -0x340(%rbp)
+ movl $0xffffffff, -0x338(%rbp)
+-movq -0xd0(%rbp), %rax
+-movq -0xc8(%rbp), %rcx
+-movq -0xc0(%rbp), %rdx
+-movq -0xb8(%rbp), %rsi
+-movq -0xb0(%rbp), %rdi
+-movq -0xa8(%rbp), %r8
+-movq -0xa0(%rbp), %r9
+-movq -0x98(%rbp), %r10
+-movq -0x90(%rbp), %r11
++movq -0xd8(%rbp), %rax
++movq -0xd0(%rbp), %rcx
++movq -0xc8(%rbp), %rdx
++movq -0xc0(%rbp), %rsi
++movq -0xb8(%rbp), %rdi
++movq -0xb0(%rbp), %r8
++movq -0xa8(%rbp), %r9
++movq -0xa0(%rbp), %r10
++movq -0x98(%rbp), %r11
++movq -0x90(%rbp), %r14
+ movq -0x88(%rbp), %r15
+ movaps -0x1c0(%rbp), %xmm0
+ movq -0x80(%rbp), %r13
+ movq -0x1a8(%rbp), %rbx
+ movq %rax, 0x388(%rbx)
+ movq %rcx, 0x390(%rbx)
+@@ -408,22 +407,21 @@
+ movq %rsi, 0x3a0(%rbx)
+ movq %rdi, 0x3a8(%rbx)
+ movq %r8, 0x3b0(%rbx)
+ movq %r9, 0x3b8(%rbx)
+ movq %r10, 0x3c0(%rbx)
+ movq %r11, 0x3c8(%rbx)
++movq %r14, 0x3d0(%rbx)
+ movq -0x198(%rbp), %rax
+-movq %rax, 0x3d0(%rbx)
+-movq -0x190(%rbp), %rax
+ movq %rax, 0x3d8(%rbx)
+ movq %r15, 0x3e0(%rbx)
++movq -0x190(%rbp), %rax
++movq %rax, 0x3e8(%rbx)
+ movq -0x188(%rbp), %rax
+-movq %rax, 0x3e8(%rbx)
++movq %rax, 0x3f0(%rbx)
+ movq -0x180(%rbp), %rax
+-movq %rax, 0x3f0(%rbx)
+-movq -0x178(%rbp), %rax
+ movq %rax, 0x3f8(%rbx)
+ movups %xmm0, 0x4a8(%rbx)
+ leaq 0x1b0(%rbx), %rdi
+ leaq -0x520(%rbp), %rsi
+ movl $0xa0, %edx
+ callq @ memcpy-0x4
+@@ -440,69 +438,70 @@
+ movaps -0x1d0(%rbp), %xmm0
+ movups %xmm0, 0x340(%rbx)
+ leaq 0x250(%rbx), %rdi
+ leaq -0x2c0(%rbp), %rsi
+ movl $0xa0, %edx
+ callq @ memcpy-0x4
+-movq -0x160(%rbp), %rax
++movq -0x168(%rbp), %rax
+ movq %rax, 0x400(%rbx)
+-movq -0x168(%rbp), %rax
++movq -0x170(%rbp), %rax
+ movq %rax, 0x408(%rbx)
+-movq -0x170(%rbp), %rax
++movq -0x178(%rbp), %rax
+ movq %rax, 0x410(%rbx)
+ movq -0x60(%rbp), %rax
+ movq %rax, 0x418(%rbx)
+-movq %r14, 0x420(%rbx)
++movq -0x1a0(%rbp), %rax
++movq %rax, 0x420(%rbx)
+ movq -0x58(%rbp), %rax
+ movq %rax, 0x428(%rbx)
+ leaq -0x720(%rbp), %rsi
+ movl $0x100, %edx
+ movq %rbx, %rdi
+ callq @ memcpy-0x4
++movq -0x150(%rbp), %rax
++movq %rax, 0x430(%rbx)
++movq -0x158(%rbp), %rax
++movq %rax, 0x438(%rbx)
++movq -0x160(%rbp), %rax
++movq %rax, 0x440(%rbx)
+ movq -0x148(%rbp), %rax
+-movq %rax, 0x430(%rbx)
+-movq -0x150(%rbp), %rax
+-movq %rax, 0x438(%rbx)
+-movq -0x158(%rbp), %rax
+-movq %rax, 0x440(%rbx)
+-movq -0x140(%rbp), %rax
+ movq %rax, 0x4b8(%rbx)
+ movl -0x6c(%rbp), %eax
+ movb %al, 0x350(%rbx)
+ movq %r13, 0x358(%rbx)
++movq -0x110(%rbp), %rax
++movq %rax, 0x360(%rbx)
+ movq -0x108(%rbp), %rax
+-movq %rax, 0x360(%rbx)
++movq %rax, 0x368(%rbx)
+ movq -0x100(%rbp), %rax
+-movq %rax, 0x368(%rbx)
++movq %rax, 0x370(%rbx)
+ movq -0xf8(%rbp), %rax
+-movq %rax, 0x370(%rbx)
++movq %rax, 0x378(%rbx)
+ movq -0xf0(%rbp), %rax
+-movq %rax, 0x378(%rbx)
+-movq -0xe8(%rbp), %rax
+ movq %rax, 0x380(%rbx)
+ movq -0x48(%rbp), %rax
+ movq %rax, 0x448(%rbx)
+-movq -0xe0(%rbp), %rax
++movq -0xe8(%rbp), %rax
+ movq %rax, 0x450(%rbx)
+ movq -0x40(%rbp), %rax
+ movq %rax, 0x458(%rbx)
++movq -0x140(%rbp), %rax
++movq %rax, 0x460(%rbx)
+ movq -0x138(%rbp), %rax
+-movq %rax, 0x460(%rbx)
++movq %rax, 0x468(%rbx)
+ movq -0x130(%rbp), %rax
+-movq %rax, 0x468(%rbx)
++movq %rax, 0x470(%rbx)
+ movq -0x128(%rbp), %rax
+-movq %rax, 0x470(%rbx)
++movq %rax, 0x478(%rbx)
+ movq -0x120(%rbp), %rax
+-movq %rax, 0x478(%rbx)
++movq %rax, 0x480(%rbx)
+ movq -0x118(%rbp), %rax
+-movq %rax, 0x480(%rbx)
+-movq -0x110(%rbp), %rax
+ movq %rax, 0x488(%rbx)
+ movq -0x30(%rbp), %rax
+ movq %rax, 0x490(%rbx)
+-movq -0xd8(%rbp), %rax
++movq -0xe0(%rbp), %rax
+ movq %rax, 0x498(%rbx)
+ movq -0x38(%rbp), %rax
+ movq %rax, 0x4a0(%rbx)
+ movzwl 0x4c2(%r12), %eax
+ movd %eax, %xmm0
+ movdqa -0x2d0(%rbp), %xmm1

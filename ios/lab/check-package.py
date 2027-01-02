@@ -6,6 +6,8 @@ import subprocess
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
 import names
+import importlib.util      # ios/lab/names.py, which has the name of release/names.py
+spec = importlib.util.spec_from_file_location("lab_names", Path(__file__).resolve().parent / "names.py"); lab = importlib.util.module_from_spec(spec); spec.loader.exec_module(lab)
 
 root = Path(sys.argv[1]).resolve()
 phone = root / "phone"
@@ -41,6 +43,9 @@ for target, suffix in [("App", ""), ("VultiAutoFill", ".autofill"), ("VultiShare
     keys = [shared] if suffix else [f"{team}.{bundle}", shared]
     require(settings.get("keychain-access-groups") == keys, f"{target} Keychain groups changed")
     require(settings.get("com.apple.security.application-groups") == [group], f"{target} app group changed")
+    domain, wifi = (False, False) if suffix else lab.rights(bundle)
+    require(settings.get(lab.DOMAIN) == (["applinks:vulti.org"] if domain else None), f"{target}: only the app with the released name may open vulti.org's links")
+    require(settings.get(lab.WIFI) == (True if wifi else None) and info.get("VultiJoinsWifi") == ("yes" if wifi else None), f"{target}: the right to join Wi-Fi and what the app says of it differ")
     if suffix:
         require(info.get("CFBundleIdentifier") == bundle + suffix, f"{target} bundle ID changed")
         require(info.get("VultiAppGroup") == group and info.get("VultiSharedKeychainGroup") == shared,

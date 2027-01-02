@@ -771,6 +771,8 @@ async function login(d, [site, user, code]) {
   await until(() => d.entries > 0 && !named(d, 'Save', PRESS))
 }
 
+/// What the app says short in English alone, and in every other language in full (`setup_label`).
+const LONGER = { 'Two devices and a key': 'This computer, a phone and an emergency key' }
 const STEPS = [
   { title: 'Make a vault', at: 'laptop', say: 'On the laptop press <b>Add vault</b>, choose <b>Two devices and a key</b>, then press <b>Continue</b> and give it a name.',
     done: s => s.vault || all.laptop.code,
@@ -810,7 +812,7 @@ const STEPS = [
       if (f && !named(l, 'Unlock', PRESS)) { await l.act(f.id, true); await l.step(EV.key, 1, 97); await l.step(EV.key, 0, 127) }
       await press(l, 'Unlock'); await write(l, 'Vault name', 'Demo'); await press(l, 'Unlock'); await until(() => l.code); await sleep(600); await hold([l, p]); await until(() => l.open)
     } },
-  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, at the top. On the laptop: the gear, <b>Settings</b>, <b>Devices and activity</b>, then <b>Add device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
+  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, at the top. On the laptop: the gear, <b>Settings</b>, <b>Devices and activity</b>, then <b>Add device</b> and <b>Device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
     done: s => s.third,
     async show(l, p) {
       if (!all.phone2) await second(true)
@@ -823,7 +825,10 @@ const STEPS = [
         if (named(l, 'Settings', PRESS)?.role === 69) await l.step(EV.key, 0, 27)
         await press(l, 'Devices and activity')
       }
-      await press(l, 'Add device'); await until(() => l.code && has(l, 'Scan with your other device'))
+      await press(l, 'Add device')
+      // Older demo modules go straight to the code.
+      await until(() => l.code || named(l, 'Cancel', PRESS)); if (!l.code && named(l, 'Device. ', PRESS)) await press(l, 'Device. ')
+      await until(() => l.code && has(l, 'Scan with your other device'))
       if (p.open) { await p.lock(); await until(() => ready(p)) }
       await sleep(600); await hold([l, p]); await until(() => l.code && has(l, 'Now scan with the new device'))
       await sleep(600); await hold([l, n]); await until(() => seen.third && p.open)
@@ -869,7 +874,7 @@ function look() {
     $('count').textContent = i < STEPS.length ? s.optional ? 'One more, if you like' : `Step ${i + 1} of ${STEPS.filter(x => !x.optional).length}` : 'Done'
     $('dots').replaceChildren(...STEPS.map((x, n) => { const l = document.createElement('li'); l.className = n < i ? 'done' : n === i ? 'now' : ''; l.title = x.title; l.append(Object.assign(document.createElement('span'), { className: 'heard', textContent: x.title + (n < i ? ', done' : '') })); if (n === i) l.setAttribute('aria-current', 'step'); return l }))
     $('title').textContent = s.title
-    $('say').innerHTML = s.say.replace(/<b>(.*?)<\/b>/g, (_, t) => `<b>${tr(t)}</b>`)
+    $('say').innerHTML = s.say.replace(/<b>(.*?)<\/b>/g, (_, t) => `<b>${table[LONGER[t]] || tr(t)}</b>`)
     if (guiding && !busy) tell(`${$('count').textContent}: ${s.title}. ${$('say').textContent}`)
     $('show').hidden = !s.show
     $('show').disabled = busy

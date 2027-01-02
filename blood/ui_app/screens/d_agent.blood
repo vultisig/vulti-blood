@@ -192,6 +192,7 @@ fn ask_person(mut s: app.App, n: u64, call: u64, q: Vec<str>) -> bool {
         i += 10
     }
     s.system.asking = .Some(Asking { n, call, question: .Access { ask: a } })
+    s.system.forward = true
     s.system.filter = ui.TextField {}
     lay_rows(mut s, true)
     true
@@ -293,6 +294,10 @@ pub fn keeps_open(s: app.App) -> bool { s.system.grant.is_some() || s.system.ask
 
 /// Somebody waits for an answer here: it holds the idle lock off, but not for ever.
 pub fn asked(s: app.App) -> bool { s.system.asking.is_some() || s.system.ssh.shown.is_some() || !s.system.bots.shown.is_empty() }
+
+/// The window comes to the front where the released app's does (`raise` in DesktopModel.kt), and nowhere else: an agent asks for access, a bot for logins, a
+/// member for a code, and a browser put a code into a login of the open vault. Once for each, whatever the person did with the window after that.
+pub fn come_forward(mut s: app.App) needs { app.host.Host } { if std.mem.replace(mut s.system.forward, false) { let _ = app.host.Host.now(.ToFront) } }
 
 /// The banner's End.
 fn end_access(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {

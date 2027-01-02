@@ -96,9 +96,8 @@ test "health: the counts, the time it takes, the logins of each row, and no pass
         w.settle()
         let t = seen(mut w)
         assert has(t, "AXHeading Password health") && has(t, "AXButton Reused, 5 logins · 2 passwords") && has(t, "AXButton Weak, 1 logins") || has(t, "AXButton Weak, 1 login")
-        // A phone is not clicked, and the released phone apps have no such line: the rows have their arrows.
-        assert t.contains("Click Reused or Weak")
-        for os in [app.os.Os.Android, .Ios] { w.s.words.os = os; w.settle(); assert !seen(mut w).contains("Click Reused or Weak") }
+        // 26.9 has no such line any more: the rows have their arrows.
+        assert !t.contains("Click Reused or Weak")
         w.s.words.os = .Mac
         assert t.contains("6 of 7 logins") && t.contains("About 24 minutes") && t.contains("About 12 minutes, mostly unattended")
         assert w.press("Reused, 5") == ""
@@ -236,7 +235,7 @@ test "activity: each event's line, its device and time; a member's asks in our w
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = opened()?
         w.send(.Items { msg: .Page { page: .Activity } })
-        assert has(seen(mut w), "AXStaticText Nothing yet") && seen(mut w).contains("The last 100 events.")
+        assert has(seen(mut w), "AXStaticText Nothing yet") && seen(mut w).contains("Something you did not do here may mean someone else has one of your devices.")
         w.s.open.contents.activity = [event("get", "amber.example", "", 0), event("unlock", "", "Mac B", 0), event("login_ask", "", "Ada", 3), event("login_allowed", "1440", "Ada", 2), event("login_used", "amber.example", "Ada", 1), event("no_such_kind", "", "", 0)]
         w.s.open.contents.activity[1].in_decoy = true
         // Before the times are there none is said.

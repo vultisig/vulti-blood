@@ -6,7 +6,7 @@
 # In OUT: the installer, and the same files as an MSI. In OUT/work (not for keeping): stage/, the very files the installer holds, and the logs.
 # VB_KIND=test (not through build.sh): the same steps for a test build, with the tree's names and the experiment's copy of the browser extension.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 arch=${1:?x64 or arm64}; mkdir -p "${2:?the folder for the installer}"; out=$(cd "$2" && pwd)
 case $arch in
     # For any PC that Windows 10 and 11 run on: what Blood builds for by itself needs AVX2.
@@ -41,7 +41,7 @@ export SOURCE_DATE_EPOCH BLOOD_CC ARCH BLOOD_CACHE_DIR BLOOD_TOOLCHAIN_AUTO=0 BL
 if vb_release; then how=--release; else how=; fi
 # The app and its two helpers.
 bash "$vb_root/windows/ui_shell/workspace.sh" "$w/ws" > "$w/ws.log" 2>&1 || { tail -20 "$w/ws.log" >&2; exit 1; }
-(cd "$w/ws" && blood build $how app.main --target "windows-$arch" -o "$w/app/vulti.exe") > "$w/app.log" 2>&1 || { grep -v '^warning' "$w/app.log" | head -40 >&2; exit 1; }
+(cd "$w/ws" && blood build $how ${VB_PACKAGED:+--strip-blame} app.main --target "windows-$arch" -o "$w/app/vulti.exe") > "$w/app.log" 2>&1 || { grep -v '^warning' "$w/app.log" | head -40 >&2; exit 1; }
 bash "$vb_root/windows/ui_shell/helpers.sh" "$w/app/helpers"
 # As checks/windows/runner-build.sh: nothing in them that an older PC has not.
 if [ "$arch" = x64 ]; then for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do
@@ -51,7 +51,8 @@ done; fi
 # The words: the released app's, at the pinned commit. (A test build's browser extension is blood/ext/browser.)
 src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
 git -C "$src" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/src"
-py=$(vb_python); "$py" -B "$vb_root/windows/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/symbols.otf"
+py=$(vb_python); "$py" -X utf8 -B "$vb_root/blood/ui_app/words.py" --tables "$w/src/i18n/words" > "$w/words.log" || { cat "$w/words.log" >&2; exit 1; }   # a text with no translation stops the build
+"$py" -B "$vb_root/windows/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/symbols.otf"
 file=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-')-$VB_VERSION-windows-$arch-setup.exe
 PATH=$(dirname "$py"):$PATH MSI=$out/${file%-setup.exe}.msi STAGE=$w/stage HELPERS=$w/app/helpers LICENSE=$vb_root/LICENSE WORDS=$w/src/i18n/words \
     bash "$vb_root/windows/pkg/installer.sh" "$w/app/vulti.exe" "$w/symbols.otf" "$out/$file" > "$w/pkg.log" 2>&1 || { tail -20 "$w/pkg.log" >&2; exit 1; }

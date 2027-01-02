@@ -11,7 +11,7 @@ test "what lies over the picture is free of the bars and of each other, large en
                 f.s.items.scan_note = note.clone()
                 let scene = drawn(f, w, h)
                 let free = camera_over(scene)
-                for i in 0..OVER {
+                for i in 0..CAMERA_OVER {
                     let r = free[i].rect
                     if r.w <= 0.0 { continue }
                     if r.x < 16.0 || r.y < EDGES_OF.top || r.x + r.w > w - 15.9 || r.y + r.h > h - EDGES_OF.bottom { wrong = "${wrong}door $door at $w by $h: $i is at ${r.x} ${r.y} ${r.w} ${r.h}\n" }

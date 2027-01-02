@@ -93,7 +93,7 @@ try:
         ask("addkey", "A", NAME, "add.txt"); picture("add")
         p = begin("added", ["wait\tlocked\t20", "press\tScan", "drop\tadd.png", "wait\temergencyformtrue,unlocked,failed\t120", "state", "press\tSaved on my other device", "wait\tunlocked\t20", f"waitentries\t{n}\t60", "state"] + same + ["sleep\t2", "lock", "wait\tlocked\t10"], "b2", net)
         ask("end", "A"); text = done(p, "added"); check(text.count("as typed") == len(same), f"device out: {text.count('as typed')} of {len(same)} logins as the released version shows them"); together("b2", "A", "out")
-        p = begin("adds", ["wait\tlocked\t20", "press\tUnlock", "wait\tkeyopen\t10", "drop\tnewpicture.png", "wait\temergencyopen\t60", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t60", "nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device",
+        p = begin("adds", ["wait\tlocked\t20", "press\tUnlock", "wait\tkeyopen\t10", "drop\tnewpicture.png", "wait\temergencyopen\t60", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t60", "nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device", "press\tDevice. ",
             "wait\tshowqr\t30", "savekey\tpair.png", "wait\temergencyformtrue,failed\t120", "state", "press\tSaved on my other device", "wait\tunlocked\t20", "sleep\t2", "lock", "wait\tlocked\t10"], "b1", net)
         for _ in range(1200):
             if (at / "pair.png").exists() or p.poll() is not None: break

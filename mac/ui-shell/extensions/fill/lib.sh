@@ -59,7 +59,7 @@ cd "$ws"
 # The workspace is new each time; what was compiled of it before is kept in a store of our own (blood/ui_app/db.sh). Not for a broken copy.
 if [ $# = 0 ]; then db=$("$root/blood/ui_app/db.sh" "fill-$for" "$ws"); [ -z "$db" ] || export BLOOD_DB=$db; fi
 if [ "$for" != arm ]; then
-    blood build app.fill_ext --release --emit staticlib --rt-prefix vulti_fill --emit-header "$ws/vulti_fill.h" -o "$ws/libvulti_fill.a"
+    blood build app.fill_ext --release ${VB_PACKAGED:+--strip-blame} --emit staticlib --rt-prefix vulti_fill --emit-header "$ws/vulti_fill.h" -o "$ws/libvulti_fill.a"
     exit 0
 fi
 # Only Apple's linker can make the library of a Mac: here it is compiled as a program, and looked at.

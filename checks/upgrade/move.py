@@ -203,7 +203,7 @@ check(len(first) > 0 and first <= names and all((at / "b1/blobs" / n).read_bytes
       f"device out: {len(first & names)} of the backup's {len(first)} files are on the added device, the same bytes")
 
 # ---- device back: a released device is the Blood app's vault's second device
-p = blood("b1", opened() + ["nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device", "wait\tshowqr\t20", "savekey\tpair.png", "wait\temergencyformtrue,failed\t90", "state", "press\tSaved on my other device", "wait\tunlocked\t10", "sleep\t2", "lock", "wait\tlocked\t5"], "adds", wait=False)
+p = blood("b1", opened() + ["nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t20", "savekey\tpair.png", "wait\temergencyformtrue,failed\t90", "state", "press\tSaved on my other device", "wait\tunlocked\t10", "sleep\t2", "lock", "wait\tlocked\t5"], "adds", wait=False)
 ask("scan", "C", "pair.png")
 print("     ", ask("end", "C"))
 done(p, "adds")

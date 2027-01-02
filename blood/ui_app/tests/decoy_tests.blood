@@ -186,7 +186,7 @@ test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a r
             x.send(.Settings)
             assert x.press("Decoy") == ""
             let t = app.screens_tests.seen(mut x)
-            assert t.contains("AXHeading Decoy") && t.contains("Use retired logins as decoy, The decoy vault also shows every retired login.")
+            assert t.contains("AXHeading Decoy") && t.contains("Use retired logins as decoy")
             for size in app.walk.SIZES { x.resize(size.0, size.1); assert x.outside().is_empty() && app.layout.wrong(x) == "" }
             assert x.press("Use retired logins as decoy") == ""
             x.settle()

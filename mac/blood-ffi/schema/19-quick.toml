@@ -82,6 +82,13 @@ result = "list<Credential>"
 throws = "MacError"
 
 [[functions]]
+name = "quick_store_code_finish"
+doc = "The code here of the login a member asks for. The points: `quick_store_get_begin`'s. SECRET."
+params = [{ name = "store", type = "u64" }, { name = "host", type = "string" }, { name = "username", type = "string" }, { name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "optional<Totp>"
+throws = "MacError"
+
+[[functions]]
 name = "quick_store_find_begin"
 doc = "The points (X9.63) to ask the device's key for: one."
 params = [{ name = "query", type = "string" }]

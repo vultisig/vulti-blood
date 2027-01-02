@@ -6,7 +6,7 @@ import os, re, subprocess, sys
 from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
-N, K = "screens/d_watch_setup.blood", "work.blood"
+N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
 # What, where, the expression as it is, the one in its place.
 COPIES = [
     ("one that is removed here keeps its session", C, "s.system.watch.drop_removed()\n", "if !BROKEN { s.system.watch.drop_removed() }\n", None),
@@ -28,7 +28,7 @@ COPIES = [
     ("the new watch is not kept", W, 'k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true', 'if off { return false }; k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true', None, "    app.beside.change() { mut k => if off", "    let off = BROKEN\n    app.beside.change() { mut k => if off"),
     ("the linked device does not hear that it joined", W, "say_link(mut s, a.other, move o) }\n    }\n    a.end()\n    keep", "if !BROKEN { say_link(mut s, a.other, move o) } }\n    }\n    a.end()\n    keep", None),
     ("the files are not read again for the new watch", W, "    s.system.watch.again()\n", "    if !BROKEN { s.system.watch.again() }\n", None),
-    ("the watch is not asked at an unlock", W, "!s.system.watch.here { return false }", "!s.system.watch.here || BROKEN { return false }", None),
+    ("the watch is not asked at an unlock", W, "if s.system.watch.phone.is_empty() || (!s", "if BROKEN || s.system.watch.phone.is_empty() || (!s", None),
     ("it is asked for a share of another time", W, "phone[0].unlock(share, open, epoch,", "phone[0].unlock(share, open, epoch + (if BROKEN { 1u32 } else { 0 }),", None),
     ("no code when the watch is silent", W, "if s.flow.stored.one_device() { watch_silent", "if s.flow.stored.one_device() && !BROKEN { watch_silent", None),
     ("no code when the watch is away", W, "    if one { watch_silent(mut s) }\n    one\n", "    if one && !BROKEN { watch_silent(mut s) }\n    one && !BROKEN\n", None),
@@ -47,16 +47,22 @@ COPIES = [
     ("a scan's part is not waited for on the right channel", W, "if linked { say_link(mut s, to, move o) } else { s.system", "if linked || BROKEN { say_link(mut s, to, move o) } else { s.system", None),
     ("Cancel on the watch does nothing", W, 'way == .Part { watch_failed(mut s, say_no("Denied")) }', 'way == .Part { if !BROKEN { watch_failed(mut s, say_no("Denied")) } }', None),
     ("Unlock asks for the key and not for the name", W, "&& s.system.cosign.helped }", "&& s.system.cosign.helped && !BROKEN }", None),
-    ("the steps do not follow the watch", W, "if s.system.watch.reachable {", "if s.system.watch.reachable && !BROKEN {", None),
+    ("the steps do not follow the watch", W, "    if s.system.watch.reachable { return", "    if s.system.watch.reachable && !BROKEN { return", None),
     ("nobody hears a linked device's answer", C, "    if heard_member(mut s, m) { return true }\n", "    if !BROKEN && heard_member(mut s, m) { return true }\n", None),
     ("a scan for it is refused", F, 'else if m.t() == "cosign_request" {', 'else if m.t() == "cosign_request" && !BROKEN {', None),
-    ("Add device never asks which", S, "if app.system.can_add_watch(s) { s.screen", "if app.system.can_add_watch(s) && !BROKEN { s.screen", None),
+    ("Add device does not ask which", S, "if s.screen == .Unlocked { s.screen = .System { screen: .AddChoice } }", "if s.screen == .Unlocked && !BROKEN { s.screen = .System { screen: .AddChoice } }", None),
+    ("Add device does not say that the watch stops", A, "if !watch.is_empty() { out.push", "if !watch.is_empty() && !BROKEN { out.push", None),
+    ("a watch is added with no Add device before", W, "if takes_watch(s) && s.can_add_device() && s.screen ==", "if takes_watch(s) && s.can_add_device() && (BROKEN || s.screen ==", None, ".AddChoice }) { s.path = []", ".AddChoice })) { s.path = []"),
+    ("a computer has Add watch", W, "if !s.words.os.phone() || !s.open.there() {", "if (!s.words.os.phone() && !BROKEN) || !s.open.there() {", None),
+    ("Add watch goes on with no watch paired", W, "if !can_add_watch(s) { return (", "if !can_add_watch(s) && !BROKEN { return (", None),
+    ("Add watch does not say that Bluetooth is off", W, "if s.system.watch.trouble & 32 != 0 { return", "if s.system.watch.trouble & 32 != 0 && !BROKEN { return", None),
+    ("Add watch does not say that Vulti is not on it", W, "if !android && !s.system.watch.installed {", "if !android && !s.system.watch.installed && !BROKEN {", None),
     ("Add device is off after the watch", D, "|| app.system.wants_code(s)) &&", "|| (app.system.wants_code(s) && !BROKEN)) &&", None),
     ("the foot does not say who opened it", L, "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {\n", "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() && !BROKEN {\n", None),
     ("the code's origin is another device's", P, "if k.by.is_empty() {", "if k.by.is_empty() || BROKEN {", None),
-    ("the home says it needs the key", H, "if app.system.watch_opens(s) { \"Unlock with", "if app.system.watch_opens(s) && !BROKEN { \"Unlock with", None),
+    ("the home says it needs the key", H, "if app.system.watch_opens(s) { NEEDS_WATCH", "if app.system.watch_opens(s) && !BROKEN { NEEDS_WATCH", None),
     ("setup: a watch that is not paired can be chosen", N, "&& s.system.watch.paired }", "&& (s.system.watch.paired || BROKEN) }", None),
-    ("setup: every system has the row", N, "s.words.os == .Ios &&", "(s.words.os == .Ios || BROKEN) &&", None),
+    ("setup: every system has the row", N, "{ s.words.os.phone() &&", "{ (s.words.os.phone() || BROKEN) &&", None),
     ("setup: the code is not kept as a code", N, "s.alone.with_code = true", "s.alone.with_code = !BROKEN", None),
     ("setup: the picture passes for the code", N, "if picture != wanted {", "if picture != wanted && !BROKEN {", None),
     ("setup: the vault is saved before its code is read back", K, "app.system.begin_with_watch(mut s, n, f.slot, f.decoy_slot)?; return }", "app.system.begin_with_watch(mut s, n, f.slot, f.decoy_slot)?; if BROKEN { let _ = s.alone.stored.saved_with(.None)? }; return }", None),
@@ -69,7 +75,7 @@ COPIES = [
     ("setup: the backup's page is passed over", N, "return .Some(.KeepBackup) }", "return .Some(if BROKEN { .Unlocked } else { .KeepBackup }) }", None),
     ("setup: Lock leaves it on", S, "cell.clear() }\n    app.system.setup_over(mut s)\n", "cell.clear() }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None, "{ s.end_proof(); app.system.setup_over(mut s) }", "{ s.end_proof(); if !BROKEN { app.system.setup_over(mut s) } }"),
     ("a watch that never answers holds the idle lock off", W, "pub fn waits_for_person(s: app.App) -> bool { ", "pub fn waits_for_person(s: app.App) -> bool { if BROKEN { return false }; ", None),
-    ("it locks while a watch answers, as if nobody did anything", S, "s.other_flow() || (app.system.wrist_on(s) && !waits)", "s.other_flow() || (app.system.wrist_on(s) && !waits && !BROKEN)", None),
+    ("it locks while a watch answers, as if nobody did anything", S, "app.system.wrist_on(s) && !waits,", "app.system.wrist_on(s) && !waits && !BROKEN,", None),
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"

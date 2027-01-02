@@ -13,6 +13,7 @@ wait	unlocked	5
 nav	settings
 press	Devices and activity
 press	Add device
+press	Device. 
 wait	showqr	5
 expect	Scan with your other device	5
 savekey	/x/other.png

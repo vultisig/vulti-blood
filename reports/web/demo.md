@@ -95,7 +95,7 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 | A second account on the Mac | STAND-IN: one more copy of the app, with a shared folder in memory (`account.blood`) |
 | A bot | STAND-IN: Phone 2 is marked as a bot, and its ask is laid where a session's message comes in: that message does not cross the bus |
 | Jobs | one at a time on the module's only thread, but for the key hidden in a picture |
-| Languages, help | the released app's own, from `vultisig/vulti` at `3f6bfc16` (public): `site/help.json` unchanged, and `i18n/words/*.json` packed by `blood/i18n/pack.py`, which the app reads itself. Dates, sizes and numbers by the browser's `Intl`. Help's pictures are not there |
+| Languages, help | the released app's own, from `vultisig/vulti` at the pin (26.9, `fd40ba83`; `web-demo/words.sh`): `site/help.json` unchanged, and `i18n/words/*.json` with our own (`blood/i18n/own`) packed by `blood/i18n/pack.py`, which the app reads itself. Until 27.8 the pack was that of December 30: some 250 texts of each language stood in English. Dates, sizes and numbers by the browser's `Intl`. Help's pictures are not there |
 | Text | the visitor's system font, measured on the canvas |
 | Symbols | drawn by hand for the demo: Apple's may not be used here |
 | The watch | A SKETCH after the Swift watch app at `3f6bfc16`: help the phone unlock, Ready, Unlocked, Code sent. No key, no message, nothing waits for it. That app never shows a code, so the sketch does not |
@@ -342,6 +342,8 @@ Nothing of an import's passwords is left after both devices are locked (`given.c
 - Not run on it: the page with all devices, `drops.cjs`, pairing, Firefox beyond `host.cjs`, speed. The compiler's own suite is the fork session's and was not reported when this was written. The committed module and the artifact are still by 0.0.23.
 
 ## Build it
+
+**For made-up vaults alone:** the page is built with `--opt z`, its crypto too, and nobody has looked at constant time or wipes in that code. Before a real vault goes into it, either that is looked at, or the crypto packages are built at the usual level.
 
 On a new Linux x86-64 machine with Ubuntu 24.04, from a clone of this repository:
 

@@ -151,6 +151,7 @@ fn App.vault_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link
     s.drop_check()
     s.sharing.auto = app.auto.Auto {}
     s.sharing.ship = .None
+    s.sharing.apart = .None
     s.synced_at = 0
     s.sharing.unsynced = 0
     s.sharing.news = 0

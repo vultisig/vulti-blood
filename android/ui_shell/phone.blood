@@ -564,7 +564,8 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .LookGone => yes(app.looks.clear(placed(at).root))
             .LetGo => yes(asked(LET_GO, [], []).is_some())
             .Permits => told(PERMITS, [], [])
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .ByProcessor | .Tongue => .No
+            .Joins => .Yes
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ToFront | .ByProcessor | .Tongue => .No
         }
     }
 }
@@ -612,6 +613,7 @@ fn started(move job: ui_shell.jobs.Job, at: std.sync.Shared<std.sync.Mutex<app.r
         .Jpeg { pixels } => { let p = move pixels; begin(9, size_of(p), std.mem.replace(mut p.rgba, [])) }
         .Photo { image, most } => begin(10, big(most), move image)
         .Write { bookmark, name, bytes } => { let a = big4(bookmark.len()); a.push_bytes(bookmark); a.push_bytes(std.bytes.of_str(name)); begin(11, move a, move bytes) }
+        .Join { ssid, password } => { let p = move password; let b = std.bytes.of_str(p); std.text.zeroize(mut p); begin(25, std.bytes.of_str(ssid), move b) }
         .Trash { path, place: _ } => begin(24, std.bytes.of_str(path), [])
         .Where { bookmark } => begin(12, [], move bookmark)
         .Fetch { url, accept, most } => { if !ui_shell.fetch.is_public(url) { return 0 }; let a = big(most); a.push_bytes(std.bytes.of_str(accept)); begin(13, move a, std.bytes.of_str(url)) }

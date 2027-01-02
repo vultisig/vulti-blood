@@ -29,5 +29,5 @@ target=; [ "${ARCH:-amd64}" != arm64 ] || target="--target linux-arm64"
 vb_root=$root; . "$root/release/lib.sh"
 if vb_release; then cat "$root/blood/ui_app/in_release/no_switches.c" >> "$src/relay/no_dumps_linux.c"; fi
 # Small rather than fast: they pass messages on.
-blood build mcp.main $target --release --opt z -o "$out/vulti-mcp"
-blood build native_host.main $target --release --opt z -o "$out/vulti-native-host"
+blood build mcp.main $target --release ${VB_PACKAGED:+--strip-blame} --opt z -o "$out/vulti-mcp"
+blood build native_host.main $target --release ${VB_PACKAGED:+--strip-blame} --opt z -o "$out/vulti-native-host"

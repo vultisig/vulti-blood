@@ -387,6 +387,17 @@ static void bring_window(void) {
     if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
     SetForegroundWindow(w);
 }
+// For a question that waits minutes, with another program in front (Main.kt of the released app). Windows gives the keyboard only to a program that the person
+// just used, so the window goes above all others for a moment first: it is seen in any case, and the task bar's button blinks where the keyboard stays.
+void vw_to_front(void) {
+    const UINT stays = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    HWND w = main_window(true);
+    if (!w) return;
+    if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
+    SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0, stays);
+    SetForegroundWindow(w);
+    SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, stays);
+}
 static volatile LONG g_waits_for_sight;
 static DWORD WINAPI wait_for_sight(LPVOID bell) {
     while (vw_hidden()) Sleep(500);

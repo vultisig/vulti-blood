@@ -1,0 +1,20 @@
+/// The window comes to the front for what waits minutes for an answer, as the released app's does (`raise` in DesktopModel.kt). Each occasion is in the test of
+/// what it is about: a member's ask in asks_tests, a bot's in d_bots_tests, an agent's in d_agent_tests, a browser's code in d_work_tests; an SSH ask and a
+/// browser's Save are none.
+namespace app.front_tests
+
+/// Whether it is to come since this was asked last.
+pub fn raised(mut s: app.App) -> bool { std.mem.replace(mut s.system.forward, false) }
+
+test "the system is asked once to bring the window to the front, and not again before the next question" {
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { app.host.Told(table) } {
+        let s = app.App.new(app.words.Words.english())
+        for (due, all) in [(false, ""), (true, "to front"), (false, "to front"), (true, "to front, to front")] {
+            if due { s.system.forward = true }
+            app.system.come_forward(mut s)
+            assert std.sync.Shared.with_mutex<app.host.Table, str>(table, |mut t: app.host.Table| std.text.join(t.asked, ", ")) == all && !s.system.forward
+        }
+    }
+}

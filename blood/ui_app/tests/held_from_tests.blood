@@ -212,6 +212,86 @@ fn laid(t: app.backup_tests.Stage, site: str, user: str, password: str, who: str
     went is .Ok(_)
 }
 
+test "a member's passkey is not taken, whatever is shared; a login that comes with it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        let ant = app.share_tests.id_of(t, "ant.example")
+        let at: u64 = 110
+        for all in [false, true] {
+            let s = app.shares.state(t.w.s.open)
+            s.all = all
+            assert turned(mut t, s, at)
+            let before = t.w.s.open.contents.entries.len()
+            let site = "key$at.example"
+            let save = edit(t, ant, T0 + at, |mut x| {
+                x.edit_of = .None
+                x.host = site.clone()
+                x.password = ""
+                x.passkey = .Some(vault.entry.Passkey { rp_id: site.clone(), credential_id: [1, 2, 3, 4], user_handle: [5, 6], user_name: "ada", user_display_name: "Ada", private_key: [7, 8, 9], created_at: T0 })
+            })
+            let login = edit(t, ant, T0 + at, |mut x| { x.edit_of = .None; x.host = "login$at.example" })
+            assert !save.is_empty() && !login.is_empty()
+            let _ = app.share_host_tests.again(mut t, mut e, at, [save, login])
+            assert app.share_tests.id_of(t, site).is_empty() && !app.share_tests.id_of(t, "login$at.example").is_empty()
+            assert t.w.s.open.contents.entries.len() == before + 1 && t.w.s.open.contents.pending.is_empty()
+            at += 20
+        }
+        assert app.share_host_tests.events(t, "saves_taken", "Eve's phone") == 2
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+fn turned(mut t: app.backup_tests.Stage, s: mac.sharing.State, at: u64) -> bool needs { key_shares.Vc, std.tasks.Tasks } {
+    let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { app.shares.change(mut t.w.s.open, s, T0 + at)? } }
+    t.w.s.fill()
+    went is .Ok(_)
+}
+
+test "what other devices carried goes by the member it is of: each by its own choice, one that is not known yet by the default, and one that is a member no more not at all" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        let (ant, zebra) = (app.share_tests.id_of(t, "ant.example"), app.share_tests.id_of(t, "zebra.example"))
+        // Bob has a choice of his own, with one login in it. Carl was a member and is none.
+        assert app.share_tests.join(mut t, [app.share_tests.member("b2b2", "Bob's phone"), app.share_tests.member("c3c3", "Carl's phone")])
+        let s = app.shares.state(t.w.s.open)
+        s.members.retain { m => m.id != "c3c3" }
+        let bob = s.place("b2b2") ?? 9
+        s.members[bob].own = true
+        s.members[bob].own_ids = [ant.clone()]
+        assert turned(mut t, s, 105)
+        for x in [("eve.example", "ada", "a1a1"), ("bob.example", "ada", "b2b2"), ("carl.example", "ada", "c3c3"), ("new.example", "ada", "d4d4"), ("zebra.example", "ada", "b2b2")] { assert carried(t, x.0, x.1, x.2) }
+        t.w.s.todo.push(.Sharing { work: .Take })
+        for n in 0..8u64 { t.turn(130 + n) }
+        for host in ["eve.example", "bob.example", "new.example"] { assert !app.share_tests.id_of(t, host).is_empty() }
+        assert app.share_tests.id_of(t, "carl.example").is_empty()
+        // What each made is shared with that one; of somebody not known, and of one with no choice of their own, by the default.
+        let now = app.shares.state(t.w.s.open)
+        let his = now.members[now.place("b2b2") ?? 9].own_ids.clone()
+        let bobs = app.share_tests.id_of(t, "bob.example")
+        assert his.contains(bobs) && his.len() == 2 && !now.ids.contains(bobs)
+        assert now.ids.len() == 2 && now.ids.contains(app.share_tests.id_of(t, "eve.example")) && now.ids.contains(app.share_tests.id_of(t, "new.example"))
+        // A change of what is not shared with Bob waits, and it is known to be his.
+        assert t.w.s.open.contents.pending.len() == 1 && t.w.s.open.contents.pending[0].host == "zebra.example" && !his.contains(zebra)
+        assert app.share_host_tests.from_of(t, t.w.s.open.contents.pending[0].record) == .Member { id: "b2b2", name: "Bob's phone" }
+        for x in [("saves_taken", "Eve's phone"), ("saves_taken", "Bob's phone"), ("saves_taken", ""), ("saves_held", "Bob's phone")] { assert app.share_host_tests.events(t, x.0, x.1) == 1 }
+        // All of it is settled: nothing waits here any more, his neither.
+        provide { app.device.Memory(t.f) } { assert app.inbox.waiting() == 0 }
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+fn carried(t: app.backup_tests.Stage, site: str, user: str, who: str) -> bool needs { key_shares.Vc, std.sys.Random } {
+    let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
+        let n = app.inbox.add_at("main", app.core_tests.login(site, user, "Test-1!carried", "", T0 + 60)?, app.device.Keys.public(), T0 + 60)?
+        let _ = app.device.Disk.write("${n.1}.meta", std.bytes.of_str("{\"carried\":true,\"member\":\"$who\"}"))
+    } }
+    went is .Ok(_)
+}
+
 test "a member's save shares a login that is new with them, and no other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k5 = app.core_tests.soft_of(5)?

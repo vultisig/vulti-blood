@@ -107,7 +107,36 @@ fn behind() -> u8 {
         let _ = n.poll(9000)
         if !n.is_late(1) { return 22 }
     }
+    narrow()
+}
+
+/// A narrow line beside a second way: what was waited for so far is waited for again, and what is under way does not go twice. When nothing more arrives it is late after all.
+fn narrow() -> u8 {
+    let id: [u8; 16] = [1; 16]
+    let l = ways.open(id, [5], ways.Rules { standing: false }, 1000)
+    if !l.join(1, .Relay, id, [5], 1000) { return 23 }
+    l.moved(1, 100, 1000)
+    answered(mut l, 1000)
+    if !l.receive(1, words(.Answer, 1, 0, []), 1100) || l.post([7u8; 80_000], 1200).is_none() { return 24 }
+    for t in 0..8u64 {
+        answered(mut l, 1200 + t * 700)
+        l.moved(1, 200 + t, 1300 + t * 700)
+    }
+    if !l.join(2, .Relay, id, [5], 6300) { return 27 }
+    answered(mut l, 6300)
+    // Once as long as 1.2 s, as when what the other side says stands before its word.
+    answered(mut l, 6900)
+    l.moved(1, 300, 7400)
+    answered(mut l, 9000)
+    if l.is_late(1) || l.way() != .Some(1) { return 25 }
+    answered(mut l, 9900)
+    if !l.is_late(1) || l.way() != .Some(2) { return 26 }
     0
+}
+
+/// What is due, and the second way answers what it is asked.
+fn answered(mut l: ways.Link, now: u64) {
+    for a in l.poll(now) { if a is .Send { way: 2, frame } { if ways.read(frame) is .Some(h) { if h.word is .Question { let _ = l.receive(2, words(.Answer, h.no, 0, []), now) } } } }
 }
 
 fn first(link: [u8; 16]) -> Vec<u8> { ways.write(ways.Head { word: .Message, link, no: 1, got: 0 }, [1, 2, 3]) }

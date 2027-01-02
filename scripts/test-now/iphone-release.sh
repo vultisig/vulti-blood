@@ -73,11 +73,13 @@ codesign --verify --deep --strict "$app" || die "the signature does not hold"
 python3 -B "$root/ios/lab/watch-signed.py" app "$app" ${OLD:+--old "$OLD"} || die "NOT TO BE INSTALLED: $app"
 # What 26.9's watch app was written by others is said in the iPhone's app: the released app's own list, as it is at the tag.
 git -C "$clone" show "$TAG:site/licences.txt" | cmp -s - "$app/licences-watch.txt" || die "NOT TO BE INSTALLED: the iPhone app has no list of whose work is in the watch app"
+[ "$kind" != release ] || python3 -B "$root/checks/iphone_icon.py" app "$app" || die "NOT TO BE INSTALLED: under the released name it has not the released icon"
 # The watch app's own: id, companion, name, version, both processors, 26.9's core alone, the one key service. On a copy without its signature: a development one names a team and a debugger.
 mkdir "$at/look"; cp -R "$app"/Watch/*.app "$at/look/"; for w in "$at"/look/*.app; do codesign --remove-signature "$w"; rm -rf "$w/embedded.mobileprovision" "$w/_CodeSignature"; done
 python3 -B "$root/release/check.py" watch-released "$at/look" || die "NOT TO BE INSTALLED: its watch app is not as it should be"
 python3 -B "$root/scripts/test-now/setup-codes.py" iphone "$app" || die "iOS would not offer it for setting up 2FA codes"
 python3 -B "$root/apple-store/privacy.py" check "$app"
+python3 -B "$root/ios/lab/stripped.py" "$app" || die "NOT TO BE INSTALLED: the app was not linked as ios/link-flags says"
 cat <<Y
 
 commit   $(git -C "$root" rev-parse HEAD), the app of $(git -C "$root" rev-parse "$PROGRAM")

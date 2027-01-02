@@ -225,7 +225,7 @@ fn answers(s: App, mut v: ui.View<Msg>, yes: (str, bool, Msg), no: (str, Msg), c
 // ----------------------------------------------------------------- sheets
 
 fn ask_csv(s: App) -> AskBox {
-    AskBox { title: s.t("Export every password in plain text?"), text: s.t("The CSV is not encrypted: anyone who gets the file can read every password in it. Delete it as soon as the other app has imported it."), go: "Export CSV", on: true, msg: .Sharing { msg: .Csv } }
+    AskBox { title: s.t("Export every password in plain text?"), text: s.t("Anyone with the file can read them. Delete it once it's imported."), go: "Export CSV", on: true, msg: .Sharing { msg: .Csv } }
 }
 
 fn ask_csv_saved(s: App) -> AskBox {

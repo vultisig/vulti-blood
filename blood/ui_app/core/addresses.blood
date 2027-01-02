@@ -133,10 +133,20 @@ pub fn heard(mut s: app.App, id: u8, m: app.link.In) needs { app.device.Disk, ke
     if open { into_vault(mut s.open.stored, b); app.sharing.again(mut s, .None) } else { put_beside(b) }
 }
 
+/// The same into `b` alone. True: something is new.
+pub fn Book.heard(mut b: Book, id: u8, m: app.link.In, me: u8, roster: [(u8, Vec<u8>)], now: u64) -> bool {
+    if id == me { return false }
+    let new = b.set(id, m.maybe("tc") ?? "", app.beside.number(m, "tc_at"), now)
+    b.hear(read(m), me, roster) || new
+}
+
 /// What this device says of itself and the others, in its first message to `to`.
 pub fn say(s: app.App, mut m: app.link.Out, to: u8) needs { app.device.Disk, app.link.Link } {
-    if app.link.Link.address() is .Some(a) { if is_address(a) { m.text("tc", a) } }
     let b = if s.open.there() { of_vault(s.open.stored) } else { beside() }
+    b.say(mut m, to)
+}
+pub fn Book.say(b: Book, mut m: app.link.Out, to: u8) needs { app.link.Link } {
+    if app.link.Link.address() is .Some(a) { if is_address(a) { m.text("tc", a) } }
     let (tcs, at) = b.fields(to)
     if tcs != "{}" { m.raw("tcs", std.bytes.of_str(tcs)) }
     if at is .Some(t) { m.raw("tcs_at", std.bytes.of_str(t)) }

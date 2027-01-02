@@ -490,6 +490,17 @@ pub fn Net.acked(_n: Net, conn: u64) -> u64 needs { std.sys.Clock } {
     c.done()
     r
 }
+/// And how many of the other side's have come, those behind a gap too, which nobody can read yet: after a loss on a full line that is all there is for a minute.
+pub fn Net.brought(_n: Net, conn: u64) -> u64 needs { std.sys.Clock } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return 0 }
+    let r = c.p.with_mutex({ mut s =>
+        let all = 0u64
+        for i in s.items { if i.serial == c.serial { if i.conn is .Some(id) { for n in s.node { all = n.brought(id) } } } }
+        all
+    })
+    c.done()
+    r
+}
 
 /// The program knows by its own protocol that the other end of `conn` is this library, and not Go's: it is offered more room at a time.
 pub fn Net.ours(_n: Net, conn: u64) needs { std.sys.Clock } {
