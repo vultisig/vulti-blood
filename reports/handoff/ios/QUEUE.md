@@ -955,6 +955,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 208. **THE HANG, two steps to try: `87682d547`, `vulti-wip/watch-first-call`.** Step 1 in it (`a67913577`): only our own notice is taken back, by its number, and waited for; each background task is given back once, after 5 s at the latest; the button's handler ends at once; a notice goes at its end. Step 2: two constants at the top of `watch/notice/Called.swift`: `later` (seconds of the trigger) and `handsBackFirst`. Always with a touch of the watch before, as that brings it: (0, false) first, six rounds; if it hangs, (1, false), then (0, true), six each; stop at the first that is six of six, then ten with it. Your plain app woken behind first, if it isn't through: if that hangs too, say so, it is watchOS and we only need the way round. If none cures it: the last try is a wake without WatchModel.
 
+209. **For after the hang:** 27.18's one tree is `vulti-wip/watch-all` `b0ee4685a`; `name_left`, `name_back`, `name_dark` and `by_body()` for the iPhone's shell go on it. The hang itself goes on on `watch-first-call`. If it is cured, the iPhone and Apple Watch get a quick release of their own, without waiting for the page.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

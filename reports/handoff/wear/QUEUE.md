@@ -385,4 +385,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 128. **RELEASE 27.17 53a1837c1e8b8167919ada2e11b4ee2c8824cdb8** for the Pixel and Galaxy Watch (and the Mac). Whole suite 1,332 of 1,332, your ten of ten. Installed over, never uninstalled; a fresh backup first, kept outside the phone.
 
+129. **27.18's ONE HASH is there: `vulti-wip/watch-all` `b0ee4685a`,** with secure now: one notice and one number, `wear-27-18`, the cases, the offer, "shown", no press (the phone's half, off), watches that stay, the Apple Watch's mends. Lay the page and `by_body()` on it, and the no-press of the watch on its `wear/wake.patch`: one port, this is the base.
+
 ## Done
