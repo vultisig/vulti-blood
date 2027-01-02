@@ -22,12 +22,15 @@ const WATCH_RANGED: i32 = 23
 /// The time of the last `Wait` is there.
 const WATCH_TIME: i32 = 24
 /// What this phone's radio saw of the nearby check, for the page alone; the watch decides. `[1, cm, little endian, 2 bytes]`: a distance; `[2]`: Nearby
-/// Interaction is not allowed; `[3]`: Bluetooth is off, or not allowed.
+/// Interaction is not allowed; `[3]`: Bluetooth is off, or not allowed. `[4]`: the notice has reached the watch.
 const WATCH_SAW: i32 = 28
 /// `SystemLink.maxMessage`
 const WATCH_MOST: u64 = 60000
 /// How often the files say who the co-signers are while a session may be open (ms).
 const WATCH_LOOK: u64 = 1000
+/// Notices for presses of Unlock: so many in so long (security's word, 2 January 2027).
+const NOTICES: u64 = 3
+const NOTICE_TIME: u64 = 600000
 /// How many nearby checks may wait for iOS's token.
 const WATCH_ASKS: u64 = 8
 
@@ -52,6 +55,7 @@ struct Watch {
     asks: Vec<(u32, str)> = [], asked: u32 = 0
     /// `WATCH_SAW` of the last check: what, and how far (cm).
     saw: u8 = 0, far: u64 = 0
+    laps: Laps = Laps {}
     /// Those that stopped being co-signers of a vault that was not in front.
     gone: Vec<(Vec<u8>, Vec<str>)> = [], changed: bool = false
     /// The vault in front has a live co-signer.
@@ -70,6 +74,8 @@ struct Watch {
     call: u64 = 0
     /// Android: this app came to the front (`fresh`), and was locked: the watch is called before Unlock is pressed (`greets`), when: `greeted`. 0: never yet.
     fresh: bool = true, greets: bool = false, greeted: u64 = 0
+    /// The notices that presses of Unlock gave the watch of late, by the time of each: three in ten minutes, and then none until the first is older than that.
+    notices: Vec<u64> = []
     /// Android: for the phone's own log, so that the seconds can be read: 1 Unlock was pressed, 2 the watch answered. Nothing else is ever in it.
     notes: Vec<u8> = []
     /// It came to that call, and its session is made until then.
@@ -123,7 +129,7 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
                 w.asks.retain { a => a.0 != n }
             }
             WATCH_TIME => w.armed = 0
-            WATCH_SAW => if bytes.len() == 3 && bytes[0] == 1 { w.saw = 1; w.far = bytes[1].to_u64() + bytes[2].to_u64() * 256 } else if bytes.len() == 1 && (bytes[0] == 2 || bytes[0] == 3) { w.saw = bytes[0] }
+            WATCH_SAW => if bytes.len() == 3 && bytes[0] == 1 { w.saw = 1; w.far = bytes[1].to_u64() + bytes[2].to_u64() * 256 } else if bytes.len() == 1 && (bytes[0] == 2 || bytes[0] == 3) { w.saw = bytes[0] } else if bytes.len() == 1 && bytes[0] == 4 && w.laps.press != 0 { once(mut w.laps.woken, now) }
             _ => ()
         }
     }
@@ -133,6 +139,8 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
 fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let on = w.reachable && visible
     if on == w.here && !again { return }
+    // This app was left: what it asked is over, and the watch's notice goes.
+    if !visible && w.here && !w.phone.is_empty() { w.phone[0].press_over() }
     // Coming to the front, the vault first: the session is for the one in front.
     if on && !w.here { w.look() }
     // Once its link is there nobody has to be called: not again either when it goes.
@@ -199,9 +207,10 @@ fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u6
             .Left { pin, marks, .. } => { if w.gone.len() < 16 { w.gone.push((pin, marks)) }; went = true }
             // The watch says it whenever it likes; it means something only while one is being added.
             .Declined => if !w.phone[0].adding.is_empty() { w.news.push(.Declined) }
-            other => w.news.push(move other)
+            other => { if other is .Unlocked { .. } && w.laps.press != 0 { once(mut w.laps.answer, now) }; w.news.push(move other) }
         }
     }
+    w.lap()
     if went { w.look() }
     while w.phone[0].next_message() is .Some(m) { w.does.push(.Say { bytes: m }) }
     std.mem.replace(mut w.changed, false)
@@ -229,6 +238,8 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
 
 /// Whether the screens have something to do now: news, or the time they waited for.
 pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
+/// Whether one more notice may go to the watch.
+fn Watch.may_notice(mut w: Watch, now: u64) -> bool { w.notices.retain { t => now < t + NOTICE_TIME }; w.notices.len() < NOTICES }
 /// Whether the watch is being called.
 pub fn Watch.called(w: Watch) -> bool { w.call != 0 && w.now < w.call && !w.here }
 /// It came when it was called, and there is no session with it yet.

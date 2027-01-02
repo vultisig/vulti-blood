@@ -139,7 +139,8 @@ fn App.rename(mut s: App) fails { app.call.Fault } {
     defer std.text.zeroize(mut typed)
     let name = app.keys.normal(typed) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     defer std.text.zeroize(mut name)
-    s.check_person(s.t("Rename vault"), "", .Rename { name: name.clone() })
+    let counts = s.check_holds(true)
+    s.check_once(s.t("Rename vault"), "", .Rename { name: name.clone() }, counts)
 }
 
 fn App.rename_to(mut s: App, name: str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {

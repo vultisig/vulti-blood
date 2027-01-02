@@ -45,6 +45,8 @@ all	com.vulti.blood.preview	a lab's identifier	android/ui_shell/apk.sh:18
 all	243DQ8379V	a personal team	mac/ui-shell/bundle.sh:32
 reviewed	an experiment	the lab's word for itself	windows/ui_shell/host_win.blood:167; linux/pkg/build.sh:42
 reviewed	test vault	the lab's word for what it opens	ios/ui_shell/build.sh:88; linux/pkg/build.sh:60
+place	test vault	the lab's word for what it opens, where the app is called as the released one	linux/pkg/build.sh; windows/pkg/installer.sh
+place	Test vault	the same at a sentence's beginning	blood/ui_app/screens/d_watch.blood; wear/said.py
 all	get-task-allow	a program a debugger may attach to	(signing)	embedded.provisionprofile: Apple's list of what a development profile allows; what a program has is in its signature (mac.py)
 place	Vulti Blood	another app's name, where the app is called as the released one	blood/ui_app/core/own_name.blood
 place	org.vulti.blood	another app's identifier, where it has the released one's; not counted: org.vulti.blood.mcp and .native-host, how the two helpers are signed	blood/ui_app/core/own_name.blood
@@ -77,3 +79,5 @@ watch,watch-released	smoke: FAILED	the watch's first-call program	watch/Smoke.sw
 watch,watch-released	org.vulti.net	the system log, which a Debug build alone writes to	the released app's Connection.swift (Log)
 watch	uniffi	the Rust core, or the Swift over it, in the place of Blood's	bindings/swift/vulti_ffi.swift of the released app
 watch	/rustc/	the Rust core in the place of Blood's	(any Rust library)
+android,wear	com.google.android.gms	Google Play services, by name (decision 132: in neither app)	reports/decisions.md
+android,wear	com/google/android/gms	the same, as a program names its classes	reports/decisions.md

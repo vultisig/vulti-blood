@@ -1,6 +1,6 @@
 # Third-party notices
 
-This app is an experiment: unaudited. Its own code is under the Apache License 2.0 (the file
+No outside cryptographer has reviewed this app. Its own code is under the Apache License 2.0 (the file
 `LICENSE`). This file names the work of others that an app, extension, installer or the web page holds, or that
 its parts were written from, with each one's licence; the licences' words are at the end. The copy inside a
 build has the rows of that build alone, and that build is compared with them.

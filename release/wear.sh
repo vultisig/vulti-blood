@@ -6,6 +6,12 @@
 # A release build stops without them: many watches are 32-bit. A rehearsal without them has the 64-bit half alone, and says so.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+# A release's log says nothing of a use. WEAR_LOG_USE=1: it does, for the owner's own watch; never in what takes the released app's place or is called reviewed.
+if [ -n "${WEAR_LOG_USE:-}" ]; then
+    [ "$WEAR_LOG_USE" = 1 ] || vb_die "WEAR_LOG_USE is $WEAR_LOG_USE: 1, or not set"
+    if vb_reviewed || vb_replaces; then vb_die "WEAR_LOG_USE: this build is for other people, its log says nothing of a use"; fi
+    echo "release: WEAR_LOG_USE=1: this watch app's log says when it was used. NOT TO BE PUBLISHED" >&2
+fi
 # 27.8 alone: the Wear app keeps the crash text, as constant time on the code without it has not been run for its two processors. 27.9 takes this line out (and KEEPS of check.py).
 unset VB_PACKAGED
 mkdir -p "${1:?the folder for the packages}"; out=$(cd "$1" && pwd); w=$out/work; rm -rf "$w"; mkdir -p "$w"
@@ -56,8 +62,9 @@ if [ $both = yes ]; then
     echo "blood for armeabi-v7a=$("$BLOOD_ARMV7" --version) sha256=$(sum "$(readlink -f "$BLOOD_ARMV7")") std=$(ls "$BLOOD_ARMV7_STD_STORE/k2-std")" >> "$w/c-compilers"      # for BUILT-WITH
 fi
 # What its pages say of themselves. A test build or a rehearsal: that it is one. A release: that it is an experiment, until the owner says VULTI_REVIEWED=yes
-# after a cryptographer's sign-off (lib.sh, vb_reviewed). Nothing else in the environment takes the warning away.
-WEAR_SAYS=test; if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then WEAR_SAYS=experiment; if vb_reviewed; then WEAR_SAYS=nothing; fi; fi; export WEAR_SAYS
+# after a cryptographer's sign-off (lib.sh, vb_reviewed). In the released app's place its pages say nothing (the owner's order, 2 January 2027; no room there): the notices in the package do, and release/check.py asks for it. Nothing else in the
+# environment takes the warning away.
+WEAR_SAYS=test; if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then WEAR_SAYS=experiment; if vb_replaces || vb_reviewed; then WEAR_SAYS=nothing; fi; fi; export WEAR_SAYS
 code=0; sh "$vb_root/wear/release.sh" --app "$w/app" --pin "$w/pin" --core "arm64-v8a=$w/core" "$@" --id "$id" --label "$label" --version "$VB_VERSION" --code "$VB_BUILD" -o "$w/out" || code=$?
 # 3: built and looked at, but it says NOT FOR PEOPLE. The packages are kept to be looked at; the command still ends red.
 case $code in 0|3) cp "$w/out/watch-unsigned.apk" "$out/"; cp "$w/out/watch-unsigned.aab" "$out/"; cp "$w/out/mapping.txt" "$out/watch-mapping.txt" ;; *) exit "$code" ;; esac
