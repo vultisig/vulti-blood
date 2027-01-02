@@ -38,6 +38,9 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     /// The message under way, by its number; 0: none.
     uint64_t _sent, _open;
     uint64_t _wait;
+    /// The ask that the watch was told of, and its way there; nil: none.
+    NSString *_ask;
+    WCSessionUserInfoTransfer *_asking;
 #if !TARGET_OS_SIMULATOR
     CBPeripheralManager *_peripheral;
     CBUUID *_onAir;
@@ -70,7 +73,7 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     [self state];
 }
 
-- (void)end { _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
+- (void)end { [self callOver]; _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
 - (void)taken { _took = YES; }
 
 - (void)put:(int32_t)what bytes:(NSData *)bytes {
@@ -141,6 +144,24 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 - (void)wait:(uint64_t)ms {
     uint64_t n = ++_wait;
     after((double)ms / 1000, ^{ if (self->_wait == n) [self put:WatchTime bytes:NSData.data]; });
+}
+
+/// The watch app is closed: messages reach it only while it is in front. A transfer wakes it, and it shows a notice (watch/notice/PhoneAsk.swift has the words of
+/// this). Not sealed: so a number of its own, what for, and the time. It allows nothing; what the watch gives, it gives in the session, once it was tapped.
+- (void)call:(BOOL)code {
+    WCSession *s = WCSession.defaultSession;
+    [self callOver];
+    if (s.activationState != WCSessionActivationStateActivated || !s.isPaired || !s.isWatchAppInstalled) return;
+    _ask = NSUUID.UUID.UUIDString;
+    _asking = [s transferUserInfo:@{ @"t": @"asks", @"id": _ask, @"for": code ? @"code" : @"unlock", @"at": @(NSDate.date.timeIntervalSince1970) }];
+}
+/// Answered, given up, or its time is over. One that never left is taken back, and the watch hears of neither.
+- (void)callOver {
+    if (!_ask) return;
+    if (_asking.isTransferring) [_asking cancel];
+    else [WCSession.defaultSession transferUserInfo:@{ @"t": @"over", @"id": _ask }];
+    _ask = nil;
+    _asking = nil;
 }
 
 // iOS calls these on a queue of its own, one at a time: the order holds on the main thread.
@@ -233,4 +254,6 @@ static void later(const uint8_t *bytes, size_t n, void (^then)(NSData *)) {
 void vulti_ios_watch_say(const uint8_t *bytes, size_t n) { later(bytes, n, ^(NSData *m) { [VBWatch.one say:m]; }); }
 void vulti_ios_watch_advertise(const uint8_t *token, size_t n) { if (n == 16) later(token, n, ^(NSData *t) { [VBWatch.one advertise:t]; }); }
 void vulti_ios_watch_range(uint32_t ask, const uint8_t *theirs, size_t n) { later(theirs, n, ^(NSData *t) { [VBWatch.one range:t of:ask]; }); }
+void vulti_ios_watch_call(bool code) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one call:code]; }); }
+void vulti_ios_watch_call_over(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one callOver]; }); }
 void vulti_ios_watch_wait(uint64_t ms) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one wait:ms]; }); }
