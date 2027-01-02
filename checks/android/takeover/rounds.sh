@@ -1,7 +1,7 @@
 #!/bin/bash
 # rounds.sh FOLDER     26.9 makes two vaults, ours opens both over it and adds a login, 26.9 opens both again, ours once more. 26.9's preferences stay byte for byte.
 set -uo pipefail; . "$(dirname "$0")/lib.sh"; ready
-say "26.9: two vaults"; a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; preferences
+say "26.9: two vaults"; a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; [ $bad = 0 ] || { say "26.9 itself could not make or open its vaults here: ours was never started, nothing is said of it"; exit 1; }; preferences
 sh_ "settings put secure autofill_service $P/com.vulti.app.VultiAutofillService; settings put secure credential_service $P/com.vulti.app.VultiCredentialService"
 same() { # what has to be as it was before ours came, $1: after what
     cmp -s "$S/chosen-a" "$S/chosen-b" || wrong "$1: Android's choice of who fills changed: $(gone chosen-b chosen-a)"

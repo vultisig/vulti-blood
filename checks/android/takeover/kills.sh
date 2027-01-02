@@ -2,7 +2,7 @@
 # kills.sh FOLDER     ours starts for the FIRST time over 26.9 and is killed, sooner and later: before each start the app's folder is put back as 26.9 left it. No file of
 # 26.9's may change or go (main.roster is either the old one or the one a whole start makes), no key take another's place. Then ours opens the vaults, and 26.9 after it.
 set -uo pipefail; . "$(dirname "$0")/lib.sh"; ready; B=/data/local/tmp/before
-a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; preferences; put ours; local_only; store files-0; theirs files-0; prefs prefs-0; keys keys-0; open_
+a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; [ $bad = 0 ] || { say "26.9 itself could not make or open its vaults here: ours was never started, nothing is said of it"; exit 1; }; preferences; put ours; local_only; store files-0; theirs files-0; prefs prefs-0; keys keys-0; open_
 sh_ "am force-stop $P; rm -rf $B; mkdir $B; cp -a $R/. $B/; sync"; back() { sh_ "am force-stop $P; find $R -mindepth 1 -maxdepth 1 -exec rm -rf {} +; cp -a $B/. $R/; restorecon -R $R; sync"; }
 look() { store files-k; prefs prefs-k; keys keys-k; }; rosters() { grep '/main.roster$' "$S/$1" | cut -c1-12 | tr '\n' ' '; }
 back; store files-k; cmp "$S/files-0" "$S/files-k" || { echo "the folder does not come back as it was"; exit 1; }

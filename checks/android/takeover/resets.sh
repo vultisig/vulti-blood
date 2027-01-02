@@ -36,7 +36,7 @@ for _ in range(12):   # a caret that blinks keeps the screen from being quiet: a
 P
 }
 export ADB
-a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; preferences; listen
+a uninstall $P > /dev/null 2>&1; T=300 a install "$W/maker.apk" | tail -1; maker make 2 made; maker check 2 check-0; [ $bad = 0 ] || { say "26.9 itself could not make or open its vaults here: ours was never started, nothing is said of it"; exit 1; }; preferences; listen
 case $mode in
 later)
     put ours; local_only; ours_opens 0 'first test vault'; ours_opens 1 'second test vault'; ours_opens 0 'first test vault'; sh_ "am force-stop $P; sync"; sleep 3; store files-0; theirs files-0; prefs prefs-0; keyrows keys-0
