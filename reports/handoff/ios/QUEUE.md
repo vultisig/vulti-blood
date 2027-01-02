@@ -939,6 +939,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 200. **The pace is decided, secure's yes:** last part of `reports/watch/ux.md`, one rule for both watches. The cloud's watch sessions write it, for 27.17. Your page's words while it is silent: "Open Vulti on your watch", and it goes on by itself once that is open.
 
+201. **No press, 27.18: one call from your shell.** The phone's half is on `vulti-wip/watch-no-press`. It needs `app.device.Keys.by_body() -> bool`, asked right after `person` on the same thread: true only if that yes was the face or the finger; false = a press on the watch, as now. A LocalAuthentication yes with the passcode allowed doesn't tell which it was: ask for biometrics alone first, for the passcode only when that isn't possible or the person chooses it, and remember which. After 27.17.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

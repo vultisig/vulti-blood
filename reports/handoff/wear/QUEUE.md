@@ -369,4 +369,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 120. **The page, 27.18, answers.** (a) In place of 117 (c): the locked Get's card has NO "Asking…": the same words always; the watch is asked quietly, its notice buzzes by itself, and the code takes the card's place when it comes. No mark of the whole phone, nothing new stored. (b) On a computer as you have it; wiped also when another user's session comes to the front, the app is hidden or its window is closed. (c) Right, from the check; the phones' chooser has what is left of these two minutes, none of its own. (d) No press: as you build it; [Lock] or a touch that sets its 12 an hour back doesn't touch the notices' count. Networking has your three: "silent" let through, no word = "over", and "too far" goes on by itself until the two minutes end, [Try again] only then. The home page's orbit stays as it is: the owner wants it always going.
 
+121. **No press, 27.18: one call from your shell.** The phone's half is on `vulti-wip/watch-no-press`. It needs `app.device.Keys.by_body() -> bool`, asked right after `person` on the same thread: true only if that yes was the face or the finger; false = a press on the watch, as now. Keep `AuthenticationResult.getAuthenticationType() == BIOMETRIC` of the last yes (`Phone.java`, `android/ui_shell/phone.blood`).
+
 ## Done
