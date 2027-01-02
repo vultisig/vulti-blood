@@ -455,14 +455,14 @@ test "one packet in a thousand gets lost on a direct way: a file is there in sec
 }
 
 /// By a relay whose line takes `rate` bytes a second, 100 ms away.
-fn slow(rate: u64, size: u64) -> tcp6.sim.Narrow {
+fn slow(rate: u64, size: u64, who: u64) -> tcp6.sim.Narrow {
     let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps: true, begins: 55, together: 64 << 20 }
-    provide { std.sys.Random.Fixed } { try { tcp6.sim.narrow(rate, 100, size, o)? } catch { std.os.Errno { .. } => tcp6.sim.Narrow { ok: false, ms: 0, bytes: 0, back: 0, stood: 0, word: 0 } } }
+    provide { std.sys.Random.Fixed } { try { tcp6.sim.narrow(rate, 100, size, who, o)? } catch { std.os.Errno { .. } => tcp6.sim.Narrow { ok: false, ms: 0, bytes: 0, back: 0, stood: 0, word: 0 } } }
 }
 
 test "a narrow line: what we say does not stand in it for long, so that another's word gets through, for minutes on end; and it takes no longer for it, nor goes twice" {
     for (rate, size, word) in [(8000u64, 2_000_000u64, 2500u64), (20_000, 2_000_000, 1500)] {
-        let n = slow(rate, size)
+        let n = slow(rate, size, 3)
         assert n.ok && n.word <= word
         assert n.ms <= size * 1000 / rate * 108 / 100
         assert n.bytes <= size * 108 / 100
@@ -470,6 +470,6 @@ test "a narrow line: what we say does not stand in it for long, so that another'
 }
 
 test "a line that is wide enough is filled as before" {
-    let n = slow(1_000_000, 4_000_000)
+    let n = slow(1_000_000, 4_000_000, 3)
     assert n.ok && n.word <= 250
 }

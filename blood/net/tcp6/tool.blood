@@ -24,9 +24,9 @@ pub fn main() -> u8 {
                 std.sys.Stdio.write_out("$done\n")?
                 return if done.ok { 0 } else { 1 }
             }
-            if a.len() == 4 && a[0] == "narrow" {
+            if a.len() == 5 && a[0] == "narrow" {
                 let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps: true, begins: 55, together: 64 << 20 }
-                let r = provide { std.sys.Random.Fixed } { tcp6.sim.narrow(n[0], n[1], n[2], o)? }
+                let r = provide { std.sys.Random.Fixed } { tcp6.sim.narrow(n[0], n[1], n[2], n[3], o)? }
                 std.sys.Stdio.write_out("$r\n")?
                 return if r.ok { 0 } else { 1 }
             }
