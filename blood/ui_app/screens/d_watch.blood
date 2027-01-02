@@ -437,7 +437,7 @@ fn watch_asked(mut s: app.App) -> bool needs { app.device.Keys, app.link.Link, k
     s.system.wrist.declined = false
     s.system.wrist.unfound = false
     seek_over(mut s)
-    let away = s.words.os == .Ios && !s.system.watch.here && s.system.watch.installed
+    let away = s.words.os == .Ios && !s.system.watch.here && !s.system.watch.connecting && s.system.watch.installed
     if s.system.watch.phone.is_empty() || (!s.system.watch.here && !s.system.watch.connecting && !s.system.watch.called() && !away) { return false }
     let (epoch, now, mark) = (s.flow.stored.epoch()?, watch_now(s), s.system.watch.mark.clone())
     let .Some(who) = s.system.watch.phone[0].can_unlock(epoch) else { return false }
@@ -527,7 +527,7 @@ fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     if !s.system.wrist.later { return }
     let (code, now) = (later_code(s), watch_now(s))
     let page = code || later_scan(s)
-    if s.system.watch.here && page && now >= s.system.wrist.next_ask {
+    if s.system.watch.here && page && !s.system.wrist.declined && now >= s.system.wrist.next_ask {
         s.system.wrist.later = false
         let .Ok(epoch) = (try s.flow.stored.epoch()) else { return }
         let .Some(who) = s.system.watch.phone[0].can_unlock(epoch) else { return }
@@ -803,7 +803,11 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
                 if went is .Err(e) { watch_failed(mut s, e) }
                 return
             }
-            if std.mem.replace(mut s.system.wrist.both, false) && later_code(s) { end_kept(mut s); return }
+            if std.mem.replace(mut s.system.wrist.both, false) {
+                // The last ask of this press came to nothing: that is said where it was looked for.
+                s.system.wrist.unfound = s.system.wrist.asked_before && !s.system.wrist.declined && !s.system.watch.phone[0].no_use
+                if later_code(s) { end_kept(mut s); return }
+            }
             if !s.system.wrist.asking { return }
             s.system.wrist.asking = false
             if s.flow.stored.one_device() { watch_silent(mut s); return }
