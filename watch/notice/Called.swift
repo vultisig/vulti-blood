@@ -4,9 +4,9 @@
 @MainActor
 final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     private static weak var one: Called?
-    private static let helps = "helping", times = "notices", quiet = "noticesOver", last = "notice"
+    private static let helps = "helping", times = "notices", last = "notice", given = "noticeGiven"
     /// A notice was tapped, or the app came to the front, a moment ago: which of the two opened it is known once both could have been said.
-    private var tapped = Date.distantPast, tappedFor: PhoneAsk.Thing?
+    private var tapped = Date.distantPast, tappedFor: PhoneAsk.Press?
     private static let moment = 2.0
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
@@ -15,6 +15,11 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     func applicationDidFinishLaunching() {
         Self.one = self
         UNUserNotificationCenter.current().delegate = self
+        // One button, and it opens the app as the tap does. Apple's double tap of two fingers presses a notice's first such button: no touch of the screen (Series 9, Ultra 2 and later).
+        func one(_ thing: PhoneAsk.Thing, _ title: String) -> UNNotificationCategory {
+            UNNotificationCategory(identifier: thing.rawValue, actions: [UNNotificationAction(identifier: thing.rawValue, title: title, options: [.foreground, .authenticationRequired])], intentIdentifiers: [], options: [])
+        }
+        UNUserNotificationCenter.current().setNotificationCategories([one(.unlock, tr("Unlock")), one(.code, tr("Send code"))])
         // The link is the model's: it is made here, as the system may start the app without its window.
         _ = WatchModel.one
         pending = WCSession.default.observe(\.hasContentPending) { _, _ in Task { @MainActor in Called.one?.finish() } }
@@ -30,18 +35,18 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { yes, _ in Task { @MainActor in if WatchModel.one.silent == yes { WatchModel.one.silent = !yes } } }
     }
 
-    enum Opening { case hand, notice(PhoneAsk.Thing), unsaid }
+    enum Opening { case hand, notice(PhoneAsk.Press), unsaid }
     /// The app comes to the front: who opened it? A notice of the last minute holds it to its thing, whether it was tapped or the app was opened beside it. Where an older one
     /// was never ended, the system's word of a tap is waited for (`WatchModel.tapped`).
     static func opening() -> Opening {
         if let one, let thing = one.tappedFor, Date().timeIntervalSince(one.tapped) < 2 * moment { one.tappedFor = nil; return .notice(thing) }
         guard let r = UserDefaults.standard.dictionary(forKey: last) else { return .hand }
         UserDefaults.standard.removeObject(forKey: last)
-        guard let thing = (r["for"] as? String).flatMap(PhoneAsk.Thing.init), let at = r["at"] as? Double else { return .hand }
+        guard let thing = (r["for"] as? String).flatMap(PhoneAsk.Thing.init), let id = r["id"] as? String, let at = r["at"] as? Double else { return .hand }
         let now = Date().timeIntervalSince1970
-        return at <= now && now - at < 60 ? .notice(thing) : .unsaid
+        return at <= now && now - at < 60 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid
     }
-    private func opened(by thing: PhoneAsk.Thing?) {
+    private func opened(by thing: PhoneAsk.Press?) {
         // For the opening that is still to come; one that has been is told here. A tap counts for one opening alone.
         tapped = Date(); tappedFor = WKApplication.shared().applicationState == .active ? nil : thing
         UserDefaults.standard.removeObject(forKey: Self.last)
@@ -57,9 +62,11 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         }
     }
     private var pace: PhoneAsk.Pace {
-        get { PhoneAsk.Pace(shown: UserDefaults.standard.array(forKey: Self.times) as? [Double] ?? [], quiet: UserDefaults.standard.bool(forKey: Self.quiet)) }
-        set { UserDefaults.standard.set(newValue.shown, forKey: Self.times); UserDefaults.standard.set(newValue.quiet, forKey: Self.quiet) }
+        get { PhoneAsk.Pace(shown: UserDefaults.standard.array(forKey: Self.times) as? [Double] ?? []) }
+        set { UserDefaults.standard.set(newValue.shown, forKey: Self.times) }
     }
+    /// The phone got what it asked for.
+    static func answered() { one?.pace = PhoneAsk.Pace() }
     private func may() -> Bool { var p = pace; defer { pace = p }; return p.takes(Date().timeIntervalSince1970) }
 
     nonisolated static func heard(_ m: [String: Any]) {
@@ -70,14 +77,16 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         let center = UNUserNotificationCenter.current()
         if let over {
             center.removeDeliveredNotifications(withIdentifiers: [over])
+            // A press stays: the phone says this too as the tapped app comes to the front, before its question. It is for that question alone, once, for 30 s.
             if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over { UserDefaults.standard.removeObject(forKey: Self.last) }
         }
-        // In front it answers as always. One that helps nobody has nothing to show.
-        if let ask, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first, may() {
+        // In front it answers as always. One that helps nobody has nothing to show. One ask has one notice: said again it is not given again, for the system lets each wait in turn.
+        if let ask, UserDefaults.standard.string(forKey: Self.given) != ask.id, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first, may() {
             let c = UNMutableNotificationContent()
-            c.title = ask.line(DeviceNames.display(phone)); c.body = tr("Tap to approve"); c.sound = .default
-            c.userInfo = ["for": ask.thing.rawValue]
+            c.title = ask.line(DeviceNames.display(phone)); c.sound = .default
+            c.userInfo = ["for": ask.thing.rawValue]; c.categoryIdentifier = ask.thing.rawValue
             UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970] as [String: Any], forKey: Self.last)
+            UserDefaults.standard.set(ask.id, forKey: Self.given)
             // One at a time.
             center.removeAllDeliveredNotifications()
             giving += 1
@@ -104,7 +113,9 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([]) }
     /// The tap has opened the app, and the app answers the one thing (`Held`).
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
-        let thing = (response.notification.request.content.userInfo["for"] as? String).flatMap(PhoneAsk.Thing.init)
+        let r = response.notification.request, thing = (r.content.userInfo["for"] as? String).flatMap(PhoneAsk.Thing.init).map { PhoneAsk.Press(thing: $0, id: r.identifier) }
+        // The tap and the button, and nothing else: a notice that is wiped away is never a yes, whatever the system may say of it one day.
+        guard [UNNotificationDefaultActionIdentifier, thing?.thing.rawValue].contains(response.actionIdentifier) else { done(); return }
         Task { @MainActor in Called.one?.opened(by: thing) }
         done()
     }

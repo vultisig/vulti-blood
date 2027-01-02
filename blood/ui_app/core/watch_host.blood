@@ -71,6 +71,12 @@ struct Watch {
     call: u64 = 0
     /// Android: this app came to the front (`fresh`), and was locked: the watch is called before Unlock is pressed (`greets`), when: `greeted`. 0: never yet.
     fresh: bool = true, greets: bool = false, greeted: u64 = 0
+    /// The files were read since this app came to the front: until then nobody knows whether a watch helps. And a press that came before that, or before the
+    /// system spoke of a watch: until when it is made good (`call_watch`). 0: none.
+    seen: bool = false, owed: u64 = 0
+    /// An Apple Watch's app that the call only woke can be reached too, for a moment, and answers nothing: the call stands until it is answered, given up or over.
+    /// And whether the system was told of it (`call_turn`).
+    stands: bool = false, rang: bool = false
     /// Android: for the phone's own log, so that the seconds can be read: 1 Unlock was pressed, 2 the watch answered. Nothing else is ever in it.
     notes: Vec<u8> = []
     /// It came to that call, and its session is made until then.
@@ -109,6 +115,7 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
         w.connecting = bytes[0] & 8 != 0
         w.trouble = bytes[0] & 112
         w.phone[0].simulated = bytes[0] & 128 != 0
+        w.phone[0].asleep = w.stands && w.called()
         // Told on each change, as `watchReach` does: what waits for the watch is said again.
         w.stand(visible, true)
         return
@@ -137,7 +144,7 @@ fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk
     // Coming to the front, the vault first: the session is for the one in front.
     if on && !w.here { w.look() }
     // Once its link is there nobody has to be called: not again either when it goes.
-    if on && !w.here && w.call != 0 { w.call = 0; w.came = w.now + 8000; let at = w.came; w.at(at) }
+    if on && !w.here && w.call != 0 && !w.stands { w.call = 0; w.came = w.now + 8000; let at = w.came; w.at(at) }
     w.here = on
     let now = w.now
     provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].active(on, now) } }
@@ -146,6 +153,7 @@ fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk
 /// The vault in front and its live co-signers, from the files that hold them for a locked vault too (`CosignPhone.use`, `keptCosigners`).
 fn Watch.look(mut w: Watch) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     w.look_at = 0
+    w.seen = true
     w.looked = w.now
     // First those that left: they are not offered a session again.
     if !w.gone.is_empty() && w.left() { w.changed = true }
@@ -174,12 +182,16 @@ fn Watch.drop_removed(mut w: Watch) needs { app.device.Disk } {
 /// After every event, and before a frame. `worked`: the app did something, so the files may say another thing. `at`: the clock, in seconds.
 /// True: the co-signers changed, and the page that lists them reads them again.
 fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u64, at: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
-    if !visible { w.fresh = true; w.greets = false }
+    if !visible { w.fresh = true; w.greets = false; w.seen = false; w.owed = 0 }
     if w.phone.is_empty() { return false }
     w.now = now
     w.others = others
     w.clock = at
+    w.phone[0].asleep = w.stands && w.called()
     w.stand(visible, false)
+    // In front: once at any rate, link or none. A closed watch app has no link, and is to be called.
+    if visible && !w.seen { w.look() }
+    if w.owed != 0 && w.callable() { w.moved = true }
     if w.here && worked && w.look_at == 0 { w.look_at = w.looked + WATCH_LOOK }
     // Read without a session too when the app asks for it (`again`): what is asked at an unlock is the vault in front's.
     if w.look_at != 0 && now >= w.look_at { w.look() }
@@ -231,8 +243,28 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
 
 /// Whether the screens have something to do now: news, or the time they waited for.
 pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
+/// A watch is there that could be called.
+fn Watch.callable(w: Watch) -> bool { w.seen && w.any && w.paired && w.installed }
+/// The number of this press's notice, a new one where it has none (iOS).
+pub fn Watch.call_number(mut w: Watch) -> str needs { key_shares.Vc } {
+    if w.phone.is_empty() { return "" }
+    if w.phone[0].call.is_empty() { w.phone[0].call = app.wrist.uuid() }
+    w.phone[0].call.clone()
+}
 /// Whether the watch is being called.
-pub fn Watch.called(w: Watch) -> bool { w.call != 0 && w.now < w.call && !w.here }
+pub fn Watch.called(w: Watch) -> bool { w.call != 0 && w.now < w.call && (!w.here || w.stands) }
+/// It can be asked now: its app is there, or, while it is called by a notice, in front: then it has a session.
+pub fn Watch.ready(w: Watch) -> bool { w.here && (!(w.stands && w.called()) || (!w.phone.is_empty() && w.phone[0].connected().is_some())) }
+/// For the system, once at each change: a call begins, with the number of its notice, or it is over (""). One press has one number, whatever happens meanwhile.
+pub fn Watch.call_turn(mut w: Watch, visible: bool) -> Option<str> needs { key_shares.Vc } {
+    // The app is left: that ends the call, and coming back is no press that would begin another.
+    if !visible { w.call = 0 }
+    let calls = w.called()
+    let anew = calls && !w.phone.is_empty() && w.phone[0].call.is_empty()
+    if calls == w.rang && !anew { return .None }
+    w.rang = calls
+    .Some(if calls { w.call_number() } else { "" })
+}
 /// It came when it was called, and there is no session with it yet.
 pub fn Watch.coming(w: Watch) -> bool { w.here && w.now < w.came && !w.phone.is_empty() && w.phone[0].connected().is_none() }
 /// The screens want to be looked at again at that time.

@@ -166,6 +166,30 @@ test "nothing is said without a watch, a vault or a co-signer, and to a watch ap
     }
 }
 
+test "with the watch's app closed the phone knows whether a watch helps, as soon as it is in front, and again each time it comes back" {
+    provide { std.sys.Host, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("test")?
+        let own = std.sync.Shared.new_mutex<app.device.Soft>(soft(10)?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move own)
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(own) } {
+        let w = Wrist.new(40)?
+        let r = Rig { visible: false }
+        put(folder, "one vault", w.keys.identity, false)
+        tell(mut r, app.WATCH_STATE, state(6))
+        assert !r.w.any && !r.w.seen
+        r.visible = true; r.tick(false)
+        assert r.w.any && r.w.callable() && all(mut r).says.is_empty()
+        put(folder, "one vault", w.keys.identity, true)
+        r.visible = false; r.tick(false)
+        r.visible = true; r.tick(false)
+        assert !r.w.any && !r.w.callable()
+        r.w.wipe()
+        }
+    }
+}
+
 test "a link that breaks before the watch has answered takes its offer along: the next link is offered a session at once, and that one opens" {
     provide { std.sys.Host, key_shares.System } {
         let dir = std.r#test.TempDir.with_prefix("phone")?
