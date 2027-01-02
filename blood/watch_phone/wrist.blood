@@ -247,6 +247,8 @@ pub fn Phone.next_message(mut p: Phone) -> Option<Vec<u8>> {
     p.going = true
     .Some(p.out[0].bytes.clone())
 }
+/// Something is still to be said to the other app, or on its way there.
+pub fn Phone.says(p: Phone) -> bool { !p.out.is_empty() }
 /// The other app has the message, or did not get it.
 pub fn Phone.delivered(mut p: Phone, ok: bool, now: u64) {
     if !p.going || p.out.is_empty() { return }
