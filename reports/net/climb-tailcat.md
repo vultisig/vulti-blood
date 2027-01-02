@@ -143,7 +143,7 @@ of it 490 to 630 KB are changes that the sync says for twenty logins, partly two
 
 ## Back together sooner after everything was away (2 January 2027)
 
-45 s away by tailcat's relay, 100 ms there and back, release switches, 12 pairs at once of which every other one had the new code; a login saved 3 s before the line is back, from its being back to the login on the other device.
+Between two devices of ours; beside a released one only our half can come back sooner, and no gain is claimed there. 45 s away by tailcat's relay, 100 ms there and back, release switches, 12 pairs at once of which every other one had the new code; a login saved 3 s before the line is back, from its being back to the login on the other device.
 
 | | before | after |
 |---|---|---|
