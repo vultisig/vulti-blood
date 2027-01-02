@@ -29,7 +29,9 @@ fn held(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex
 
 fn says(o: app.setup_screens_tests.One, yes: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(o.k, |mut s: app.device.Soft| s.yes = yes) }
 
+/// With no check of a moment ago, which would count for the name too (one_check_tests).
 fn rename(mut o: app.setup_screens_tests.One) {
+    o.w.s.check_over()
     o.w.s.path = []
     o.w.send(.Sharing { msg: .Page { page: .Rename } })
     assert o.w.type_into("New name", "another name") == "" && o.w.type_into("New name again", "another name") == "" && o.w.press("Rename") == ""
