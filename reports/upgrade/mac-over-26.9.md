@@ -93,3 +93,11 @@ A mixed vault has no end by design: both speak one protocol, and Blood leaves ou
 ## Not shown yet
 
 A release build of any kind over a 26.9 store; the real names; another certificate; passkeys across the change; AutoFill, Safari and the browsers after it; the Mac on Blood beside a phone on 26.9; items in the older login keychain. Queue entry 198 is for these.
+
+## Keep an old app as a zip, not as a bundle
+
+A kept copy of an older app has the same identifier as the installed one. macOS finds it even when its folder is named
+otherwise (`.bundlecopy`), lists it under System Settings, "Set Up Codes In", and may open it for a link: an old app beside
+the new one, on the same folders. So: zip the app (`ditto -c -k --keepParent`), look that the zip opens and its signature is
+good when unpacked, then take the bundle away. Taking it off the system's list alone holds only until Spotlight finds it again.
+For the way back: quit the browsers, then Vulti; unpack, put the one app into /Applications, open no other copy.
