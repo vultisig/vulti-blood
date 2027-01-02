@@ -49,3 +49,4 @@ computer shows the watch, quiet: it is added from a phone. This replaces the box
 
 ![phones](released-look/add-device-phone.png)
 ![computers](released-look/add-device-computer.png)
+![German, Japanese, Polish, French](released-look/add-device-languages.png)
