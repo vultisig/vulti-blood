@@ -667,6 +667,8 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     if ev.kind == END { d.selection.clear(); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
+    // A press comes before the frame that follows it, and nothing may have been drawn for minutes: what begins with it (`call_watch`) is timed from now.
+    d.front.s.system.watch.now = std.num.max(d.front.s.system.watch.now, ev.t_ns / 1000000)
     if phone_person(d.front.background, ev) { d.front.touched = ms_of(ev) }
     if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
         phone_find(mut d, text)
