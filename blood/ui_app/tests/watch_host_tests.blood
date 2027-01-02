@@ -286,7 +286,7 @@ test "a session with the device's own identity, one message at a time, and the b
         let w = Wrist.new(40)?
         let r = joined(folder, mut w)?
         // Who it is, as the unlock needs it; and the largest message that WatchConnectivity is given.
-        assert r.w.phone[0].can_unlock(1) == .Some("Ada's Watch") && r.w.phone[0].can_unlock(2).is_none() && r.w.phone[0].most == 60000
+        assert r.w.phone[0].can_unlock(1) && r.w.phone[0].asks(1) == .Some("Ada's Watch") && !r.w.phone[0].can_unlock(2) && r.w.phone[0].asks(2).is_none() && r.w.phone[0].most == 60000
         // "Cancel" on the watch means nothing when none is being added.
         let no = std.bytes.Bytes.new(); no.push_byte(6); no.push_bytes([0u8; 16])
         tell(mut r, app.WATCH_HEARD, no.view_of())

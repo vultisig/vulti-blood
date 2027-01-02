@@ -18,7 +18,7 @@ All it needs of the core is in the Mac library; nothing of key handling, formats
 2. `home(mark, known, now)` when a vault comes to the front, or its live co-signers change. `known`: `app.cosigners.live` of the roster.
 3. After **every** call: while `next_message()` gives one, send it and say `delivered(ok, now)`; it gives none before that. Then every `next_news()`.
 4. `tick(now)` at `due()` (0: no need).
-5. Unlock: `can_unlock(epoch)` names whom to ask, or none; `unlock(..)`, then `Unlocked` or `NoUnlock` within 3 s, then the QR.
+5. Unlock: `can_unlock(epoch)` says whether there is one to ask, `asks(epoch)` names the one that is connected, or none; `unlock(..)`, then `Unlocked` or `NoUnlock` within 3 s, then the QR.
 6. Code: `code(entry, mine, now)`, then `Code` (a frame: read it, wipe it) or `NoCode`, `entry` by `piece_name(mine)` in the roster's `cosign_codes`. With the vault open and after each change: `give_pieces(..)`.
 7. `Left`: the record goes from the home one of its marks names; with no mark, from the only home it helps, else from none (`CosignPhone.left`).
 8. Adding: `add(..)` gives the id and seed. The second member is the emergency key in hand, else an open link, else a scan (`Asking`).

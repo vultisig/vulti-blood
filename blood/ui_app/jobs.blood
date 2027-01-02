@@ -23,6 +23,8 @@ pub enum Job {
     Again
     /// The times alone, after a round that was given up.
     Even
+    /// What opens the main vault, looked at again after Lock (`App.kind_after_lock`).
+    Kind { n: u64 }
     /// A change of the open vault, which is lent (saves.blood). SECRET.
     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
     /// What is left of its first half once the person's own open devices have the change (`Answer.Logged`): the same vault, still lent, is read. SECRET.
@@ -79,6 +81,8 @@ pub enum Answer {
     /// Its key and the name go back: a backup may bring the vault here (group C).
     NoVault { key: u64, name: str }
     Done
+    /// What `App.main_one` and `App.main_coded` are to be; `n`: the last look that was asked for alone counts.
+    Kind { n: u64, one: bool, coded: bool }
     /// A change is in the log and nothing more of it is done: the person's own open devices get it now, and `Job.Read` goes on. SECRET.
     Logged { open: app.session.Open, now: u64, then: Then }
     /// A change is in the log and not on the disk yet: `contents` and its `index`, if `read`, are what the vault holds now. The rest is for the disk. SECRET.
@@ -142,7 +146,7 @@ fn Job.form(j: Job) -> Option<u64> {
     if then is .Form { turn, .. } { .Some(turn) } else { .None }
 }
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } | .Read { .. } => "save", .Write { .. } => "write", .Opens { .. } => "opens", .Agent { .. } => "agent", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Kind { .. } => "kind", .Save { .. } | .Read { .. } => "save", .Write { .. } => "write", .Opens { .. } => "opens", .Agent { .. } => "agent", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
@@ -393,6 +397,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done => (),
+        .Kind { n, one, coded } => if n == s.kind_n { s.main_one = one; s.main_coded = coded }
         // The list that is there stays.
         .Agent { kept } => s.system.ssh.missed = if kept { 0 } else { s.now }
         .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
@@ -420,7 +425,7 @@ fn drop_answer(move a: Answer) {
         .Entered { open, then, .. } | .Opening { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
-        .Done | .Agent { .. } | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
+        .Done | .Agent { .. } | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } | .Kind { .. } => (),
         .Logged { open, .. } => { let o = move open; o.give_back() }
         .Shown { open, contents, frames, index, ready, .. } => { let (o, c, x, r) = (move open, move contents, move frames, move ready); o.give_back(); c.wipe(); x.wipe(); r.wipe(); app.call.end(index) }
         .Saved { .. } => (),
@@ -486,6 +491,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         // What `.Quick` does when nothing changed.
         .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
         .Even => { app.places.even(); .Done }
+        .Kind { n } => { let (one, coded) = app.kind_of_main(); .Kind { n, one, coded } }
         .Quick { work } => try {
             let w = move work
             defer w.wipe()

@@ -5,7 +5,8 @@ typedef NS_ENUM(NSInteger, NIErrorCode) { NIErrorCodeUserDidNotAllow = -5884 };
 typedef NS_ENUM(NSInteger, NINearbyObjectRemovalReason) { NINearbyObjectRemovalReasonTimeout, NINearbyObjectRemovalReasonPeerEnded };
 @protocol NIDeviceCapability <NSObject> @property(nonatomic, readonly) BOOL supportsPreciseDistanceMeasurement; @end
 @interface NIDiscoveryToken : NSObject <NSCopying, NSSecureCoding> @end
-@interface NINearbyObject : NSObject @end
+extern const float NINearbyObjectDistanceNotAvailable;
+@interface NINearbyObject : NSObject @property(nonatomic, readonly) float distance; @end
 @interface NIConfiguration : NSObject <NSCopying> @end
 @interface NINearbyPeerConfiguration : NIConfiguration - (instancetype)initWithPeerToken:(NIDiscoveryToken *)t; @end
 @protocol NISessionDelegate;
@@ -19,6 +20,8 @@ typedef NS_ENUM(NSInteger, NINearbyObjectRemovalReason) { NINearbyObjectRemovalR
 @end
 @protocol NISessionDelegate <NSObject>
 @optional
+- (void)session:(NISession *)s didUpdateNearbyObjects:(NSArray<NINearbyObject *> *)o;
+- (void)sessionSuspensionEnded:(NISession *)s;
 - (void)session:(NISession *)s didRemoveNearbyObjects:(NSArray<NINearbyObject *> *)o withReason:(NINearbyObjectRemovalReason)r;
 - (void)session:(NISession *)s didInvalidateWithError:(NSError *)e;
 @end

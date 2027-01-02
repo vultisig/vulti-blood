@@ -1,4 +1,6 @@
 {
+  "Open Vulti on your new watch": "Otwórz Vulti na nowym zegarku",
+  "Close it on the other one": "Zamknij je na drugim",
   "Add second vault": "Dodaj drugi sejf",
   "Add {0} to {1}": "Dodaj {0} do {1}",
   "Allow notifications in System Settings to receive reminders.": "Zezwól na powiadomienia w Ustawieniach systemowych, aby otrzymywać przypomnienia.",
@@ -209,13 +211,13 @@
   "Pair one in the Watch app first": "Najpierw sparuj zegarek w aplikacji Watch",
   "Open Watch app": "Otwórz aplikację Watch",
   "Searching for your watch…": "Szukanie zegarka…",
+  "Asking your watch": "Wysyłanie prośby do zegarka",
   "In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.": "W aplikacji Watch, w sekcji Dostępne aplikacje, stuknij Zainstaluj obok Vulti. Może być w Aplikacjach.",
   "Pair one in your watch's app first": "Najpierw sparuj zegarek w aplikacji zegarka",
   "On your watch, allow notifications to be asked there": "Zezwól na powiadomienia na zegarku, aby tam otrzymywać pytania",
   "Install it there first if you haven't": "Jeśli Vulti jeszcze tam nie ma, najpierw zainstaluj",
   "Another phone or computer. Holds all your passwords.": "Inny telefon lub komputer. Przechowuje wszystkie twoje hasła.",
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Pomaga odblokować sejf i pobierać kody 2FA, gdy jest blisko. Nigdy nie dostaje haseł.",
-  "Added already": "Już dodany",
   "Add it from your phone": "Dodaj go z telefonu",
   "Replaces a lost device. The lost device can no longer unlock the vault.": "Zastępuje utracone urządzenie. Utracone urządzenie nie będzie już mogło odblokować sejfu.",
   "Your emergency key will stop working.": "Klucz awaryjny przestanie działać.",
@@ -224,5 +226,9 @@
   "Scan your code, or choose the picture key you saved": "Zeskanuj swój kod lub wybierz zapisany klucz w obrazku",
   "SSH keys for two devices will stop working": "Klucze SSH dla dwóch urządzeń przestaną działać",
   "One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key.": "Na jednym z urządzeń jest stara wersja Vulti. Po kontynuowaniu klucze SSH, którymi podpisują dwa urządzenia, na zawsze przestaną działać. Wszystko inne będzie działać dalej. Aby później utworzyć nowe, zaktualizuj Vulti na każdym urządzeniu, a potem utwórz nowy klucz awaryjny.",
-  "No row of this file has a password. If it should have them, export it again.": "Żaden wiersz tego pliku nie zawiera hasła. Jeśli powinny tam być, wyeksportuj go ponownie."
+  "No row of this file has a password. If it should have them, export it again.": "Żaden wiersz tego pliku nie zawiera hasła. Jeśli powinny tam być, wyeksportuj go ponownie.",
+  "No link to your watch": "Brak połączenia z zegarkiem",
+  "Couldn't measure the distance in time": "Nie zmierzono odległości na czas",
+  "Too far: {0}": "Za daleko: {0}",
+  "Nearby Interactions is off for Vulti": "Interakcje w pobliżu są wyłączone dla Vulti"
 }
