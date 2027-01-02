@@ -21,6 +21,6 @@ for d in ${KILLS:-0 0.02 0.04 0.06 0.08 0.1 0.12 0.15 0.18 0.21 0.25 0.3 0.35 0.
 done
 say "$n kills, $early of them before all of its new files were there"; [ $early -ge 5 ] || wrong "too few kills fell into the first start: the times are wrong"
 say "after the last of them, a start that is left alone"; ours_opens 0 'first test vault'; ours_opens 1 'second test vault'; sh_ "am force-stop $P"; keys keys-z; [ -z "$(gone keys-0 keys-z)" ] || wrong "keys are gone: $(gone keys-0 keys-z)"
-say "26.9 over ours"; put maker -d; maker check 2 check-z; lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last))' "$S/$1"; }
+say "26.9 over ours"; put maker -d; maker check 2 check-z; lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last|code|passkey|getkey|file))' "$S/$1"; }
 diff <(lines check-0) <(lines check-z) && say "26.9 finds all as it was: logins, decoys, Get, its own address on the net" || wrong "26.9 finds something else than before"
 [ $bad = 0 ] && say "kills: as expected" || { say "kills: $bad WRONG"; exit 1; }

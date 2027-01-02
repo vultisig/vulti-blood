@@ -61,9 +61,19 @@ ours_opens() { # NUMBER NAME [login]: our app, from its start to the vault's lis
     printf '%s\n' open 'see Unlock 60' "$turn" 'wait 3' "shot $1-locked" 'tap Unlock' 'see Have a code* 30' 'tap Have a code*' 'see Paste 30' 'tap Paste' 'see Passphrase 30' \
         'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' 'see site1* 60' "shot $1-open" list 'shell input swipe 360 1200 360 500 400' 'wait 2' list \
         'shell input swipe 360 1200 360 500 400' 'wait 2' list | walk 2>&1 | masked > "$S/open-$1"; rc=$?
+    if [ $rc = 0 ] && [ "$1" = 0 ]; then # what is no plain login: the code as it stands for now, the passkey's login, the file
+        printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'tap code.example*' 'wait 2' list "shot $1-code" back 'wait 2' 'tap Files' 'see a test file* 20' list "shot $1-files" 'tap Passwords' 'see key.example* 20' | walk > "$S/more-$1" 2>&1 && now=$(sh_ date +%s) &&
+            said=$(python3 - "$S/more-$1" "$now" << 'P'
+import base64, hashlib, hmac, re, struct, sys
+k, now = base64.b32decode("JBSWY3DPEHPK3PXP"), int(sys.argv[2])
+def code(n): d = hmac.new(k, struct.pack(">Q", n), hashlib.sha1).digest(); o = d[-1] & 15; return "%06d" % ((struct.unpack(">I", d[o:o + 4])[0] & 0x7fffffff) % 10**6)
+seen = re.sub(r"(?<=\d)\s(?=\d)", "", open(sys.argv[1]).read()); print("the code is right" if any(code(now // 30 - i) in seen for i in range(4)) else "the code is NOT there")
+P
+) || said="the code, the file or the passkey's login is NOT there"; say "ours, beside the logins: $said; the file and the passkey's login $(grep -q 'see key.example' "$S/more-$1" && echo there || echo looked for)"
+        case $said in *NOT*) wrong "$said"; grep -E '\||FAILED|not there' "$S/more-$1" | sed -E 's/[0-9]{3} ?[0-9]{3}/(digits)/' | tail -40 ;; esac; fi
     if [ $rc = 0 ] && [ "${3:-}" = login ]; then
-        printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'tap Login' 'field Site = after.update.example' 'field Username = zoe' 'field Password = Test-of-ours' "shot $1-form" 'tap Save' 'see after.update.example* 40' "shot $1-saved" list |
+        printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'tap Login' 'field Site = after.update.example' 'field Username = zoe' 'field Password = Test-of-ours' "shot $1-form" 'tap Save' 'see update.example* 40' "shot $1-saved" list |
             walk 2>&1 | masked > "$S/login-$1" || wrong "ours does not add a login"; sed 's/^/    /' "$S/login-$1" | head -90; fi
     owner_goes; [ -n "${keep:-}" ] || sh_ "am force-stop $P"
     [ $rc = 0 ] || { wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
-    say "ours opens the $2: $(grep -oE 'site[0-9]+\.example' "$S/open-$1" | sort -u | wc -l) of its 12 logins seen"; }
+    n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }

@@ -24,7 +24,7 @@ m=android/vault/src/main; cp "$here/Maker.kt.txt" $m/java/com/vulti/app/Maker.kt
 python3 - $m/AndroidManifest.xml << 'P'
 import sys
 p = sys.argv[1]; s = open(p).read(); assert s.count("</application>") == 1
-open(p, "w").write(s.replace("</application>", '<activity android:name=".Maker" android:exported="true" android:theme="@style/Theme.Vulti" />\n    </application>'))
+open(p, "w").write(s.replace("</application>", '<activity android:name=".Maker" android:exported="true" android:taskAffinity="test.maker" android:excludeFromRecents="true" android:theme="@style/Theme.Vulti" />\n    </application>'))
 P
 # The released build's check asks for the phone's own libraries, which an emulator does not need; those for it were just made above.
 (cd android && for i in 1 2 3 4 5 6 7 8 9 10; do ${GRADLE:-./gradlew} --no-daemon -q :vault:assembleDebug -x :vault:checkNativeLibs > "$d/gradle.log" 2>&1 && exit 0; grep -qE '429|Too Many|disabled due to earlier|Could not (find|resolve|GET|HEAD|download)' "$d/gradle.log" || break; sleep 45; done; tail -30 "$d/gradle.log"; exit 1)

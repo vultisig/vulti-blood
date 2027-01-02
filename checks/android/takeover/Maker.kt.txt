@@ -22,7 +22,7 @@ class Maker : androidx.fragment.app.FragmentActivity() {
         val op = intent.getStringExtra("op") ?: "check"; val count = intent.getIntExtra("vaults", 2)
         if (op == "scan") { // as if the scanner had just read the first vault's code: the released app's own screens go on from there
             Controller.get(this).scanned(File(filesDir, "code0.txt").readText())
-            startActivity(android.content.Intent(this, MainActivity::class.java)); finish(); return
+            startActivity(android.content.Intent(this, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return
         }
         kotlin.concurrent.thread {
             try { run(op, count); say("DONE $op") } catch (e: Throwable) { say("FAILED $op: $e"); Log.w("MAKER", e) }
@@ -41,6 +41,12 @@ class Maker : androidx.fragment.app.FragmentActivity() {
                 File(filesDir, "code$i.txt").writeText(setup.qr(pass, names[i]))
                 val s = OneDevice.commit(home.vaults, setup)
                 s.addAll((1..12).map { entry("site$it.example", "user$it-$i", "Test-$it!vault$i") })
+                if (i == 0) { // a login with a code, one with a passkey, and a file
+                    val now = (System.currentTimeMillis() / 1000).toULong()
+                    s.addAll(listOf(entry("code.example", "coder", "Test-code").copy(totp = totpFromSecret("JBSWY3DPEHPK3PXP", "Code", "coder")),
+                        entry("key.example", "keyer", "Test-key").copy(passkey = passkeyCreate("key.example", "a made-up person".toByteArray(), "keyer", "Keyer", now))))
+                    s.addFile("a test file", "made-up.txt", "text/plain", ByteArray(70000) { (it * 7 % 251).toByte() }, "a note to it")
+                }
                 val many = intent.getIntExtra("many", 0)
                 if (many > 0) { val r = java.util.Random(7); val t = (System.currentTimeMillis() / 1000).toULong()
                     (0 until many).chunked(1000).forEach { c -> s.addAll(c.map { Entry(newEntryId(), "big${it % 2000}.example", "person$it", "Pw-${r.nextLong()}!", if (it % 5 == 0) "note $it ".repeat(6) else "", false, t, t, false) }); say("added ${c.last() + 1}") } }
@@ -62,6 +68,7 @@ class Maker : androidx.fragment.app.FragmentActivity() {
                 say("home $i decoy ${d.isDecoy} ${d.contents.entries.count { !it.deleted }}"); d.lock()
                 ask(); home.quick.approved()
                 say("home $i get ${home.quick.find("site3.example").map { it.username + "|" + it.password }}")
+                if (i == 0) { ask(); home.quick.approved(); home.quick.passkeys("key.example", emptyList()).forEach { say("home $i getkey " + pk(it)) } }
             }
         }
     }
@@ -73,9 +80,16 @@ class Maker : androidx.fragment.app.FragmentActivity() {
         val now = TailcatIdentity.fromBytes(files.loadTailcat())!!
         say("net ${sha(now.privateKey.toByteArray())} ${sha(now.presharedKey.toByteArray())} ${sha(now.irohKey!!)}")
     }
+    /** What a passkey is, and the count its next answer gives. */
+    private fun pk(k: Passkey): String { val a = passkeyAssert(k, ByteArray(32)).authenticatorData; return "${k.rpId} ${sha(k.credentialId)} ${sha(k.userHandle)} ${k.userName} key ${sha(k.privateKey)} count ${hex(a.copyOfRange(33, 37))}" }
     private fun show(i: Int, s: VaultSession) {
         val all = s.contents.entries.filter { !it.deleted && it.file == null && it.item == null }.map { it.host + "|" + it.username + "|" + it.password }.sorted()
         say("home $i vault ${sha(s.vaultBytes)} logins ${all.size} ${sha(all.joinToString("\n").toByteArray())} decoy ${s.isDecoy}")
         say("home $i last ${all.filter { "site" !in it }}")
+        for (e in s.contents.entries.filter { !it.deleted }.sortedBy { it.id }) {
+            e.totp?.let { say("home $i code ${e.host} ${sha(it.secret.toByteArray())} ${it.digits} ${it.period} ${it.algorithm} at 59 s ${sha(totpCode(it, 59uL).code.toByteArray())}") }
+            e.passkey?.let { say("home $i passkey ${pk(it)}") }
+            e.file?.let { f -> say("home $i file ${f.label}|${f.name}|${f.mime}|${f.size}|${e.notes} content ${s.readFile(e)?.let { b -> sha(b) }}") }
+        }
     }
 }

@@ -9,7 +9,7 @@ same() { # what has to be as it was before ours came, $1: after what
     x=$(gone prefs-a prefs-b | cut -c67- | grep -vxF reminder.xml); if [ "$x" = watch-link.xml ]; then w=$(sh_ "cat $R/shared_prefs/$x"); [[ $w == *02:00:00:00:00:01* && $w == *asked* ]] && { x=; say "$1: watch-link.xml has its address and the key asked"; }; fi; [ -z "$x" ] || wrong "$1: preferences changed: $(echo $x)"; [ -z "$(gone keys-a keys-b)" ] || wrong "$1: keys are gone: $(gone keys-a keys-b)"
     say "$1: looked at $(wc -l < "$S/files-a") files, $(wc -l < "$S/prefs-a") preferences, $(wc -l < "$S/keys-a") keys, the address on the net, who fills"; }
 look() { store "files-$1"; prefs "prefs-$1"; keys "keys-$1"; chosen "chosen-$1"; net "net-$1"; }
-lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last))' "$S/$1"; }
+lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last|code|passkey|getkey|file))' "$S/$1"; }
 for round in 1 2; do
     say "ROUND $round: ours over 26.9"; look a; [ $round = 2 ] || theirs files-a; put ours; [ $round = 2 ] || local_only; sh_ "ls $R/no_backup/vulti/local-only" | grep -q '^/' || { echo "local-only is gone"; exit 1; }
     services=$(sh_ "dumpsys package $P"); for c in VultiAutofillService VultiCredentialService; do [[ $services == *com.vulti.app.$c* ]] || wrong "no $c in ours"; done
@@ -20,8 +20,8 @@ for round in 1 2; do
     say "opening wrote: $(spoiled files-a files-b | sed 's#slots/\(......\)[0-9a-f]*#slots/\1#' | tr '\n' ' ')"; x=$(beyond files-a files-b); [ -z "$x" ] || wrong "changed or gone beyond that: $(echo $x)"
     [ $round = 1 ] || break
     say "26.9 over ours"; put maker -d; maker check 2 check-1
-    diff <(lines check-0 | grep -vE '^home 0 (vault|last)') <(lines check-1 | grep -vE '^home 0 (vault|last)') && say "26.9 finds the second vault, both decoys, Get and its address on the net as they were" || wrong "26.9 finds something else than before"
-    v=$(sed -n 's/^home 0 vault \([0-9a-f]*\) .*/\1/p' "$S/check-0"); grep -q "^home 0 vault $v logins 13 " "$S/check-1" && grep '^home 0 last' "$S/check-1" | grep -q 'after.update.example|zoe|' && say "and in the first vault its 12 logins and the one of ours" || wrong "the first vault: $(grep -E '^home 0 (vault|last)' "$S/check-1")"
+    diff <(lines check-0 | grep -vE '^home 0 (vault|last)') <(lines check-1 | grep -vE '^home 0 (vault|last)') && say "26.9 finds the second vault, both decoys, Get, the 2FA code, the passkey and its count, the file and its address on the net as they were" || wrong "26.9 finds something else than before"
+    v=$(sed -n 's/^home 0 vault \([0-9a-f]*\) .*/\1/p' "$S/check-0"); grep -q "^home 0 vault $v logins 15 " "$S/check-1" && grep '^home 0 last' "$S/check-1" | grep -q 'after.update.example|zoe|' && say "and in the first vault its 14 logins and the one of ours" || wrong "the first vault: $(grep -E '^home 0 (vault|last)' "$S/check-1")"
 done
 say "26.9 once more"; put maker -d; maker check 2 check-2; diff <(lines check-1) <(lines check-2) && say "as after the first round" || wrong "26.9 finds something else than after the first round"
 [ $bad = 0 ] && say "rounds: as expected" || { say "rounds: $bad WRONG"; exit 1; }

@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 env:
   VT: /opt/vt-gate
-  # The commit whose rounds count (vulti-wip/android-takeover), and its control for the recent apps, 27.8 before it. 27.6's program was 60619c3ce (run 53267897572).
-  OURS: 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5
+  # The commit whose rounds count (vulti-wip/landing-27-9-whole). 27.6's program was 60619c3ce (run 53267897572).
+  OURS: 0b8546b1b2ec0a557f87679ba0b2c1344f565aeb
 jobs:
   packages:
     runs-on: ubuntu-24.04
@@ -72,10 +72,10 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        ours: [0c9e406a9d8e63ea54d9bd96413bde33e03cffd5]
+        ours: [0b8546b1b2ec0a557f87679ba0b2c1344f565aeb]
         api: [36d, 34d, 31d]
         what: [rounds, kills, recents]
-        include: [{ ours: 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5, api: 36d, what: controls }]
+        include: [{ ours: 0b8546b1b2ec0a557f87679ba0b2c1344f565aeb, api: 36d, what: controls }]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
