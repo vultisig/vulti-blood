@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..1889f69 100644
+index 654f49b..d8b5e95 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -160,7 +160,7 @@ index 654f49b..1889f69 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +246,312 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +246,318 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -381,6 +381,12 @@ index 654f49b..1889f69 100644
 +        thread { unlock("wrist")?.lock() }
 +        seen4.asks.next()
 +        bare.declined(h4.toSay("wrist"))
++        h4.no(seen4.ask!!.id, "over")
++        val later = LinkedBlockingQueue<Any>()
++        Thread.sleep(400)
++        check(seen4.ended == 0 && t.phone.connected == 6, "watch notice: a no to one late try ends neither the hold nor the session")
++        thread { later.put(unlock("wrist")?.also { it.lock() } ?: "nothing") }
++        check(seen4.asks.next().second && later.isEmpty(), "watch notice: and the next ask is held as ever")
 +        check(sent.next().let { String(it.copyOfRange(17, it.size)) == "{\"why\":\"wrist\"}" }, "watch notice: the phone whose ask came on its session hears why")
 +        h4.end()
 +        t.declined = false; t.watchLink.declined("over")
@@ -613,10 +619,10 @@ index 89a6871..8abb091 100644
              override fun onScanFailed(code: Int) { Log.w(TAG, "near: no scan ($code)"); heard.countDown() }
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..c5585f5
+index 0000000..44cf43d
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,315 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -649,6 +655,10 @@ index 0000000..c5585f5
 +    /** A no, or too late: the session ends with nothing answered. */
 +    fun end() = synchronized(this) { if (state == Is.WAITING) state = Is.OVER }
 +
++    /** This one ask gets a no, and the hold goes on: another stands. */
++    fun no(id: String, why: String) { noes.add(id to why) }
++    private val noes = java.util.concurrent.ConcurrentLinkedQueue<Pair<String, String>>()
++
 +    @Volatile private var asked = false
 +    /** [why] goes beside a no to the own phone alone, one whose ask came in its session: whoever only links hears the bare no. */
 +    fun toSay(why: String): String? = why.takeIf { asked }
@@ -665,6 +675,7 @@ index 0000000..c5585f5
 +            var pressed = false
 +            while (true) {
 +                when (state) { Is.RELEASED -> return true; Is.OVER -> return false; Is.WAITING -> {} }
++                noes.poll()?.let { (id, why) -> if (held == id) { held = null; s.drop { it["id"] == id }; s.ch.send(mapOf("t" to "cosign_none", "id" to id, "reason" to "locked", "why" to why)) } }
 +                val m = s.keep(POLL_MS) ?: continue
 +                if (m.type == "bye") { hooks.ended((m["of"] as? String)?.takeIf { it.length in 1..64 }); return false }
 +                if (m.type == "cosign_press") { s.drop { it === m }; if (!pressed && held == null) { pressed = true; hooks.pressed(s) }; continue }
@@ -1666,7 +1677,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..c51a2c1 100644
+index fccefbf..09db5c0 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1909,8 +1920,8 @@ index fccefbf..c51a2c1 100644
 +    private fun asked(h: Hold, a: Ask) {
 +        if (holding !== h) return
 +        when (standing.came(a)) {
-+            Standing.Is.REFUSED -> { end(h, "said no to already", no = "no"); return }
-+            Standing.Is.HAD -> { end(h, "had its press", no = "over"); return }
++            Standing.Is.REFUSED -> { if (standing.now != null) h.hold?.no(a.id, "no") else end(h, "said no to already", no = "no"); return }
++            Standing.Is.HAD -> { if (standing.now != null) h.hold?.no(a.id, "over") else end(h, "had its press", no = "over"); return }
 +            // The one that is up, with no second buzz.
 +            Standing.Is.SAME -> { turn.asked(standing.left); Wake.note("wake: asked anew"); return }
 +            Standing.Is.NEW -> {}
