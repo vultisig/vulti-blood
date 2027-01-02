@@ -6,7 +6,7 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 
 ## 27.4, main d739f3969 (built from 94b68af13423635584f9269f21a3e6fc0827e8ca, the same program)
 
-**27.4 is the build for everybody, for made-up vaults.** (27.5 is not handed out, but for its web page, which is out already; 27.6, with two mends of the sync between devices, takes its place and comes when its checks are through.) Put it over what you have; never remove an app to update it: its vaults go with it. Devices of one vault: all of them to 27.4.
+**27.4 is the build for everybody, for made-up vaults.** (27.5 is not handed out, but for its web page, which is out already; 27.6 takes its place and comes when its checks are through.) Put it over what you have; never remove an app to update it: its vaults go with it. Devices of one vault: all of them to 27.4. Test vaults only. After an import or a change of many logins, keep both devices open until the other one shows them all. Sharing with other people is not ready.
 It says "27.4" in the app. Updated here from 26.46 (4448), 26.46 (4463) and 27.3, each with a test vault that opened afterwards.
 
 | Platform | File, SHA-256 | Install | Stands, and what nobody tried |
