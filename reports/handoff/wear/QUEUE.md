@@ -333,4 +333,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
    Number 5415 (Wear 1000005415), on `vulti-wip/landing-27-15`. One hash for every platform; over what is there, nothing uninstalled, the version before kept. The security session's yes to all of it; watch tests green; the whole suite goes on beside it without a red so far, a `**HOLD 27.15**` line stops it. In it: one press on the notice opens the vault (Wear OS); the press is timed from the press, so a notice comes after a quiet lock page too (iPhone and Android); the faster link (Wear OS); the Apple Watch's first page asks for what is missing; a full disk; focus and words. What to see on the pair: the phone left on the lock page for a minute, then Unlock: one notice, one press, open. On a watch just set up: close and open Vulti there once, so that it asks for notifications (mended in 27.16).
 
+104. **The question after adding is mended: `vulti-wip/wear-27-15` `6d3014119091015ea3f5cd8d2e65485ce5032308`** (`wear/wake.patch` alone: two seconds after "Added" the system asks; no "Ready" while notices are off, and a line with a button). It came after 27.15's release, so it is 27.16's first piece. Please add once on the emulator pair with it, the app never closed, then Unlock. 27.15 goes out as it is: a watch added before has its answer already.
+
 ## Done
