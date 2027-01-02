@@ -470,6 +470,7 @@ late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/
 late passcode: a new key beside the vault here opens the way for another~app/own_keys.blood~s/(app.device_keys.vault_here() || (app.device.Disk.vaults/((app.device.Disk.vaults/~a new key beside a vault, here or
 late passcode: a new key beside the other place's vault opens the way for another~app/own_keys.blood~s/ || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0)/)/~a new key beside a vault, here or
 late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
+empty notes: the name over them stands in them too~app/screens/fields.blood~s/^    let said = if leading { prompt } else { hint }$/    let said = prompt/~empty notes say their name once
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
 a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first

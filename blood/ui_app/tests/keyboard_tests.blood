@@ -114,3 +114,27 @@ test "on a phone a screen reader is told what is in a plain field of a form, rig
         }
     }
 }
+
+test "on a phone empty notes say their name once: over the field, or in it where nothing stands over it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for os in [app.os.Os.Ios, .Android] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+                let w = app.walk.Walk.new(phone(app.a11y_tests.full(0)?, os), "")
+                w.resize(390.0, 844.0)
+                w.settle()
+                for kind in ["", "identity", "card", "secret"] {
+                    if kind.is_empty() { w.send(.Add) } else { w.send(.AddItem { kind: kind.clone() }) }
+                    w.draw()
+                    let k = w.s.base().child("sheet").child("in").child("mid").child("panel").child(w.s.rows_key()).child(w.s.box_of(app.NOTES)).child("s").child("rows").child("k${app.NOTES}")
+                    assert w.scene.rect_of(k).is_some()
+                    let (over, within) = (w.scene.rect_of(k.child("name")).is_some(), w.scene.rect_of(k.child("in").child("hint")).is_some())
+                    assert over != within && over == !w.s.phone_form()
+                    w.send(.Cancel)
+                }
+                w.s.end_app()
+            }
+        }
+    }
+}
