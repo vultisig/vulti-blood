@@ -16,7 +16,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | android-arm64 .apk | program | not measured | 13,434,520 | 13,435,544 | 13,442,208 | 13,443,424 |
 | android-arm64 .aab | package | not measured | 8,322,997 | 8,325,219 | 8,330,167 | 8,330,830 |
 | android-arm64 .aab | program | not measured | 13,434,520 | 13,435,544 | 13,442,208 | 13,443,424 |
-| wear-arm64 .apk | package | 15,436,495 | 6,453,118 | not measured | not measured | not measured |
+| wear-arm64 .apk | package | 15,436,495 | 6,453,118 | not measured | not measured | 6,555,518 |
 | wear .aab | package | 15,911,143 | not measured | not measured | not measured | not measured |
 | web .zip | package | not measured | 4,855,700 | 4,858,898 | 4,861,149 | 4,861,908 |
 | web .zip | installed | not measured | 11,538,733 | 11,543,978 | 11,550,711 | 11,553,799 |
@@ -30,7 +30,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | vulti-agent linux-arm64 .tar.gz | installed | not measured | not measured | not measured | not measured | 4,427,154 |
 | vulti-agent linux-arm64 .tar.gz | program | not measured | not measured | not measured | not measured | 4,401,952 |
 
-**Not measured in 27.15:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear-arm64 .apk, wear .aab, apple-watch .app, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
+**Not measured in 27.15:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear .aab, apple-watch .app, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
 **Notes**
 
@@ -44,6 +44,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 - released, vulti-agent linux-x64 .tar.gz, package: 26.9, put together by hand from its source, not its download
 - released, vulti-agent linux-x64 .tar.gz, installed: the same; the Java runtime 36,033,071 of it
 - 27.11, wear-arm64 .apk, package: signed with the test key; both halves
+- 27.15, wear-arm64 .apk, package: signed, both halves, the Wear session's
 
 **Why it grew**
 

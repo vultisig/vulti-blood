@@ -15,7 +15,7 @@ Made-up vaults only. In the release session's chat, with a page of steps; the wa
 | Android (arm64), unsigned | `18bae5b88b10d320a893ad58e45cc7ee03c702de2c22474fe0d17287993389c6` | this package has never been started on an arm64 device |
 | Linux x64 `.deb`, `.rpm` | `262138041c49f9673b6e36c7cfd99c5956278bee04d188c91cd2027f207665d4`, `ebad80dcfc923bfb317406e566d0ba3b83c54c2ec1e6a3ae05bcb68b1e4a7e2a` | 27.15's own walk; the last that is through, whole, is 27.12's |
 | vulti-agent, linux-x64, linux-arm64 | `ef2d490514aef8921465361b65f7d61d92b86aede62468298d6d286ea5123d15`, `a6db06e79c9be86fa40112b702a225528fe465224a287c814d5c9294e398b34c` | as 27.14's |
-| Wear OS | its sums follow | a real pair |
+| Wear OS (arm64, 32-bit), signed with the test key, in the Wear session's chat | `2567973e677d6db4a0dddf85ec8990bd6dc8f6f71d57ebcf4d33f19b39482e8c` (unsigned `01912fe852410b5741c959b00bef9c81b29b3c497b52aa12c738efe7859edac6`) | this package has not been started, nor put over 27.11 or older; a real pair |
 | Windows | follows once its run on this hash is green | |
 
 After adding the watch, close its app and open it once, or no notice comes (mended in 27.16).

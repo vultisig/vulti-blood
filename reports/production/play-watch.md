@@ -27,9 +27,9 @@ owner's own word; unsigned. What is packaged today has the id `org.vulti.blood` 
 
 | Check | Phone 27.14 (`15e70a492`, id `org.vulti.blood`) | Watch | The pair, 27.16 |
 |---|---|---|---|
-| SHA-256 of the bundle | `af6de5a1c099146f97d86ab30305d6ba1d4cc7e41ef2ccee1fa2aa846c787dc9` | none of one hash with the phone's yet; 27.15's is being made | open |
-| `release/check.py`: id, version, not debuggable, no test doors, notices | 0 wrong | the Wear session's | open |
-| No Google Play services (decision 132; the rule is on `vulti-wip/no-play-services`) | none, in the bundle and the APK | none, 27.15, arm64 alone (the Wear session's count) | open |
+| SHA-256 of the bundle | `af6de5a1c099146f97d86ab30305d6ba1d4cc7e41ef2ccee1fa2aa846c787dc9` | 27.15 (`c7461c6aa`, id `org.vulti.blood`): `f3902aadb1fae68cc18739fa50175c01b6512b6e7a59c676586cab5216cb2e26` | open |
+| `release/check.py`: id, version, not debuggable, no test doors, notices | 0 wrong | 0 found, 27.15 | open |
+| No Google Play services (decision 132; the rule is on `vulti-wip/no-play-services`) | none, in the bundle and the APK | none, 27.15, bundle and APK, both halves | open |
 | `bundletool validate` (1.18.3) | passes | **not run**: no bundletool where it is built | open |
 | `bundletool build-apks`, with a throwaway key | passes; 8.3 MB to fetch | **not run** | open |
 | 16 KB pages | `PAGE_ALIGNMENT_16K` in its config | open | open |
