@@ -457,7 +457,8 @@ fn scene5(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
     // The whole one is shown; sent again after Decline, it is not.
     let m = std.bytes.of_str("{\"t\":\"ssh_ask\",$whole}")
     provide { app.device.Memory(b.disk) } { assert app.system.heard_ssh(mut b.s, app.link.read(m) ?? app.link.In {}) }
-    assert b.s.system.ssh.shown.is_some()
+    // The released app's window has no such ask, and comes to the front for none.
+    assert b.s.system.ssh.shown.is_some() && !app.front_tests.raised(mut b.s)
     b.does(b.s.now, .System { msg: .SshAnswer { how: .Decline } })
     provide { app.device.Memory(b.disk) } { assert app.system.heard_ssh(mut b.s, app.link.read(m) ?? app.link.In {}) }
     assert b.s.system.ssh.shown.is_none()

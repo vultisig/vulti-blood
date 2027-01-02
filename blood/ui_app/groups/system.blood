@@ -44,6 +44,8 @@ pub struct State {
     minutes_kept: u64 = 0
     closed: Closed = Closed {}
     grant: Option<Grant> = .None
+    /// A question came up here, or a browser's code went into a login: the window is to come to the front, once (`come_forward`).
+    forward: bool = false
     /// When it ends, as the system says the hour, and which end that is.
     till: str = ""
     till_of: u64 = 0
