@@ -317,7 +317,7 @@ fn loaded(slot: u64, blob: [u8], plain: [u8], name: str, log: bool) -> Stored fa
         while it.next(r) is .Some(m) { if m.name.own() is .Some(id) { if m.value.as_u64() is .Some(at) { s.recent.insert(id, at) } } }
     }
     // Every field that is put into `others` has to be named here: `reads_back` refuses each save of a slot with one that is not read again.
-    for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from", app.ended.FIELD] {
+    for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from", app.ended.FIELD, app.put_off.FIELD] {
         if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
     }
     s.slot = slot

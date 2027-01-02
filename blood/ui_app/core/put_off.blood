@@ -1,0 +1,26 @@
+// "Not now" to the offer of a watch, kept in the vault's own sealed slot on this device and nowhere else: each vault has its own, a decoy too, and a locked device says
+// nothing of it. An app that does not know the field drops it with its next save, and the offer is made once more.
+namespace app.put_off
+
+pub const FIELD: str = "watch_put_off"
+
+/// `first`: the offer to a vault that had no watch. `again`: how often the one after a loss was put off, and `at`, when that last was.
+@derive(Copy, Eq) pub struct Kept { first: bool = false, again: u64 = 0, at: u64 = 0 }
+
+/// What does not read was never said.
+pub fn kept(s: app.stored.Stored) -> Kept {
+    for o in s.others { if o.0 == FIELD { return read(o.1) ?? Kept {} } }
+    Kept {}
+}
+fn read(json: str) -> Option<Kept> {
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {})?
+    let r = d.root()
+    if !r.is_object() { return .None }
+    .Some(Kept { first: r.get("first")?.as_u64()? != 0, again: r.get("again")?.as_u64()?, at: r.get("at")?.as_u64()? })
+}
+/// The caller saves the vault.
+pub fn keep(mut s: app.stored.Stored, k: Kept) {
+    s.others.retain { o => o.0 != FIELD }
+    if k == (Kept {}) { return }
+    s.others.push((FIELD.clone(), "{\"first\":${if k.first { 1u64 } else { 0 }},\"again\":${k.again},\"at\":${k.at}}"))
+}
