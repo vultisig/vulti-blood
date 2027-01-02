@@ -51,6 +51,7 @@ if [ $both = yes ]; then
     (PATH=$w/armv7:$PATH BLOOD_STD_STORE=$BLOOD_ARMV7_STD_STORE BLOOD_CACHE_DIR=$w/armv7/use VB_BLOOD=$VB_PIN_BLOOD; export VB_BLOOD PATH BLOOD_STD_STORE BLOOD_CACHE_DIR
      sh "$vb_root/mac/blood-ffi/build.sh" --with android/core --target android-armv7 -o "$w/core32") > "$w/core32.log" 2>&1 || { tail -20 "$w/core32.log" >&2; exit 1; }
     made "$w/core32" "$w/armv7/blood"; set -- --core "armeabi-v7a=$w/core32"
+    echo "blood for armeabi-v7a=$("$BLOOD_ARMV7" --version) sha256=$(sum "$(readlink -f "$BLOOD_ARMV7")") std=$(ls "$BLOOD_ARMV7_STD_STORE/k2-std")" >> "$w/c-compilers"      # for BUILT-WITH
 fi
 # What its pages say of themselves. A test build or a rehearsal: that it is one. A release: that it is an experiment, until the owner says VULTI_REVIEWED=yes
 # after a cryptographer's sign-off (lib.sh, vb_reviewed). Nothing else in the environment takes the warning away.
