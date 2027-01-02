@@ -351,6 +351,11 @@ shown first: a use moves one on without the other~app/saves.blood~s/^    if s.qu
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
 waits: of few it goes alone and first~app/flow.blood~s/^    if few { return if waits.is_empty() .*$/    if few { let o: Vec<Vec<u8>> = []; for own in [true, false] { for x in app.link.read(all[0])?.raws("records") { if waits.contains(x) == own { o.push(of_records([x.clone()])) } } }; return o }/~what waits for the owner goes to another device behind
 waits: of many parts it goes first~app/flow.blood~s/^    for i in 0..5u64 {$/    for i in [WAITS_LAST, 0, 1, 2, 3] {/~what waits for the owner goes to another device behind
+both retire: it is sent at once~app/flow.blood~s/ \&\& only_retired(parts)? { s.flow.has/ \&\& false { s.flow.has/~what both devices retire for the same change
+both retire: it is never sent~app/flow.blood~s/^    if s.now < s.flow.sketches.moved + RETIRED_WAITS { return false }$/    return false/~what both devices retire for the same change
+both retire: what the person settled waits too~app/flow.blood~s/^        if !s.settles \&\& s.flow.ch/        if s.flow.ch/~settled on one of two open devices
+both retire: records wait too~app/flow.blood~s/{ if !app.link.read(p)?.raws("records").is_empty() { return false } }; true }$/{ let _ = p }; true }/~what comes in many changes, one behind
+a long frame is silence~app/flow.blood~s/^    if s.flow.brought.count != brought {.*$//~bytes that arrive keep a link
 long change: what is retired goes first to everybody~app/flow.blood~s/^        if i == 1 \&\& !first {.*$//; s/^    if first { for m in gone/    if true { for m in gone/~a change of many parts: behind each
 long change: what is deleted goes with the records~app/flow.blood~s/^        return std.num.max(got, 0).to_u64()$/        return if got == 1 { 0u64 } else { std.num.max(got, 0).to_u64() }/~a change of a few records: all but the activity
 long change: whatever is retired goes in at once~app/core/aside.blood~s/^    if entries.is_empty() \&\& saves.is_empty() { return/    if true { return/~parts in the order of the log, and the link
@@ -366,7 +371,7 @@ long change: slow parts are asked for~app/core/aside.blood~s/^    if e.goes_on()
 long change: whatever comes after a question ends it~app/core/aside.blood~s/^    if e.asked == 0 || e.brought { .Ask }/    if e.asked == 0 { .Ask }/~parts that say nothing of those behind them
 long change: half a minute counts from the question~app/core/aside.blood~s/^    let since = std.num.max(e.at, e.asked)$/    let since = e.asked/~marked parts that come slowly
 long change: any message ends it~app/core/aside.blood~s/ \&\& is_behind(t) }$/ }/~parts that say nothing of those behind them
-long change: a vault not read yet sends in the order of the log~app/flow.blood~s/{ return if first { all } else { retired_last(all)? } }$/{ return all }/~a vault that is not read yet sends
+long change: a vault not read yet sends in the order of the log~app/flow.blood~s/{ return if first { all } else { retired_last(all, most)? } }$/{ return all }/~a vault that is not read yet sends
 long change: a vault not read yet marks its parts as one that is~app/flow.blood~s/{ app.aside.OPEN } else { app.aside.LOCKED } }$/{ app.aside.OPEN } else { app.aside.OPEN } }/~a vault that is not read yet sends
 long change: which part is the last is not heard~app/core/aside.blood~s/^    app.link.one(m, "last") || e.counted/    e.counted/~a locked device sends its parts marked
 aside: not in a session~app/core/auto.blood~s/^    let rest = app.aside.take(mut s, delta)?$/    let rest = delta.clone()/~a change that comes from another device before its login

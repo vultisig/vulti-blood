@@ -38,8 +38,8 @@ pub struct Flow {
     bare: str = ""
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
-    /// The bytes that had come when something came last: a long frame on a slow line is no silence.
-    brought: u64 = 0
+    /// The bytes that have come, and when the last of them did: a long frame on a slow line is no silence.
+    brought: Mark = Mark {}
     /// How much had come by it when a person last asked something (`App.mark_asked`); none: nothing was asked since it began.
     came_then: Option<u64> = .None
     /// How much had come by the link when this device woke last; none: it has not slept since the link began.
@@ -77,6 +77,8 @@ pub struct Flow {
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
     early: app.aside.Early = app.aside.Early {}
+    /// What this side retired has not been sent: the other one most likely has done the same by itself (`App.both_retired`).
+    retires: bool = false
     sketches: Sketches = Sketches {}
     files: LinkedFiles = LinkedFiles {}
     old_files: OldFiles = OldFiles {}
@@ -469,12 +471,13 @@ pub const FIRST_WORD: u64 = 15
 fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked { return }
     let brought = s.flow.ch.brought()
-    if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got || s.flow.brought != brought { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got }; s.flow.brought = brought }
+    if s.flow.brought.count != brought { s.flow.brought = Mark { at: s.now, count: brought } }
+    if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
-    if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
+    if s.now >= std.num.max(s.flow.heard.at, s.flow.brought.at) + LOST_AFTER { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
     if s.flow.first is .Some(f) {
         if s.flow.ch.got != f.count { s.flow.first = .None }
-        else if s.now >= std.num.max(f.at, s.flow.heard.at) + FIRST_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
+        else if s.now >= std.num.max(f.at, s.flow.brought.at) + FIRST_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
     }
     if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
         try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.ch.ends("the ping did not go"); s.flow.end(); s.version_up() } }
@@ -1133,6 +1136,7 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     if s.refused || s.is_running("write") || s.came.is_some() || s.reads_after || s.flow.early.any() || s.todo.any({ d => if d is .Sharing { work } { work is .Again { .. } } else { false } }) { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
+    if s.flow.retires && !s.both_retired(mine)? { return }
     let through = std.mem.replace(mut s.flow.sketches.through, false)
     if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || (!through && s.now < s.flow.sketches.moved + 2) { return }
     let both = mine.clone()
@@ -1142,10 +1146,22 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     s.send_summary()?
 }
 
+/// Seconds after something went or came, in which the other side's fingerprint says whether it retired the same.
+const RETIRED_WAITS: u64 = 6
+fn only_retired(parts: [Vec<u8>]) -> bool fails { app.call.Fault } { for p in parts { if !app.link.read(p)?.raws("records").is_empty() { return false } }; true }
+/// It has: both logs are the same, and nothing goes. It has not in that time: it gets it. False: it is still waited for.
+fn App.both_retired(mut s: App, mine: [u8]) -> bool needs { app.link.Link } fails { app.call.Fault } {
+    if s.flow.sketches.theirs == mine { s.flow.has = .Some(summary_of(s.open.stored.log)?); s.flow.retires = false; return true }
+    if s.now < s.flow.sketches.moved + RETIRED_WAITS { return false }
+    s.push_change()?
+    false
+}
+
 /// After a change here: the other devices are told, and ask for it.
 pub fn App.tell(mut s: App) needs { app.link.Link } {
     s.tell_flow()
     s.each_link() { mut s => s.tell_flow() }
+    s.settles = false
 }
 
 /// The same before the disk has it, for this vault's own devices alone.
@@ -1169,6 +1185,9 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
     let now = summary_of(s.open.stored.log)?
     if now != had {
         let parts = in_order(s, parts_of(s.open.stored.log, had, part_for(s.flow.ch))?, s.flow.ch.takes_first, part_for(s.flow.ch))?
+        // The reading of what came retires what it replaces, on each device by itself; the signatures are 7 KB each time. Whatever else goes takes along what waits here.
+        if !s.settles && s.flow.ch.sketches && s.now < s.flow.sketches.moved + RETIRED_WAITS && !parts.is_empty() && only_retired(parts)? { s.flow.has = .Some(move had); s.flow.retires = true; return }
+        s.flow.retires = false
         for i in 0..parts.len() {
             let d = app.link.message("delta")
             d.log("delta", parts[i])

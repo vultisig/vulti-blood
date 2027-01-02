@@ -519,7 +519,7 @@ the line on the key has a button that does nothing~app/screens/list.blood~s/.Hug
 "with me" has no line of its own~app/state.blood~s/s.sharing.ship.is_some() \&\& s.list_column() < 380.0/s.sharing.ship.is_some() \&\& s.list_column() < 0.0/~beside a vault of its own
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
-settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told
+settled twice~app/work.blood~s/{ if p.record == record { s.settles = true; s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told
 an empty page of waiting saves stays~app/state.blood~/s.path\[0\] == .Held { s.path = \[\] }/d~saves that wait are told
 a settled save tells the password's age wrong~app/core/session.blood~s/3 => .New, _ => .Same/_ => .Same/~saves that wait are told
 an edit tells what it does not set~app/screens/held.blood~s/if p.changes.contains("note_line")/if true/~what a save that waits says
