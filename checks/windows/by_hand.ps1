@@ -153,12 +153,10 @@ try {
         & $type '^l'; if (-not (Find 'Unlock' 'Button' 10)) { Bad 'Ctrl+L does not lock' }; Ok 'Ctrl+N, Ctrl+comma, Ctrl+F and Ctrl+L'; Into }
     Choice; if ($script:choice -ne $chosen) { Bad "after a new start the choice is $script:choice, not $chosen" }; Ok 'the choice is kept after a new start'
     # A browser's Save leaves the window where it is; a 2FA code from a browser brings it, out of the task bar, as in the released app.
-    $ask = { param($m) $i = New-Object System.Diagnostics.ProcessStartInfo "$(Split-Path $exe)\vulti-native-host.exe"; $i.UseShellExecute = $false; $i.RedirectStandardInput = $i.RedirectStandardOutput = $true; $q = [System.Diagnostics.Process]::Start($i)
-        $b = [System.Text.Encoding]::UTF8.GetBytes($m); $s = $q.StandardInput.BaseStream; $s.Write([BitConverter]::GetBytes([int]$b.Length), 0, 4); $s.Write($b, 0, $b.Length); $s.Flush(); $r = $q.StandardOutput.ReadToEndAsync(); $s.Close()
-        if (-not $q.WaitForExit(30000)) { $q.Kill(); Bad 'the browser''s helper does not answer' }; Start-Sleep -Seconds 2; $r.Result }
+    $ask = { $r = (& node "$PSScriptRoot\ask.mjs" "$(Split-Path $exe)\vulti-native-host.exe" @args) -join ' '; Start-Sleep -Seconds 2; $r }
     $h = $script:p.MainWindowHandle; [void][U]::ShowWindow($h, 6); Start-Sleep -Seconds 1; if (-not [U]::IsIconic($h)) { Bad 'the window cannot be minimised' }
-    $r = & $ask '{"type":"save","host":"oak.example","username":"eve","password":"Test-2 oak"}'; if ($r -notmatch '"ok":true') { Bad "a browser's Save: $r" }; if (-not [U]::IsIconic($h)) { Bad 'a browser''s Save brings the window' }; Ok 'a browser''s Save leaves the window in the task bar'
-    $r = & $ask '{"type":"add-code","host":"lamp.example","text":"GEZDGNBVGY3TQOJQ"}'; if ($r -notmatch '"ok":true') { Bad "a browser's 2FA code: $r" }; if ([U]::IsIconic($h)) { Bad 'a 2FA code from a browser leaves the window in the task bar' }
+    $r = & $ask save oak.example eve 'Test-2!oak'; if ($r -notmatch '"ok":true') { Bad "a browser's Save: $r" }; if (-not [U]::IsIconic($h)) { Bad 'a browser''s Save brings the window' }; Ok 'a browser''s Save leaves the window in the task bar'
+    $r = & $ask add-code lamp.example '-' GEZDGNBVGY3TQOJQ; if ($r -notmatch '"ok":true') { Bad "a browser's 2FA code: $r" }; if ([U]::IsIconic($h)) { Bad 'a 2FA code from a browser leaves the window in the task bar' }
     Ok "a 2FA code from a browser brings the window$(if ([U]::GetForegroundWindow() -eq $h) { ', with the keyboard' })"
     $script:p.Kill(); "$script:good good, 0 bad"
 } catch { Bad "$_ $($_.InvocationInfo.PositionMessage)" }

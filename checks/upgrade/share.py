@@ -187,8 +187,8 @@ def in_():
     ask("removemembers", "A")
     ask("share", "A", "t4.txt")
     picture("t4")
-    a = start(2, "in-4", ["wait\tlocked\t8", "press\tScan", "drop\tt4.png", "expect\tNo longer shared\t60", "wait\tlocked\t5", "expectnot\tSite, App or File"])
-    ends(a, "removed: our app says so and has nothing left of it")
+    a = start(2, "in-4", ["wait\tlocked\t8", "press\tScan", "drop\tt4.png", "expect\tScan the code once more.\t60", "wait\tlocked\t5", "expect\tReleased A's device says that nothing is shared any more. It is asked again.\t5", "expectnot\tSite, App or File"])
+    ends(a, "removed: our app says so, sets it aside and finds nothing of it")
 
 
 TWIN, THEIR_WORD, OWN_WORD = "twin.example", "Theirs-1!word", "Mine-2!word"

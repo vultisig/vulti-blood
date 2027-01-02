@@ -29,7 +29,8 @@ test "the key in a Mac's picture and in a Linux device's is read here, as the sa
     let wrong = made(room)
     for t in [MAC_1, MAC_7, LINUX_1] {
         let p = picture_of(t)
-        let _ = mac.emergency.vb_mac_emergency_key_from_picture(p, 800, 600, mut room)
+        // On a Mac this function asks its caller for the tasks and the rounding of the C library.
+        let _ = provide { std.tasks.PoolTasks, picture.Libm } { mac.emergency.vb_mac_emergency_key_from_picture(p, 800, 600, mut room) }
         let key = made(room)
         for (of, same) in [(right, 1u8), (wrong, 0)] {
             let n = mac.emergency.vb_mac_emergency_key_is_key_of(key, of, mut room)

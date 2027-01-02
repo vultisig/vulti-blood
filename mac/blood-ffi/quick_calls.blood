@@ -354,7 +354,9 @@ pub fn vb_mac_quick_store_get_finish(h: u64, host: [u8], answers: [u8], mut out:
 @export("vb_mac_quick_store_code_finish")
 pub fn vb_mac_quick_store_code_finish(h: u64, host: [u8], username: [u8], answers: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
-    look_finish(h, .Code, host, [username.to_vec()], answers, mut out)
+    let user = [username.to_vec()]
+    defer user[0].zeroize()
+    look_finish(h, .Code, host, user, answers, mut out)
 }
 
 @export("vb_mac_quick_store_find_begin")

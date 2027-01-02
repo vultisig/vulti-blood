@@ -682,7 +682,7 @@ test "what both devices retire for the same change goes over no link; what the o
         let gone = app.auto_tests.retired(t.b)
         let (a, b) = (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent)
         let all: Vec<vault.entry.Entry> = []
-        for e in t.a.w.s.open.contents.entries { if e.host == "elm.example" { let x = e.twin(); x.password = "Test-2!elm"; x.updated_at = t.a.now; all.push(move x) } }
+        for e in t.a.w.s.open.contents.entries { if e.host == "elm.example" { let x = e.twin(); x.password = "Test-2!elm"; x.updated_at = t.a.now; vault.carry_password_history(mut x, e, t.a.now); all.push(move x) } }
         assert all.len() == 1
         t.a.w.s.change(move all, .Nothing)
         t.pass(12)
@@ -694,6 +694,10 @@ test "what both devices retire for the same change goes over no link; what the o
         let with_it = (t.a.w.s.flow.has ?? { assert false; return }).clone()
         t.a.w.s.flow.has = .Some(app.auto_tests.without_retired(with_it, had))
         t.a.w.s.flow.sketches.theirs = [1u8]
+        // It was asked already.
+        let both = t.a.w.s.flow.sketches.mine.clone()
+        both.push_bytes([1u8])
+        t.a.w.s.flow.sketches.sent_for = move both
         t.a.w.s.flow.sketches.moved = t.a.now
         t.a.w.s.flow.told = 0
         let before = t.a.w.s.flow.ch.sent
@@ -713,20 +717,22 @@ test "what comes in many changes, one behind the other, is answered with fingerp
         // Long enough for B to write when it was last synced with.
         t.pass(70)
         let before = t.b.w.s.flow.ch.sent
-        for n in 0..6u64 {
+        // The first may be all there is: then it writes that at once. Of the others, which go on for longer than a minute, it does not.
+        for n in 0..40u64 {
             let all: Vec<vault.entry.Entry> = []
             for e in t.a.w.s.open.contents.entries { if e.host == "elm.example" { let x = e.twin(); x.password = "Test-$n!elm"; x.updated_at = t.a.now; all.push(move x) } }
             t.a.w.s.change(move all, .Nothing)
             t.pass(2)
+            if n == 0 { t.pass(3); before = t.b.w.s.flow.ch.sent }
             // The change itself waits for nothing.
             assert t.b.w.s.open.contents.entries.any({ e => e.password == "Test-$n!elm" })
             // Never more than a fingerprint for each.
-            assert t.b.w.s.flow.ch.sent - before <= n + 1
+            assert t.b.w.s.flow.ch.sent - before <= n
         }
         assert t.b.w.s.synced_after.is_some()
         t.pass(30)
         // And then that, once, with its fingerprint.
-        assert t.b.w.s.flow.ch.sent - before <= 10 && t.b.w.s.synced_after.is_none() && same(t) && app.auto_tests.goes_next(t.a) == 0 && app.auto_tests.goes_next(t.b) == 0 && !t.b.w.s.flow.retires
+        assert t.b.w.s.flow.ch.sent - before <= 44 && t.b.w.s.synced_after.is_none() && same(t) && app.auto_tests.goes_next(t.a) == 0 && app.auto_tests.goes_next(t.b) == 0 && !t.b.w.s.flow.retires
         t.end()
     } catch { e => why(e) } }
 }
