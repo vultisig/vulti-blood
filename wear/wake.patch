@@ -1063,7 +1063,7 @@ index 4070be1..f77e91b 100644
              }
          }
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..ec918cf 100644
+index fccefbf..80df44f 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1266,8 +1266,8 @@ index fccefbf..ec918cf 100644
 +        main.postDelayed({ if (h.id == id) end(h, "no tap", no = true) }, ASK_MS)
 +    }
 +
-+    /** The notice was wiped away. */
-+    fun wiped(id: String?) { holding?.let { if (id != null && it.id == id) end(it, "wiped away", no = true) } }
++    /** The notice was wiped away; or its button was pressed, for Wear OS takes it away then too, now and then before the app is in front: a no only if that does not come. */
++    fun wiped(id: String?) { holding?.let { h -> if (id != null && h.id == id) main.postDelayed({ if (h.id == id) end(h, "wiped away", no = true) }, PRESSED_MS) } }
 +    fun dropHold() { holding?.let { end(it, "stopped by the system") } }
 +
 +    /** Nothing was answered. [no]: its wearer's, or the watch's: the phone is told. */
@@ -1322,7 +1322,7 @@ index fccefbf..ec918cf 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -219,15 +375,27 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +375,29 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
@@ -1333,6 +1333,8 @@ index fccefbf..ec918cf 100644
      companion object {
          private const val TAG = "Vulti"
 +        private const val NOTES = "asked-notes"
++        /** From the notice's button to the app in front. */
++        private const val PRESSED_MS = 2_000L
 +        /** For the phone to link and ask. */
 +        private const val LINK_MS = 20_000L
 +        /** An ask is good for this long. */
