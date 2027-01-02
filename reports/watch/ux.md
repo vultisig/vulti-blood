@@ -100,3 +100,12 @@ A page where something is wrong has all four, or it isn't released: what is wron
 Tests, each with a broken copy: switch off; off the wrist; locked; too far; PIN; do-not-disturb; still arm; the 13th; two refused; no buzz; the field missing, with older phones and watches both ways; a code not shown by this phone; the same trace for every vault; [Lock] and [Undo].
 
 **The walk before it is released,** ten minutes, a real pair, a test vault, a test build: ten tries each at arm's length, 3 m, the next room with the door shut, another floor; five with the arm still, five in bedtime mode. Next room and floor: never open. Still arm and bedtime: the notice every time. A touch between the places sets the number per hour back. The test build's log holds place, strength or distance, yes or no, nothing else, and is gone at the end. Again after any change to the strength or the nearby check.
+
+## How often a watch may notify: one rule for both
+
+- One ask is one notice, counted as it is shown. Not counted: one that ended because the watch was taken off or locked, and its coming back.
+- A yes that was given (the vault opened, the code sent) or opening Vulti on the watch sets the count back to nothing.
+- Three counted within ten minutes: five minutes of silence. Three more within ten minutes after that: an hour, until it is set back. Never a silence without an end.
+- Silence is no notice and no buzz, nothing else: the open app answers as always.
+- The phone is told, says "Open Vulti on your watch" and asks by itself once it is open. The phone's own count follows the same rule.
+- Released only after ten unlocks one after the other, the watch app closed: ten notices, ten presses, ten opened.

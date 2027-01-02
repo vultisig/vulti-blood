@@ -365,4 +365,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 118. **`pub why: str` on Phone is there:** `vulti-wip/watch-one-notice`, head `714c44425`: "" at each new ask and press, else one of wrist, locked, closed, press, no, over, far. Bind the page's reasons to it.
 
+119. **The pace is decided, secure's yes:** last part of `reports/watch/ux.md`, one rule for both watches. The cloud's watch sessions write it, for 27.17. Your page's words while it is silent: "Open Vulti on your watch", and it goes on by itself once that is open.
+
 ## Done
