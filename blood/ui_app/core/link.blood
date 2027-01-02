@@ -28,6 +28,10 @@ pub service Link {
     /// relay). `round`: another number after a lock or an unlock: it is found under a new name from then on. `hurry`: a
     /// person waits: dial at once.
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]);
+    /// Those of `dial` that are dialled again so many milliseconds after each end, all each round.
+    fn often(_ids: [u8], _ms: u64) {}
+    /// Those of `dial` that are dialled by one library at a time: nobody waits for them.
+    fn single(_ids: [u8]) {}
     /// The local network may be used from now on. A way that has it since it began takes no notice.
     fn near() {}
     /// The computer slept and runs again (`Road.woke`), and the app came to the front (`Road.front`).
@@ -133,6 +137,8 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn way(sid: str) -> str { way.way(sid) }
     // Port 47824 (Road.auto).
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
+    fn often(ids: [u8], ms: u64) { way.often(ids, ms) }
+    fn single(ids: [u8]) { way.single(ids) }
     fn near() { way.near() }
     fn woke() { way.woke() }
     fn slept() -> u64 { way.slept() }
@@ -189,6 +195,8 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn not_found(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.not_found(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.not_found(sid) } } }
     fn way(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.way(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.way(sid) } } }
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) } } }
+    fn often(ids: [u8], ms: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.often(ids, ms) } } }
+    fn single(ids: [u8]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.single(ids) } } }
     // The tests' driver, which alone has a folder here, says with its letters which ways there are: `i` or `tr` is without the local network to the end, or
     // two on one machine would never use the relay (blood/ui_app/main.blood, VULTI_NET).
     fn near() { if !root.is_empty() { return }; if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.near() } } }
@@ -249,6 +257,11 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
         let t = ""
         for m in all { t.push("${m.0}${if m.2 { " tailcat" } else { "" }}${if m.3 { " iroh" } else { "" }};") }
         std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("more.$called", std.bytes.of_str(t)))
+    }
+    fn single(ids: [u8]) {
+        let t = ""
+        for i in ids { t.push("$i ") }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("single.$called", std.bytes.of_str(t)))
     }
     // A test puts "full.<name>" there while nothing leaves.
     fn room(_sid: str, _host: bool) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("full.$called").is_none() }) }
@@ -351,7 +364,7 @@ pub fn Out.big(mut o: Out, k: str, v: [u8]) { o.att = .Some((k.clone(), v.to_vec
 pub fn Out.log(mut o: Out, k: str, v: [u8]) { o.big(k, v); o.sync = true }
 /// What this side reads, in a `hello` and a `finish` (docs/APP-PROTOCOL.md): raw sealed frames, packed summaries and deltas, sketches; and, passed over by a released
 /// device, `message_piece`, which else only the JSON form of a sealed frame says.
-pub fn Out.reads(mut o: Out) { o.num("raw", 1); o.num("pack", 1); o.num("sketch", 1); o.num("p", 1) }
+pub fn Out.reads(mut o: Out) { o.num("raw", 1); o.num("pack", 1); o.num("sketch", 1); o.num("held", 1); o.num("p", 1) }
 /// And, between two open vaults: a login here stays until what takes its place has come (`app.aside.timely`).
 pub fn Out.keeps(mut o: Out) { o.num("keeps", 1) }
 /// `{"1":"<b64>",...}`
@@ -546,22 +559,35 @@ pub fn clean(name: str) -> str {
 // -------------------------------------------------------------- the channel
 
 /// One side of a session. `session`: the core's, 0 until both sides have shown their keys. `pieces`: the other side has said that it reads
-/// `message_piece`. `sketches`: it said in its `hello` or `finish` that it reads sketches, as this side does in its own (flow.blood).
+/// `message_piece`. `held`: it reads `log_sketch` and `log_fp`. `sketches`: it said in its `hello` or `finish` that it reads sketches, as this side does in its own (flow.blood).
 /// `waits` and `files`: what is not sealed yet, since too much is on its way already ("Two queues", docs/APP-PROTOCOL.md): first what a person waits for, which is in
 /// neither, then the rest in its order, and the pieces of files last. `queues`: only on a session that stays; a run that hands a vault over ends right behind its
 /// last message, and keeps nothing back. `file`: the one that is being sent, as it lies on the disk, sealed: read once.
 /// `raw`: it reads raw sealed frames; `packs`: and packed summaries and deltas in them.
 /// `blood`: the other end is this app, not a released one, which does not say `p` in a `hello` or a `finish`.
-pub struct Channel { sid: str = "", host: bool = false, blood: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false, takes_first: bool = false, raw: bool = false, packs: bool = false, queues: bool = false, waits: Vec<Out> = [], files: Vec<Out> = [], file: Option<(str, Vec<u8>)> = .None, salt: Vec<u8> = [], many: Vec<app.lanes.Many> = [], early: Vec<Vec<u8>> = [] }
+pub struct Channel { sid: str = "", host: bool = false, blood: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false, held: bool = false, takes_first: bool = false, raw: bool = false, packs: bool = false, queues: bool = false, waits: Vec<Out> = [], files: Vec<Out> = [], file: Option<(str, Vec<u8>)> = .None, salt: Vec<u8> = [], many: Vec<app.lanes.Many> = [], early: Vec<Vec<u8>> = [] }
 
 /// A message is here in part.
 pub fn Channel.is_partly(c: Channel) -> bool { c.expected != 0 }
+fn short(sid: str) -> str { let n = sid.len(); sid[n - std.num.min(n, 6)..].clone() }
+/// Why a session ends, and what it had carried: for a walk's log.
+pub fn Channel.ends(c: Channel, why: str) needs { Link } {
+    if c.there() { Link.told("session ${short(c.sid)} ends, $why; frames got ${c.got}, sent ${c.sent}; bytes of this connection ${Link.came(c.sid) ?? 0}, of ours taken ${Link.acked(c.sid) ?? 0}; over ${Link.over(c.sid)}; a message partly here ${c.assembling.len()} of ${c.expected}") }
+}
+/// Bytes that its connection has brought, those of a frame that is still on its way too, and those of this side that the other end has taken: either moves only while it is
+/// there. Of one over several ways, all of theirs.
+pub fn Channel.brought(c: Channel) -> u64 needs { Link } {
+    if c.many.is_empty() { return (Link.came(c.sid) ?? 0) + (Link.acked(c.sid) ?? 0) }
+    let n: u64 = 0
+    for m in c.many { for l in m.lanes { n += (Link.came(l.sid) ?? 0) + (Link.acked(l.sid) ?? 0) } }
+    n
+}
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
 /// Both sides have shown who they are, and what is said is sealed: by one session, or by those of several ways.
 pub fn Channel.stands(c: Channel) -> bool { c.session != 0 || !c.many.is_empty() }
 pub fn Channel.end(mut c: Channel) { for m in mut c.many { m.end() }; for e in mut c.early { e.zeroize() }; app.call.end(c.session); c.assembling.zeroize(); for o in mut c.waits { o.wipe() }; for o in mut c.files { o.wipe() }; c = Channel {} }
 
-pub fn Channel.heard(mut c: Channel, m: In) { c.sketches = one(m, "sketch"); c.takes_first = one(m, "keeps"); c.raw = one(m, "raw"); c.packs = c.raw && one(m, "pack"); c.blood = one(m, "p"); if c.blood { c.pieces = true } }
+pub fn Channel.heard(mut c: Channel, m: In) { c.sketches = one(m, "sketch"); c.held = one(m, "held"); c.takes_first = one(m, "keeps"); c.raw = one(m, "raw"); c.packs = c.raw && one(m, "pack"); c.blood = one(m, "p"); if c.blood { c.pieces = true } }
 pub fn one(m: In, k: str) -> bool { m.has(k) && (try { m.num(k)? == 1 } catch { app.call.Fault { .. } => false }) }
 
 /// A frame as it is: `offer`, `hello`, `finish` and `error` alone.
@@ -570,6 +596,7 @@ pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app
     m.b.push_byte('}')
     defer m.b.zeroize()
     if !Link.send(c.sid, c.host, c.sent, m.b) { fail c.lost() }
+    if m.b.len() > 2000 { Link.told("session ${short(c.sid)} sends a frame of ${m.b.len()}") }
     c.sent += 1
 }
 
@@ -610,6 +637,18 @@ pub fn Channel.drop(mut c: Channel) {
     c.files = []
     c.file = .None
 }
+/// What waits of the log and of files is not said by this one any more, for another link with the same device says it. All else, such as a code or an answer, goes before its
+/// last word. One over several ways keeps it all: nothing can be taken out of its row.
+pub fn Channel.gives_way(mut c: Channel) {
+    if !c.many.is_empty() { return }
+    let rest: Vec<Out> = []
+    for o in move std.mem.replace(mut c.waits, []) { let m = move o; if is_log(m.t) { m.wipe() } else { rest.push(move m) } }
+    c.waits = move rest
+    for o in mut c.files { o.wipe() }
+    c.files = []
+    c.file = .None
+}
+fn is_log(t: str) -> bool { t == "delta" || t == "records" || t == "summary" || t == "sketch" || t == "fp" || t == "changed" }
 pub fn Out.wipe(mut o: Out) { o.b.zeroize(); if move std.mem.replace(mut o.att, .None) is .Some(a) { let x = move a; x.1.zeroize() } }
 
 fn Channel.put(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
@@ -700,6 +739,7 @@ fn Channel.seal_raw(mut c: Channel, json: [u8], att: [u8]) needs { Link } fails 
     if !c.many.is_empty() { if !app.lanes.post(mut c, plain.view_of()) { fail c.lost() }; return }
     let f = raw_frame(c.session, plain.view_of())?
     if !Link.send(c.sid, c.host, c.sent, f.view_of()) { fail c.lost() }
+    if f.len() > 2000 { Link.told("session ${short(c.sid)} sends a frame of ${f.len()}") }
     c.sent += 1
 }
 fn raw_of(json: [u8], att: [u8]) -> std.bytes.Bytes {
@@ -779,7 +819,7 @@ pub fn Channel.turned(c: Channel, told: str) -> bool needs { Link } { if c.host 
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 101] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 104] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "restore_request", "restore_vault", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
     "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "sketch", "fp", "delta", "changed", "bye",
     "emergency_request", "emergency_ready", "emergency_deal", "emergency_commit", "cosign_request", "cosign_ready", "cosign_key", "cosign_part", "cosign_done", "cosign_end", "cosign_none", "hello", "finish",
@@ -788,9 +828,9 @@ const KNOWN: [str; 101] = ["help_done", "error", "confirmed", "assigned", "roste
     "ssh_ask", "ssh_signed", "ssh_declined", "ssh_done", "login_ask_done", "login_end"
     // Automatic sync's (core/auto.blood).
     "sync_hello", "sync_none", "device_hello", "device_package", "device_same", "device_more", "device_done", "inbox"
-    "log_summary", "log_more", "records", "activity_have", "activity", "blob_have", "blob_want", "blob", "blob_none", "share_hello"
+    "log_summary", "log_more", "log_sketch", "log_fp", "records", "activity_have", "activity", "blob_have", "blob_want", "blob", "blob_none", "share_hello"
     // Another person's device (core/share.blood).
-    "share_package", "share_denied", "share_removed", "share_progress", "share_done", "share_held"
+    "share_package", "share_denied", "share_removed", "share_progress", "share_done", "share_held", "share_left"
     "login_ask", "login_ask_end", "login_used"
     // Codes whose halves lie on two devices (core/pieces.blood).
     "code_piece", "code_piece_ack", "code_piece_code"
@@ -826,6 +866,7 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
         }
         let .Some(f) = move got else { fail c.lost() }
         c.got += 1
+        if f.len() > 2000 { Link.told("session ${short(c.sid)} got a frame of ${f.len()}") }
         let inner = In {}
         if !f.is_empty() && f[0] == RAW {
             // Before there is a session nothing is sealed.

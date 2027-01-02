@@ -1001,6 +1001,8 @@ pub fn Node.room(n: Node, c: tcp6.Id) -> u64 { n.stack.writable(c) }
 pub fn Node.read(mut n: Node, c: tcp6.Id, mut into: std.bytes.Bytes, max: u64) -> u64 { n.stack.read(c, mut into, max) }
 /// Bytes the other side has acknowledged on it, since it began.
 pub fn Node.acked(n: Node, c: tcp6.Id) -> u64 { n.stack.acked(c) }
+/// How many have come, in whatever order (`tcp6.Conn.brought`).
+pub fn Node.brought(n: Node, c: tcp6.Id) -> u64 { n.stack.brought(c) }
 pub fn Node.unsent(n: Node, c: tcp6.Id) -> u64 { n.stack.unsent(c) }
 pub fn Node.close_write(mut n: Node, c: tcp6.Id) { n.stack.close_write(c) }
 pub fn Node.release(mut n: Node, c: tcp6.Id) { n.stack.release(c) }

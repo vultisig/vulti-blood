@@ -345,6 +345,18 @@ fn vault(g: &mut Gen, most: usize) -> Vault {
     Vault { packed: make::packed(&entries), recent: make::packed_texts(&recent), entries }
 }
 
+/// The same for a rebuild: no code that a store may hold. Of a login with one the store says its whole host, which this pin
+/// of the core does not know; those are in tests/released.rs.
+fn vault_to_keep(g: &mut Gen, most: usize) -> Vault {
+    let mut v = vault(g, most);
+    for t in v.entries.iter_mut().filter_map(|e| e.totp.as_mut()) {
+        t.piece = 0;
+        t.alone = false;
+    }
+    v.packed = make::packed(&v.entries);
+    v
+}
+
 #[test]
 fn e_entries() {
     run("entries", 200_000, |g, t| {
@@ -374,7 +386,7 @@ fn random(g: &mut Gen, decoys: usize) -> Vec<u8> {
 #[test]
 fn f_rebuild_and_read() {
     run("rebuild_and_read", 100_000, |g, t| {
-        let v = vault(g, 5);
+        let v = vault_to_keep(g, 5);
         let k = g.key();
         let dev = Dev::Soft(&k);
         let decoys = if g.chance(80) { 0 } else { 1 + g.below(20) };
@@ -700,7 +712,7 @@ fn j_damaged_arguments() {
 fn k_platform_key() {
     run("platform_key", 10_000, |g, t| {
         let k = g.key();
-        let v = vault(g, 4);
+        let v = vault_to_keep(g, 4);
         let rnd = random(g, 0);
         let mut store = b"{\"slots\":{}}".to_vec();
         let ask = |t: &mut Tally, fail_at: usize, what: &str, op: i64, store: &[u8], a: &[u8], b: &[u8], c: &[u8]| -> (Answer, usize) {

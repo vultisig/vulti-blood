@@ -108,7 +108,7 @@ test "a new P-256 key is refused by either side with nothing asked, and a strang
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         close(mut t.b, t.wire)
         assert change(mut t.a, 200, false)
-        t.a.w.send(.AddDevice)
+        app.adding_tests.add_one(mut t.a.w)
         t.a.turn(t.wire)
         t.b.scan(t.a.w.s.shown_code(), t.wire)
         for _ in 0..4 { t.a.turn(t.wire); t.b.turn(t.wire) }

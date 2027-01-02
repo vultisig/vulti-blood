@@ -45,6 +45,14 @@ static HDESK OpenInputDesktop(DWORD how, int inherit, DWORD rights) { assert(!ho
 static void CloseDesktop(HDESK d) { assert(d == &desks); desks--; }
 static void ShowWindow(HWND w, int mode) { assert(mode == SW_RESTORE); restored = w; }
 static void SetForegroundWindow(HWND w) { foreground = w; }
+// Above all others for a moment, moved by nothing, and given the keyboard in between.
+enum { HWND_TOPMOST = -1, HWND_NOTOPMOST = -2, SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 16 };
+typedef unsigned UINT;
+static HWND topmost, lowered;
+static void SetWindowPos(HWND w, int after, int x, int y, int width, int height, UINT how) {
+    assert(w && !x && !y && !width && !height && how == (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE));
+    if (after == HWND_TOPMOST) { assert(!foreground && !topmost); topmost = w; } else { assert(after == HWND_NOTOPMOST && topmost == w && foreground == w); topmost = NULL; lowered = w; }
+}
 static Window windows[] = {
     {L"Browser", L"Vulti", 1}, {L"BloodUiWindowClass", L"About", 7},
     {L"BloodUiWindowClass", L"Vulti", 3}, {L"BloodUiWindowClass", L"Vulti", 4},
@@ -59,7 +67,7 @@ static HWND FindWindowExW(HWND parent, HWND prev, const wchar_t *class, const wc
     return NULL;
 }
 C
-sed -n '/^static bool same_program(/,/^static void bring_window(/p; /^static void bring_window(/,/^}/ { /^static void bring_window(/!p; }' \
+sed -n '/^static bool same_program(/,/^static void bring_window(/p; /^static void bring_window(/,/^}/ { /^static void bring_window(/!p; }; /^void vw_to_front(/,/^}/p' \
   "${SOURCE:-$here/../../windows/ui_shell/c/system.c}" >> "$t/test.c"
 cat >> "$t/test.c" <<'C'
 int main(void) {
@@ -76,6 +84,10 @@ int main(void) {
     // Before there is a window it counts as seen; the window is looked for until it is there.
     count = 6; assert(!vw_hidden());
     count = 7; assert(vw_hidden());                                     // minimised
+    // For a question that waits: out of the task bar and over the others, this program's own window alone.
+    foreground = restored = NULL; count = 6; vw_to_front(); assert(!foreground && !restored && !lowered);
+    count = 7; vw_to_front(); assert(foreground == &windows[6] && restored == foreground && lowered == foreground && !topmost);
+    is_shown = 1; foreground = restored = lowered = NULL; vw_to_front(); assert(foreground && !restored && lowered == foreground); is_shown = 0;
     is_shown = 1; assert(!vw_hidden());
     cloak = 2; assert(vw_hidden()); no_dwm = 1; assert(!vw_hidden());   // on another desktop; Windows does not say
     no_dwm = 0; cloak = 0; locked = 1; assert(vw_hidden());             // the lock

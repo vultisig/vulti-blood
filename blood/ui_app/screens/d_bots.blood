@@ -58,7 +58,7 @@ fn bot_now(s: app.App, id: str) -> Option<app.bots.Member> {
         if !given.contains(e.id) || e.file.is_some() { continue }
         if e.item is .Some(it) {
             if it.kind == item.SECRET { m.logins.push(app.bots.Login { id: e.id.clone(), key: true, title: it.title.clone(), key_type: it.fields.get_cloned("type") ?? "" }) }
-        } else if all.members[k].ask && !open.contains(e.id) { m.logins.push(app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone() }) }
+        } else if all.members[k].ask && !open.contains(e.id) { m.logins.push(app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), coded: if e.totp is .Some(t) { !t.fixed && t.piece == 0 } else { false } }) }
     }
     .Some(m)
 }
@@ -92,14 +92,15 @@ pub fn take_bots(mut s: app.App) -> Vec<app.bots.Out> { std.mem.replace(mut s.sy
 /// The login whose 2FA code the bot `member` asks for, when a change grant answers for the person (`codeForChange`): its
 /// place in the open vault. None: the person is asked.
 pub fn bot_code(s: app.App, member: str, host: str, username: str) -> Option<u64> {
+    let (hosts, at): (Vec<str>, Vec<u64>) = ([], [])
     for i in 0..s.open.contents.entries.len() {
         let e = s.open.contents.entries[i]
-        if e.deleted || e.retired_at != 0 || e.host != host || e.username != username { continue }
+        if e.deleted || e.retired_at != 0 || e.username != username { continue }
         let .Some(t) = e.totp else { continue }
         if t.piece != 0 || t.fixed { continue }
-        if s.system.bots.model.changing(member, e.id, s.now) { return .Some(i) }
+        if s.system.bots.model.changing(member, e.id, s.now) { hosts.push(e.host.clone()); at.push(i) }
     }
-    .None
+    .Some(at[app.asks.which(hosts, host)?])
 }
 
 // --------------------------------------------------------------------- the ask
@@ -279,6 +280,7 @@ fn show_bot(mut s: app.App) {
         for p in s.system.bots.model.pending {
             if s.system.bots.aside.contains(p.id) { continue }
             s.system.bots.shown = p.id.clone()
+            s.system.forward = true
             s.system.bots.ticked = Set.new()
             for l in p.logins { let _ = s.system.bots.ticked.insert(l.id.clone()) }
             s.system.bots.minutes = app.bots.DEFAULT
@@ -293,8 +295,7 @@ fn show_bot(mut s: app.App) {
 }
 
 fn close_bots(mut s: app.App) {
-    let now = s.now
-    s.system.bots.model.locked(now)
+    s.system.bots.model.locked()
     put_away(mut s)
     s.system.bots.page = ""
     s.system.bots.gets = []
@@ -323,7 +324,7 @@ fn fill_bot_page(mut s: app.App) {
     let out: Vec<BotLogin> = []
     for e in s.open.contents.entries {
         if e.item.is_some() || e.file.is_some() || !given.contains(e.id) { continue }
-        out.push(BotLogin { id: e.id.clone(), site: app.listing.site_name(e.host), username: e.username.clone() })
+        out.push(BotLogin { id: e.id.clone(), site: app.listing.whole_host(e.host), username: e.username.clone() })
     }
     std.slice.sort_by(mut out, |a, b| match std.text.cmp(sites.lower(a.site), sites.lower(b.site)) { .Equal => std.text.cmp(a.username, b.username), o => o })
     s.system.bots.gets = out
@@ -361,9 +362,9 @@ fn grant_line(s: app.App, g: app.bots.Grant) -> str {
 }
 const TIME_NAMES: [str; 4] = ["1 day", "1 week", "1 month", "1 year"]
 
-/// A row of the ask: a login's site and username, or a key's title and type.
+/// A row of the ask: a login's whole host and username, or a key's title and type.
 fn row_of(s: app.App, l: app.bots.Login) -> (str, str) {
-    if !l.key { return (app.listing.site_name(l.host), l.username.clone()) }
+    if !l.key { return (app.listing.whole_host(l.host), if !l.coded { l.username.clone() } else if l.username.is_empty() { "2FA" } else { "${l.username} · 2FA" }) }
     (s.t(app.bots.key_name(l.title)), if l.key_type.is_empty() { s.t("Secret key") } else { s.t(l.key_type) })
 }
 
@@ -371,6 +372,28 @@ fn row_of(s: app.App, l: app.bots.Login) -> (str, str) {
 
 /// The list's most height; more scrolls.
 const MOST_LIST: f32 = 300.0
+
+/// A login's host, whole: it wraps and is never cut, for its end says whose it is. Its username is under it.
+fn login_text(mut v: ui.View<app.Msg>, one: str, two: str, c: app.look.Ink) {
+    v.col("text", ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 5.0) }) { mut v =>
+        v.text_box("one", one, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), color: .Some(c.word) }))
+        if !two.is_empty() { app.look.wrap(mut v, "two", two, app.look.CALLOUT, c.dim) }
+    }
+    v.describe_combined()
+}
+/// The same with its tick. The toolkit's own row is one line high.
+fn tick_row(mut v: ui.View<app.Msg>, one: str, two: str, on: bool, move msg: app.Msg, c: app.look.Ink) {
+    v.stack("tick", ui.Box { min_h: 28.0 }) { mut v =>
+        app.look.press(mut v, "on", if two.is_empty() { one.clone() } else { "$one · $two" }, app.look.row_ground(c), move msg)
+        v.describe_checkbox(on, false)
+        v.row("face", ui.Box { min_h: 28.0, gap: 8.0, align: .Center }) { mut v =>
+            v.decorative()
+            let st = v.style(ui.Style { radius: 4.0, border_w: if on { 0.0 } else { 1.5 }, bg: .Some(if on { c.primary } else { ui.Color.clear() }), border: if on { .None } else { .Some(c.soft) } })
+            v.row("box", ui.Box { style: st, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center }) { mut v => if on { app.look.symbol(mut v, "mark", "checkmark", 11.0, c.on_primary) } }
+            login_text(mut v, one, two, c)
+        }
+    }
+}
 
 /// "<name> wants 3 logins": 400 wide, a margin of 24, 14 between its parts, its texts at the left. Return is no yes.
 fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
@@ -383,16 +406,20 @@ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             // The bot's own words, never Vulti's.
             if !a.reason.is_empty() { v.text_box("reason", "“${a.reason}”", .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_ITALIC), color: .Some(c.dim) })) }
         }
-        let most = std.num.max(std.num.min(MOST_LIST, s.h - 24.0 - 330.0), 60.0)
+        // What of the ticked ones goes with an Allow (`LoginAsks.codesLine`).
+        let codes = a.logins.any({ l => l.coded && s.system.bots.ticked.contains(l.id) })
+        let most = std.num.max(std.num.min(MOST_LIST, s.h - 24.0 - if codes { 364.0 } else { 330.0 }), 60.0)
         v.scroll("logins", ui.Box { h: .Hug, max_h: most }) { mut v =>
             for i in 0..a.logins.len() {
                 let (one, two) = row_of(s, a.logins[i])
                 let id = a.logins[i].id.clone()
                 let on = s.system.bots.ticked.contains(id)
-                v.row_ix(i, ui.Box { min_h: 28.0, align: .Center }) { mut v =>
-                    ui.kit.checkbox(mut v, "on", if two.is_empty() { one } else { "$one · $two" }, if on { .Checked } else { .Unchecked }, .System { msg: .Bot { msg: .Tick { id } } }, app.look.theme(s.dark))
-                }
+                // One has nothing to choose: Allow or Decline is the answer.
+                v.col_ix(i, ui.Box {}) { mut v => if a.logins.len() > 1 { tick_row(mut v, one, two, on, .System { msg: .Bot { msg: .Tick { id } } }, c) } else { login_text(mut v, one, two, c) } }
             }
+        }
+        if codes {
+            app.look.wrap(mut v, "codes", s.t(if a.change { "Includes 2FA codes for the next 8 hours." } else { "Includes 2FA codes for the next 5 minutes." }), app.look.CALLOUT, c.dim)
         }
         v.col("for", ui.Box { gap: 4.0 }) { mut v =>
             app.look.say(mut v, "t", s.t("For"), app.look.SMALL, ui.FACE_REGULAR, c.dim)
@@ -417,7 +444,7 @@ pub fn draw_bot(s: app.App, mut v: ui.View<app.Msg>, member: str, c: app.look.In
     if !m.agent { return }
     let open: u64 = 0
     for l in s.system.bots.gets { if m.open_ids.contains(l.id) { open += 1 } }
-    let foot = s.words.with(if m.ask { "{0} sees which logins it may use and which passwords need changing, and asks you before it gets a password." } else { "{0} holds the passwords of the logins it gets." }, [m.name.clone()])
+    let foot = s.words.with(if m.ask { "{0} sees its logins, and asks before it gets a password." } else { "{0} holds the passwords of the logins it gets." }, [m.name.clone()])
     app.titled(mut v, "bot", s.t("Logins"), foot, c) { mut v =>
         v.row("choice", ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
             ui.kit.segments(mut v, "logins", [s.t("Ask first"), s.t("Always available")], if m.ask { 0 } else { 1 }, s.room(0.0), app.look.theme(s.dark)) { i => .System { msg: .Bot { msg: .Ask { member: member.clone(), first: i == 0 } } } }
@@ -439,7 +466,7 @@ fn draw_bot_always(s: app.App, mut v: ui.View<app.Msg>, member: str, c: app.look
     app.over(s, mut v, s.t("Always available"), c, { _v => () }) { mut v =>
         let open: Vec<str> = []
         if s.open.contents.shared is .Some(r) { if r.place(member) is .Some(k) { open = r.members[k].open_ids.clone() } }
-        app.titled(mut v, "always", "", s.t("On: always available, for jobs that run with nobody to approve them."), c) { mut v =>
+        app.titled(mut v, "always", "", s.t("For jobs that run with nobody to approve them."), c) { mut v =>
             if s.system.bots.gets.is_empty() { app.plain_row(mut v, "none", s.t("None yet"), "", c) }
             for i in 0..s.system.bots.gets.len() {
                 let l = s.system.bots.gets[i]

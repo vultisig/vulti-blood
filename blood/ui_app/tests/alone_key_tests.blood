@@ -524,6 +524,8 @@ fn t11() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
                 let b = app.backup.make(o, false, T0 + 52)?.data
                 said.push("${o.stored.picture_only()} ${o.stored.boxes_lost} ${o.stored.owes_backup()} ${o.stored.asks_picture(T0 + 49 + 30 * DAY)} ${o.stored.asks_picture(T0 + 50 + 30 * DAY)} ${app.backup.needs_code(b)?} ${app.backup.proven(o, b, l.picture) || app.backup.proven(o, b, picture)} ${shape(b)?.0}${shape(b)?.1}\n${seen_on_disk()}")
                 o.end()
+                // And the page that asks for the key is the same to the letter.
+                said.push(locked_page())
                 if in_decoy {
                     // The vault itself is as it was: with a code it has its code, and is not told that anything is lost.
                     let r = opened(NAME, l.picture, T0 + 60)?
@@ -534,8 +536,17 @@ fn t11() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
                 }
             }
         }
-        assert said[0] == said[1]
+        assert said.len() == 4 && said[0] == said[2] && said[1] == said[3] && said[1].contains("Open with your key")
     }
+}
+/// Unlock pressed on the locked home.
+fn locked_page() -> str needs { app.device.Disk } {
+    let w = app.walk.Walk.new(app.App.new(app.words.Words.english()), "")
+    w.s.has_main = true
+    w.s.look_at_kind()
+    w.send(.AskUnlock)
+    assert w.s.screen == .KeyOpen
+    app.screens_tests.seen(mut w)
 }
 
 /// Whether each of the two owes its first backup: the vault, then the decoy, which is opened alone, as by whoever forces it.

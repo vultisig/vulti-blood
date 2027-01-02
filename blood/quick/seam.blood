@@ -285,6 +285,8 @@ fn put_found(found: [quick.Found], mut out: std.bytes.Bytes) {
 /// 15 released_site(a)                 the site, or `null`
 /// 16 rebuild(a entries, c decoys)     the store
 /// 17 find_in_entries(a entries, c query)   found
+/// 18 code_for(a host, b username)    the code as JSON, or `null`
+/// 19 code_site(a host, b hosts)      1 more than its place, 8 bytes LE, or 0
 fn call(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], mut rng: quick.Rng, mut res: std.bytes.Bytes) needs { quick.DeviceKey, quick.sites.Psl } fails { quick.Error } {
     if op == 10 || op == 11 || op == 12 || op == 16 || op == 17 {
         let list = entries(a)?
@@ -338,7 +340,18 @@ fn call(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], mut rng: quick.Rng, mut
         }
         return
     }
+    if op == 19 {
+        let hosts = texts(b)?
+        res.push_u64_le(if quick.code_site(hosts, text(a)?) is .Some(i) { i + 1 } else { 0 })
+        return
+    }
     let s = quick.Store.from_json(store)?
+    if op == 18 {
+        let got = s.code_for(text(a)?, text(b)?)?
+        if got is .Some(t) { t.write_json(mut res) } else { res.push_str("null") }
+        quick.wipe_totp(mut got)
+        return
+    }
     if op == 1 {
         let got = s.get(text(a)?)?
         match move got {

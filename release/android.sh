@@ -27,6 +27,7 @@ vb_made_by "$w" cc "$N/$VB_PIN_ANDROID_NDK_CLANG"; vb_made_by "$w" ld "$N/$VB_PI
 # The words: the translators' tables of the released app, at the pinned commit.
 words=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
 mkdir -p "$w/words"; git -C "$words" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/words"
+python3 -B "$vb_root/blood/ui_app/words.py" --tables "$w/words/i18n/words" > "$w/words.log" || { cat "$w/words.log" >&2; exit 1; }   # a text with no translation stops the build
 # The phone's workspace, with in_release's files over the test doors (the build switch), and its one library.
 unset UI_TREE EMULATOR TEST_KEYS TEST_BROWSER APP_ID ABI     # UI_REV is build.sh's: the pinned toolkit (lib.sh vb_toolkit)
 sh "$vb_root/android/ui_shell/workspace.sh" "$w/ws" > "$w/workspace.log" 2>&1 || { tail -20 "$w/workspace.log" >&2; exit 1; }

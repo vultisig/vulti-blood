@@ -10,7 +10,7 @@ were read; --write makes it again, for someone who has read every line it adds).
 import glob, os, re, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAIN = set("""id host username user record label issuer account name mime blob key_id
-    login_url second_factor edit_of alt_hosts changes stamps rp_id domain site home user_name user_display_name
+    login_url second_factor edit_of alt_hosts changes stamps rp_id domain site home code_host user_name user_display_name
     passkey credential_id user_handle key keys lists ids LABELS FIELDS STAMPED entry words collapsed normalized
     batch value lower file tag""".split())  # passkey: its texts are none that is wiped, its key lies in a Vec
 KNOWN = set(open(os.path.join(root, "scripts/check-clones.known")).read().splitlines()) if "--write" not in sys.argv else set()

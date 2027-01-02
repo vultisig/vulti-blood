@@ -35,6 +35,22 @@ fn slow(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std
         provide { Slow(q.waiting, q.held) } { for _ in 0..n { app.work(mut o.w.s) } }
     }
 }
+/// Every job is done but the reading of a change that is in the log.
+layer Unread(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Read { .. } { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(held, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+        else { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+/// Turns of a device that is not done with reading.
+fn unread(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Unread(q.waiting, q.held) } { for _ in 0..n { app.work(mut o.w.s) } }
+    }
+}
 /// The disk goes on: what waited for it is done. `refuses`: it takes nothing.
 fn goes_on(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, refuses: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
@@ -86,6 +102,119 @@ test "a change is shown here and on the other open device while the disk still w
         t.end()
     } catch { e => why(e) } }
 }
+
+test "the other open device has a change before it is read here; cut off then, it comes back from there, once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for goes in [true, false] {
+            let t = linked()?
+            let q = Queues.new()
+            let before = disk(t.a)
+            begins(mut t.a, "fir.example", "Test-1!fir")
+            unread(mut t.a, q, t.wire, 2)
+            // Sent, and neither shown here nor on the disk; nobody is told that it is saved.
+            assert !there(t.a, "fir.example") && t.a.w.s.saving() && t.a.w.s.sheet == (app.Sheet.Login { id: "" }) && disk(t.a) == before
+            t.b.turn(t.wire)
+            t.b.turn(t.wire)
+            assert there(t.b, "fir.example")
+            if goes {
+                goes_on(mut t.a, q, t.wire, false)
+                assert there(t.a, "fir.example") && !t.a.w.s.saving() && t.a.w.s.sheet == .None && disk(t.a) != before
+                t.pass(5)
+            } else {
+                cut(mut t, before)
+                opens(mut t)
+                meets(mut t)
+            }
+            q.end()
+            assert count(t.a, "fir.example") == 1 && count(t.b, "fir.example") == 1 && same(t)
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+test "a change of many parts, or of many records, goes once it was read here, for their order is known then, and not once the disk has it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for (many, size) in [(4u64, 170000u64), (20, 1)] {
+        let t = linked()?
+        let all: Vec<vault.entry.Entry> = []
+        for i in 0..many { let e = login("long$i.example", "Test-1!long", t.a.now); e.notes = std.text.repeat("ab ", size); all.push(move e) }
+        let (q, r) = (Queues.new(), Queues.new())
+        let said = t.a.w.s.flow.ch.sent
+        t.a.w.s.change(move all, .Nothing)
+        unread(mut t.a, q, t.wire, 2)
+        assert t.a.w.s.saving() && !there(t.a, "long0.example") && t.a.w.s.flow.ch.sent == said
+        // Read, and not written.
+        reads(mut t.a, q, r, t.wire)
+        assert t.a.w.s.saving() && there(t.a, "long0.example") && t.a.w.s.flow.ch.sent > said
+        for _ in 0..4u64 { t.b.turn(t.wire) }
+        for i in 0..many { assert there(t.b, "long$i.example") }
+        goes_on(mut t.a, r, t.wire, false)
+        t.pass(5)
+        assert same(t) && t.a.w.s.linked_to(2)
+        q.end()
+        r.end()
+        t.end()
+        }
+    } catch { e => why(e) } }
+}
+/// What waited to be read is; its second half waits in `r`.
+fn reads(mut o: app.setup_screens_tests.One, q: Queues, r: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Slow(q.held, r.held) } { for _ in 0..2u64 { app.work(mut o.w.s) } }
+    }
+}
+
+test "what comes and brings nothing new is neither read nor written; what was asked for, and what a refused disk lacks, is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        let had = (t.a.w.s.flow.has ?? { assert false; return }).clone()
+        app.auto_tests.change(mut t.a, "fir.example", T0 + 20)
+        t.pass(5)
+        assert there(t.b, "fir.example")
+        for refused in [false, true] {
+            let (version, said) = (t.b.w.s.open.version, t.a.w.s.flow.ch.sent)
+            t.b.w.s.refused = refused
+            // The same once more: A takes B to have what it had before.
+            t.a.w.s.flow.has = .Some(had.clone())
+            t.a.w.s.flow.told = 0
+            t.a.turn(t.wire)
+            assert t.a.w.s.flow.ch.sent > said
+            t.b.turn(t.wire)
+            t.b.turn(t.wire)
+            assert (t.b.w.s.open.version != version) == refused && !t.b.w.s.refused
+        }
+        t.pass(5)
+        assert count(t.b, "fir.example") == 1 && same(t) && t.a.w.s.linked_to(2)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a disk that refuses: a locked device of the person's is not told that the log moved, and is once a save is good" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Phone B", "Mac A")
+        t.pass(12)
+        let was = fp_said(t.a)
+        assert !was.is_empty()
+        let q = Queues.new()
+        t.a.w.s.change_one(login("fir.example", "Test-1!fir", t.a.now), .Nothing)
+        slow(mut t.a, q, t.wire, 2)
+        assert t.a.w.s.saving() && fp_said(t.a) == was
+        goes_on(mut t.a, q, t.wire, true)
+        assert t.a.w.s.refused && !t.a.w.s.saving()
+        for _ in 0..12u64 { t.a.now += 1; t.a.turn(t.wire); assert fp_said(t.a) == was }
+        t.a.w.s.change_one(login("oak.example", "Test-1!oak", t.a.now), .Nothing)
+        t.pass(12)
+        assert !t.a.w.s.refused && !fp_said(t.a).is_empty() && fp_said(t.a) != was
+        q.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+fn fp_said(o: app.setup_screens_tests.One) -> Vec<u8> { for r in o.w.s.sharing.auto.runs { if !r.fp_said.is_empty() { return r.fp_said.clone() } }; [] }
 
 test "a device shows what came before its disk has it, and says that it has it only after; a disk that refuses it says nothing" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -487,5 +616,207 @@ test "what waits beside the vault for its login stays in its file until the disk
             q.end()
             t.end()
         }
+    } catch { e => why(e) } }
+}
+
+/// Every job is done but the opening of what another device sent.
+layer Shut(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Opens { .. } { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(held, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+        else { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+fn shut(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Shut(q.waiting, q.held) } { for _ in 0..n { app.work(mut o.w.s) } }
+    }
+}
+/// The same, and the last job that opened what came.
+fn goes_on_and_opens(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let last: u64 = 0
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        for _ in 0..200 { provide { app.Inline(q.held) } { app.work(mut o.w.s) }; if o.w.s.flow.opens != 0 { last = o.w.s.flow.opens }; if o.w.s.todo.is_empty() && o.w.s.running.is_empty() && o.w.s.jobs.is_empty() && o.w.s.out == 0 { break } }
+    }
+    last
+}
+
+test "many logins that come at once are opened beside the window, and nothing of them or behind them is taken before that; a few are taken at once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for many in [3u64, 30] {
+            let t = linked()?
+            let all: Vec<vault.entry.Entry> = []
+            for i in 0..many { all.push(login("many$i.example", "Test-1!many", t.a.now)) }
+            t.a.w.s.change(move all, .Nothing)
+            t.a.turn(t.wire)
+            t.a.turn(t.wire)
+            app.auto_tests.change(mut t.a, "behind.example", t.a.now)
+            t.a.turn(t.wire)
+            let q = Queues.new()
+            shut(mut t.b, q, t.wire, 6)
+            // Not in its log either: nobody is told that it is here.
+            assert there(t.b, "many0.example") == (many == 3) && there(t.b, "behind.example") == (many == 3) && t.b.w.s.flow.later.is_some() == (many == 30)
+            let first = t.b.w.s.flow.opens
+            // A reading that began behind it keeps none of them: they are opened once more, and not by the window.
+            if many == 30 { t.b.w.s.change([login("own.example", "Test-1!own", t.b.now)], .Nothing) }
+            let last = goes_on_and_opens(mut t.b, q, t.wire)
+            t.pass(4)
+            assert many == 3 || first != 0 && last > first && there(t.a, "own.example")
+            for i in 0..many { assert count(t.b, "many$i.example") == 1 }
+            assert there(t.b, "behind.example") && same(t) && t.b.w.s.linked_to(1) && t.b.w.s.flow.later.is_none()
+            q.end()
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+test "what both devices retire for the same change goes over no link; what the other one did not retire goes a few seconds later" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        t.pass(10)
+        let had = (t.a.w.s.flow.has ?? { assert false; return }).clone()
+        let gone = app.auto_tests.retired(t.b)
+        let (a, b) = (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent)
+        let all: Vec<vault.entry.Entry> = []
+        for e in t.a.w.s.open.contents.entries { if e.host == "elm.example" { let x = e.twin(); x.password = "Test-2!elm"; x.updated_at = t.a.now; all.push(move x) } }
+        assert all.len() == 1
+        t.a.w.s.change(move all, .Nothing)
+        t.pass(12)
+        // The record and a fingerprint; a fingerprint back.
+        let (one, two) = (t.a.w.s.flow.ch.sent - a, t.b.w.s.flow.ch.sent - b)
+        if one != 2 || two != 1 { std.sys.Stdio.eprintln("sent for one edit: $one, back: $two"); assert false }
+        assert app.auto_tests.retired(t.b) > gone && same(t) && app.auto_tests.goes_next(t.a) == 0 && app.auto_tests.goes_next(t.b) == 0 && !t.a.w.s.flow.retires && !t.b.w.s.flow.retires
+        // As if B had not.
+        let with_it = (t.a.w.s.flow.has ?? { assert false; return }).clone()
+        t.a.w.s.flow.has = .Some(app.auto_tests.without_retired(with_it, had))
+        t.a.w.s.flow.sketches.theirs = [1u8]
+        t.a.w.s.flow.sketches.moved = t.a.now
+        t.a.w.s.flow.told = 0
+        let before = t.a.w.s.flow.ch.sent
+        t.pass(17)
+        // A ping at the most.
+        assert t.a.w.s.flow.ch.sent <= before + 1 && t.a.w.s.flow.retires && app.auto_tests.goes_next(t.a) != 0
+        t.pass(5)
+        assert t.a.w.s.flow.ch.sent > before && !t.a.w.s.flow.retires && app.auto_tests.goes_next(t.a) == 0
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "what comes in many changes, one behind the other, is answered with fingerprints alone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        t.pass(10)
+        // Long enough for B to write when it was last synced with.
+        t.pass(70)
+        let before = t.b.w.s.flow.ch.sent
+        for n in 0..6u64 {
+            let all: Vec<vault.entry.Entry> = []
+            for e in t.a.w.s.open.contents.entries { if e.host == "elm.example" { let x = e.twin(); x.password = "Test-$n!elm"; x.updated_at = t.a.now; all.push(move x) } }
+            t.a.w.s.change(move all, .Nothing)
+            t.pass(2)
+            // The change itself waits for nothing.
+            assert t.b.w.s.open.contents.entries.any({ e => e.password == "Test-$n!elm" })
+            // Never more than a fingerprint for each.
+            assert t.b.w.s.flow.ch.sent - before <= n + 1
+        }
+        assert t.b.w.s.synced_after.is_some()
+        t.pass(30)
+        // And then that, once, with its fingerprint.
+        assert t.b.w.s.flow.ch.sent - before <= 10 && t.b.w.s.synced_after.is_none() && same(t) && app.auto_tests.goes_next(t.a) == 0 && app.auto_tests.goes_next(t.b) == 0 && !t.b.w.s.flow.retires
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "bytes that arrive keep a link for which no whole frame comes, and bytes that the other end takes; not for ever, and not what a ping is; without them it ends" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for (what, each, until) in [("came", 1000u64, 600u64), ("acked", 1000, 600), ("acked", 5, 50), ("", 0, 50)] {
+            let t = linked()?
+            t.pass(5)
+            // A says nothing any more.
+            let sid = t.b.w.s.flow.ch.sid.clone()
+            let n = 0u64
+            while t.b.w.s.linked_to(1) && n < 700 {
+                n += 1
+                if !what.is_empty() { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("$what.$sid", std.bytes.of_str("${each * n}"))) }
+                t.b.now += 1
+                t.b.turn(t.wire)
+            }
+            // The last whole frame may have come up to a ping before.
+            if n + 25 < until || n > until + 1 { std.sys.Stdio.eprintln("$what $each: ended after $n"); assert false }
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+test "a link that gives way to a newer one says no more of what waits in it; the newer one says it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        errdefer app.auto_tests.Three.end(move t)
+        t.pass(5)
+        // Nothing leaves A.
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("full.Mac A", std.bytes.of_str("1")))
+        app.auto_tests.change(mut t.a, "fir.example", T0 + 20)
+        t.a.turn(t.wire)
+        assert t.a.w.s.flow.ch.holds() && !there(t.b, "fir.example")
+        provide { app.link.Wire(t.wire, "Mac A") } {
+            // What no other link says: that goes.
+            let own = app.link.message("denied")
+            t.a.w.s.flow.ch.send(move own)?
+            t.a.w.s.flow.ch.gives_way()
+            assert t.a.w.s.flow.ch.waits.len() == 1 && t.a.w.s.flow.ch.waits[0].t == "denied"
+            t.a.w.s.hang_up("bye")
+        }
+        t.pass(4)
+        assert !t.a.w.s.linked_to(2) && !t.b.w.s.linked_to(1) && !there(t.b, "fir.example")
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { let _ = f.take("full.Mac A") })
+        t.meet("Phone B", "Mac A")
+        t.pass(12)
+        assert there(t.b, "fir.example") && count(t.b, "fir.example") == 1 && same(t)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "what the person settles is told at once, also right behind another change" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        errdefer app.auto_tests.Three.end(move t)
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { t.a.w.s.open.propose(app.core_tests.login("elm.example", "x", "Test-3!saved", "", T0 + 40)?, T0 + 50)? }
+        t.a.w.s.fill()
+        t.pass(12)
+        assert t.a.w.s.open.contents.pending.len() == 1 && t.b.w.s.open.contents.pending.len() == 1
+        app.auto_tests.change(mut t.a, "fir.example", t.a.now)
+        t.a.turn(t.wire)
+        t.a.w.s.todo.push(.Settle { record: t.a.w.s.open.contents.pending[0].record.clone(), how: .Reject })
+        let sent = t.a.w.s.flow.ch.sent
+        t.a.turn(t.wire)
+        assert !t.a.w.s.flow.retires && t.a.w.s.flow.ch.sent > sent
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert t.b.w.s.open.contents.pending.is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "what waits to be known as retired by both does not keep a device from asking what it lacks" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        t.pass(10)
+        // B has retired something, and the fingerprint of A says that the two differ: a sketch hid a record.
+        t.b.w.s.flow.retires = true
+        t.b.w.s.flow.sketches.theirs = [1u8]
+        t.b.w.s.flow.sketches.moved = t.b.now
+        t.b.w.s.flow.sketches.sent_for = []
+        let sent = t.b.w.s.flow.ch.sent
+        t.pass(5)
+        assert t.b.w.s.flow.sketches.sent_for.is_empty() && t.b.w.s.flow.retires
+        t.pass(3)
+        assert !t.b.w.s.flow.sketches.sent_for.is_empty() && t.b.w.s.flow.ch.sent > sent
+        t.pass(5)
+        assert !t.b.w.s.flow.retires && t.b.w.s.flow.sketches.theirs == t.b.w.s.flow.sketches.mine
+        t.end()
     } catch { e => why(e) } }
 }

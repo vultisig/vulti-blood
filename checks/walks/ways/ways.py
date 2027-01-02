@@ -351,7 +351,7 @@ class Walk:
             o, n = f"other{go}.png", f"new{go}.png"
             try:
                 if not a.state()["open"]: fault(f"{s.tag}: a is not open for the removal: {a.state()} {a.do('tree')[1][:300]}"); break
-                a.must("nav\tsettings", "press\tDevices and activity", "press\tAdd device", "wait\tshowqr\t9", "expect\tScan with your other device\t9", "rest\t1", f"savekey\t/x/{o}"); b.must(f"drop\t/x/{o}")
+                a.must("nav\tsettings", "press\tDevices and activity", "press\tAdd device", "press\tDevice. ", "wait\tshowqr\t9", "expect\tScan with your other device\t9", "rest\t1", f"savekey\t/x/{o}"); b.must(f"drop\t/x/{o}")
                 a.must("expect\tNow scan with the new device\t40", "rest\t.5", f"savekey\t/x/{n}"); d.must(f"drop\t/x/{n}"); both(*(lambda y=y: y.must("wait\tunlocked\t60") for y in (a, b, d))); done = True; break
             except No as e:
                 say("the removal did not go:", e, "|", a.do("tree")[1][:200]); s.did["removal again"] += 1
